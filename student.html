@@ -54,6 +54,16 @@
   .btn { width: 100%; margin-top: 0.8rem; padding: 0.7rem; border: none; border-radius: 12px; background: var(--rose); color: #fff; font-family: 'Cairo'; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
   .logout { background: none; border: 0.5px solid #EAD8E1; border-radius: 9px; padding: 0.2rem 0.65rem; font-family: 'Cairo'; font-size: 0.72rem; font-weight: 300; color: var(--muted); cursor: pointer; }
   .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px; padding: 0.85rem 1rem; margin-bottom: 0.7rem; }
+  .av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+  #profCard { background: var(--tile); border-color: var(--tile-bd); }
+  .pf { margin-bottom: 0.7rem; }
+  .pf label, .pf .pl { display: block; font-size: 0.8rem; font-weight: 600; color: var(--deep); margin-bottom: 0.3rem; }
+  .pf input, .pf select { width: 100%; padding: 0.6rem 0.7rem; border: 0.5px solid #EAD8E1; border-radius: 12px; background: #fff; font-family: 'Cairo'; font-size: 0.88rem; color: var(--ink); }
+  .pf input:focus, .pf select:focus { outline: none; border-color: var(--wine); }
+  .pf .bd { direction: rtl; text-align: right; }
+  .pwarn { font-size: 0.74rem; color: var(--red); line-height: 1.7; margin-top: 0.35rem; }
+  .pbtn { width: 100%; padding: 0.6rem; border: 0.5px solid var(--tile-bd); border-radius: 12px; background: #fff; color: var(--deep); font-family: 'Cairo'; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+  .pbtn:disabled { opacity: 0.6; }
   .name { font-size: 1.05rem; font-weight: 600; color: var(--deep); }
   .hdr { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.7rem; }
   .av { flex: none; width: 52px; height: 52px; border-radius: 50%; background: #EAD8E1; color: var(--wine); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; }
@@ -160,6 +170,7 @@ const SURVEY = [
 
 let currentCode = '';
 let answers = {};
+let myProfile = {};
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toAr(n) { return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]); }
@@ -194,6 +205,7 @@ async function login(saved) {
       try { localStorage.setItem('madad_code', raw); } catch (e) {}
       history.replaceState({ in: 1 }, '');
       history.pushState({ in: 1 }, '');
+      myProfile = r.profile || {};
       renderPortal(r.payload, !!r.survey_done);
       $('welcome').classList.add('hidden');
       $('portal').classList.remove('hidden');
@@ -223,7 +235,7 @@ function confirmLogout() {
 }
 
 function logout() {
-  currentCode = ''; answers = {};
+  currentCode = ''; answers = {}; myProfile = {};
   try { localStorage.removeItem('madad_code'); } catch (e) {}
   $('portal').innerHTML = '';
   $('portal').classList.add('hidden');
@@ -240,13 +252,95 @@ function evRows(e) {
     EV_NAMES.map((n, i) => `<div class="ev"><span>${n}</span>${e.r[i] === 'x' ? '<span class="st">⚪</span>' : e.r[i] ? `<span class="st">${'🌟'.repeat(+e.r[i])}</span>` : '<span class="no">—</span>'}</div>`).join('');
 }
 
+// ---------- بياناتي: القوائم والصورة والحفظ ----------
+const PEOPLE = [['السعودية','سعودية'],['عُمان','عُمانية'],['الإمارات','إماراتية'],['الكويت','كويتية'],['قطر','قطرية'],['البحرين','بحرينية'],['اليمن','يمنية'],['العراق','عراقية'],['سوريا','سورية'],['الأردن','أردنية'],['فلسطين','فلسطينية'],['لبنان','لبنانية'],['مصر','مصرية'],['السودان','سودانية'],['ليبيا','ليبية'],['تونس','تونسية'],['الجزائر','جزائرية'],['المغرب','مغربية'],['موريتانيا','موريتانية'],['الصومال','صومالية'],['جيبوتي','جيبوتية'],['جزر القمر','قمرية'],['تركيا','تركية'],['إيران','إيرانية'],['باكستان','باكستانية'],['الهند','هندية'],['بنغلاديش','بنغلاديشية'],['أفغانستان','أفغانية'],['إندونيسيا','إندونيسية'],['ماليزيا','ماليزية'],['الفلبين','فلبينية'],['تايلاند','تايلندية'],['سريلانكا','سريلانكية'],['نيبال','نيبالية'],['الصين','صينية'],['اليابان','يابانية'],['كوريا الجنوبية','كورية'],['روسيا','روسية'],['أوكرانيا','أوكرانية'],['ألمانيا','ألمانية'],['فرنسا','فرنسية'],['بريطانيا','بريطانية'],['إيرلندا','إيرلندية'],['إسبانيا','إسبانية'],['إيطاليا','إيطالية'],['هولندا','هولندية'],['بلجيكا','بلجيكية'],['سويسرا','سويسرية'],['النمسا','نمساوية'],['السويد','سويدية'],['النرويج','نرويجية'],['الدنمارك','دنماركية'],['فنلندا','فنلندية'],['بولندا','بولندية'],['اليونان','يونانية'],['البوسنة والهرسك','بوسنية'],['ألبانيا','ألبانية'],['كوسوفو','كوسوفية'],['الولايات المتحدة','أمريكية'],['كندا','كندية'],['المكسيك','مكسيكية'],['البرازيل','برازيلية'],['أستراليا','أسترالية'],['نيوزيلندا','نيوزيلندية'],['جنوب أفريقيا','جنوب أفريقية'],['نيجيريا','نيجيرية'],['إثيوبيا','إثيوبية'],['إريتريا','إريترية'],['كينيا','كينية'],['تنزانيا','تنزانية'],['أوغندا','أوغندية'],['السنغال','سنغالية'],['مالي','مالية'],['تشاد','تشادية']];
+function optList(items, cur) {
+  const list = items.slice();
+  if (cur && !list.includes(cur)) list.push(cur);
+  return '<option value="">اختاري</option>' + list.map(x => `<option value="${esc(x)}"${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('') + (list.includes('أخرى') ? '' : '<option value="أخرى">أخرى</option>');
+}
+function setAvatar(photo) {
+  const av = document.querySelector('.av');
+  if (!av) return;
+  if (photo) { av.innerHTML = '<img alt="">'; av.firstChild.src = photo; }
+  else av.textContent = av.dataset.initial || '';
+}
+// الصورة تتصغّر وتنقص داخل الجوال قبل الرفع (مربع ٢٥٦ بكسل) عشان تكون خفيفة
+function shrinkPhoto(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      const S = 256, c = document.createElement('canvas');
+      c.width = c.height = S;
+      const m = Math.min(im.naturalWidth, im.naturalHeight);
+      c.getContext('2d').drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, S, S);
+      URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', 0.8));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    im.src = url;
+  });
+}
+async function pickPhoto(file) {
+  const msg = $('pfPhotoMsg'), btn = $('pfPhotoBtn');
+  if (!file) return;
+  msg.textContent = '';
+  btn.disabled = true; btn.textContent = '...';
+  try {
+    const data = await shrinkPhoto(file);
+    const r = await rpc('save_student_photo', { p_code: currentCode, p_photo: data });
+    if (r.status !== 'ok') throw new Error(r.status);
+    myProfile.photo = data;
+    setAvatar(data);
+  } catch (e) {
+    msg.textContent = 'تعذّر حفظ الصورة، حاولي مرة ثانية.';
+  }
+  btn.disabled = false; btn.textContent = myProfile.photo ? 'تغيير الصورة' : 'اختيار صورة';
+}
+async function saveProfile() {
+  const msg = $('pfMsg'), btn = $('pfSave');
+  msg.style.color = 'var(--red)';
+  btn.disabled = true; btn.textContent = '...';
+  try {
+    const r = await rpc('save_student_profile', {
+      p_code: currentCode,
+      p_birth: $('pfBirth').value || null,
+      p_nationality: $('pfNat').value, p_country: $('pfCountry').value, p_city: $('pfCity').value,
+    });
+    if (r.status === 'ok') { msg.style.color = 'var(--deep)'; msg.textContent = 'تم الحفظ 🤍'; }
+    else msg.textContent = r.status === 'locked' ? 'محاولات كثيرة، جرّبي بعد عشر دقائق.' : r.status === 'bad_input' ? 'تأكدي من تاريخ الميلاد.' : 'تعذّر الحفظ، حاولي مرة ثانية.';
+  } catch (e) {
+    msg.textContent = 'تعذّر الاتصال، حاولي مرة ثانية.';
+  }
+  btn.disabled = false; btn.textContent = 'حفظ';
+}
+function profileCard(pr) {
+  const today = new Date().toISOString().slice(0, 10);
+  return `<div class="card hidden" id="profCard">
+      <div class="pf"><span class="pl">الصورة الشخصية</span>
+        <button type="button" class="pbtn" id="pfPhotoBtn">${pr.photo ? 'تغيير الصورة' : 'اختيار صورة'}</button>
+        <input type="file" id="pfPhotoFile" accept="image/*" class="hidden">
+        <div class="pwarn">حرصًا على أمانكِ، يُرجى عدم وضع صورتكِ الشخصية أو أي جزء منها.</div>
+        <div class="pwarn" id="pfPhotoMsg"></div></div>
+      <div class="pf"><label for="pfBirth">تاريخ الميلاد</label><input type="date" id="pfBirth" class="bd" min="1940-01-01" max="${today}" value="${esc(pr.birth || '')}"></div>
+      <div class="pf"><label for="pfNat">الجنسية</label><select id="pfNat">${optList(PEOPLE.map(x => x[1]), pr.nationality)}</select></div>
+      <div class="pf"><label for="pfCountry">الدولة</label><select id="pfCountry">${optList(PEOPLE.map(x => x[0]), pr.country)}</select></div>
+      <div class="pf"><label for="pfCity">المدينة</label><input type="text" id="pfCity" maxlength="60" value="${esc(pr.city || '')}"></div>
+      <button class="btn" id="pfSave" type="button">حفظ</button>
+      <div class="msg" id="pfMsg"></div>
+    </div>`;
+}
+
 function renderPortal(p, surveyDone) {
   const top = `<div class="topbar"><div class="t">🎙️ مداد التلقين</div><button class="logout" onclick="confirmLogout()">خروج</button></div>`;
   let html = top;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
-  html += `<div class="hdr"><div class="av">${esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>
+  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>
     <div style="height:1.1rem"></div>`;
+
+  html += rect('profToggle', '🪪', 'بياناتي', '') + profileCard(myProfile);
 
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
@@ -296,10 +390,15 @@ function renderPortal(p, surveyDone) {
     if (off) delete answers[b.dataset.q]; else answers[b.dataset.q] = b.dataset.v;
     document.querySelectorAll('.opt[data-q="' + b.dataset.q + '"]').forEach(x => x.classList.toggle('on', !off && x === b));
   }));
+  if (myProfile.photo) $('portal').querySelector('.av img').src = myProfile.photo;
+  $('profToggle').addEventListener('click', () => fold('profCard'));
+  $('pfPhotoBtn').addEventListener('click', () => $('pfPhotoFile').click());
+  $('pfPhotoFile').addEventListener('change', e => { pickPhoto(e.target.files[0]); e.target.value = ''; });
+  $('pfSave').addEventListener('click', saveProfile);
   const ht = $('histToggle');
   const dt = $('docToggle');
   // فتح قسم يقفل الباقي
-  const fold = open => [['histCard', 'histToggle'], ['docCard', 'docToggle'], ['evCard', 'evToggle']].forEach(([id, bt]) => { const el = $(id); if (!el) return; el.classList.toggle('hidden', id !== open || !el.classList.contains('hidden')); $(bt).classList.toggle('open', !el.classList.contains('hidden')); });
+  const fold = open => [['profCard', 'profToggle'], ['histCard', 'histToggle'], ['docCard', 'docToggle'], ['evCard', 'evToggle']].forEach(([id, bt]) => { const el = $(id); if (!el) return; el.classList.toggle('hidden', id !== open || !el.classList.contains('hidden')); $(bt).classList.toggle('open', !el.classList.contains('hidden')); });
   if (ht) ht.addEventListener('click', () => fold('histCard'));
   if (dt) dt.addEventListener('click', () => fold('docCard'));
   const et = $('evToggle');

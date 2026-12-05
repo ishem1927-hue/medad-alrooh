@@ -316,6 +316,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     font-size: 0.78rem; line-height: 1;
     display: flex; align-items: center; justify-content: center;
   }
+  .sc-pic { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-left: 0.35rem; }
   .sc-acts { display: flex; gap: 0.3rem; flex-shrink: 0; }
   .sc-act {
     width: 24px; height: 24px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
@@ -3123,7 +3124,7 @@ function renderStudentsTable() {
       ? '<span style="display:inline-block;padding:0.15rem 0.6rem;border-radius:8px;font-size:0.7rem;font-weight:700;background:#eee;color:#666;">منسحبة</span>'
       : `<span style="display:inline-block;padding:0.15rem 0.6rem;border-radius:8px;font-size:0.7rem;font-weight:700;${s.active === false ? 'background:#fdeaea;color:#c0392b;' : 'background:#e8f6ec;color:#1e8449;'}">${s.active === false ? 'متوقفة' : 'نشطة'}</span>`;
     return `<tr style="${rowStyle}">
-      <td style="${cellStyle}">${s.age ? toAr(computeAutoAge(s).value) + (computeAutoAge(s).warning ? ' ⚠️' : '') : '—'}</td>
+      <td style="${cellStyle}">${computeAutoAge(s).value ? toAr(computeAutoAge(s).value) + (computeAutoAge(s).warning ? ' ⚠️' : '') : '—'}</td>
       <td style="${cellStyle}">${getJoinCycleEmoji(s) || '—'}</td>
       <td style="${cellStyle}">${prog.startSurah || '—'}</td>
       <td style="${cellStyle}">${totalCycles ? toAr(totalCycles) : '—'}</td>
@@ -3521,7 +3522,7 @@ function renderStudents() {
       <div class="sc-head">
         <span class="sc-num">${toAr(idx + 1)}${getJoinCycleEmoji(s) ? `<span class="sc-badge">${getJoinCycleEmoji(s)}</span>` : ''}</span>
         <div class="sc-name" onclick="toggleHifzPanel(${s.id})">
-          <span${s.name.length > 30 ? ' style="font-size:0.68rem;"' : s.name.length > 26 ? ' style="font-size:0.74rem;"' : ''}>${s.name}</span>
+          ${(() => { const pr = portalProfileOf(s); return pr && pr.photo ? `<img class="sc-pic" alt="" src="${pr.photo}">` : ''; })()}<span${s.name.length > 30 ? ' style="font-size:0.68rem;"' : s.name.length > 26 ? ' style="font-size:0.74rem;"' : ''}>${s.name}</span>
         </div>
         <div class="sc-acts">
           ${getPayTypeEmoji(s) ? `<span class="sc-act">${getPayTypeEmoji(s)}</span>` : ''}
@@ -3540,7 +3541,7 @@ function renderStudents() {
           ${(() => { const c = computeContinuation(s); return c ? `<div class="sc-cell">🌀 ${toAr(c)}</div>` : ''; })()}
         </div>` : `<div class="sc-row"><div class="sc-cell" style="color:var(--muted);">ما بدأت تسجيل الحفظ بعد</div></div>`}
         ${(() => {
-          const ageCell = s.age ? `<div class="sc-cell">🎂 ${computeAutoAge(s).value} سنة${computeAutoAge(s).warning ? ` <span title="ما قدرنا نحدّث عمرها تلقائيًا — تاريخ بداية دورة انضمامها ناقص بتبويب المواعيد" style="cursor:help;">⚠️</span>` : ''}</div>` : '';
+          const ageCell = computeAutoAge(s).value ? `<div class="sc-cell">🎂 ${computeAutoAge(s).value} سنة${computeAutoAge(s).warning ? ` <span title="ما قدرنا نحدّث عمرها تلقائيًا — تاريخ بداية دورة انضمامها ناقص بتبويب المواعيد" style="cursor:help;">⚠️</span>` : ''}</div>` : '';
           const keyOn = !!(portalCodes.map[s.id] && portalEligibleSet.has(s.id));
           const keyCell = (s.active !== false && !s.withdrawn) ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="نسخ رسالة الواتساب"` : ''}>🔑 الرقم التعريفي</div>` : '';
           return (ageCell || keyCell) ? `<div class="sc-row sc-info">${ageCell}${keyCell}</div>` : '';
@@ -3604,6 +3605,7 @@ function renderStudents() {
             <button type="button" onclick="setNameDisplayStyle(${s.id}, 'ab')" style="font-size:0.75rem;padding:0.3rem 0.7rem;border-radius:16px;border:1.5px solid;cursor:pointer;font-family:inherit;${(s.nameDisplayStyle||'ab')==='ab'?'background:var(--wine);color:#fff;border-color:var(--wine);':'background:transparent;color:var(--ink);border-color:var(--border);'}">اسم + أب</button>
             <button type="button" onclick="setNameDisplayStyle(${s.id}, 'laqab')" style="font-size:0.75rem;padding:0.3rem 0.7rem;border-radius:16px;border:1.5px solid;cursor:pointer;font-family:inherit;${s.nameDisplayStyle==='laqab'?'background:var(--wine);color:#fff;border-color:var(--wine);':'background:transparent;color:var(--ink);border-color:var(--border);'}">اسم + لقب</button>
           </div>
+          ${portalProfileBlock(s)}
         ` : ''}
 
         ${filt === 'nextcycle' ? `
@@ -5878,6 +5880,46 @@ function schedulePortalPublish() {
   portalPublishTimer = setTimeout(() => { portalPublishNow().then(() => { if (typeof renderStudents === 'function') renderStudents(); }); }, 4000);
 }
 
+// ---------- بيانات الطالبات من بوابتهن: تاريخ الميلاد والجنسية والإقامة والصورة ----------
+let portalProfiles = {}; // { الرمز: صف student_profiles }
+async function loadPortalProfiles() {
+  if (TEACHER_HALQA) return;
+  try {
+    const { data, error } = await supabaseClient.from('student_profiles').select('code,birth_date,nationality,country,city,photo');
+    if (error) return;
+    portalProfiles = {};
+    (data || []).forEach(r => { portalProfiles[r.code] = r; });
+  } catch(e) {}
+}
+function portalProfileOf(s) {
+  const e = portalCodes.map[s.id];
+  return (e && portalProfiles[e.code]) || null;
+}
+function portalProfileBlock(s) {
+  const pr = portalProfileOf(s);
+  if (!pr) return '';
+  const place = [pr.country, pr.city].filter(Boolean).map(tjEsc).join(' · ');
+  const bd = pr.birth_date ? toAr(pr.birth_date.split('-').reverse().join('/')) : '';
+  const rows = [bd && `🎂 ${bd}`, pr.nationality && `🏳️ ${tjEsc(pr.nationality)}`, place && `📍 ${place}`].filter(Boolean);
+  if (!rows.length && !pr.photo) return '';
+  return `<div style="margin-top:0.7rem;padding-top:0.6rem;border-top:1px dashed var(--border);font-size:0.75rem;color:var(--ink);">
+    <div style="font-weight:700;color:var(--wine);margin-bottom:0.4rem;">🪪 بياناتها من البوابة</div>
+    ${pr.photo ? `<div style="display:flex;align-items:center;gap:0.6rem;margin-bottom:0.4rem;"><img alt="" src="${pr.photo}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;"><button type="button" onclick="deleteStudentPhoto(${s.id})" style="font-size:0.75rem;padding:0.3rem 0.8rem;border-radius:16px;border:1px solid var(--red);background:rgba(184,66,95,0.08);color:var(--red);font-family:inherit;cursor:pointer;">🗑 حذف الصورة</button></div>` : ''}
+    ${rows.map(r => `<div style="margin-top:0.2rem;">${r}</div>`).join('')}
+  </div>`;
+}
+function deleteStudentPhoto(id) {
+  const s = students.find(x => x.id === id);
+  const pr = s && portalProfileOf(s);
+  if (!pr || !pr.photo) return;
+  showConfirmModal('حذف الصورة', `<div>تنحذف صورة "${tjEsc(s.name)}" نهائيًا، وترجع الدائرة عندها بالحرف.</div>`, async () => {
+    const { error } = await supabaseClient.from('student_profiles').update({ photo: null, updated_at: new Date().toISOString() }).eq('code', pr.code);
+    if (error) { showInfoModal('تعذّر الحذف', '<div style="text-align:center;padding:1rem;">حاولي مرة ثانية.</div>'); return; }
+    pr.photo = null;
+    renderStudents();
+  });
+}
+
 // ---------- نتائج استبيان دورة (من بطاقة الدورة المنتهية) ----------
 const SURVEY_QUESTIONS = [
   { col: 'q_overall', title: 'الرضا العام عن الدورة', opts: { very: 'راضية جدًا', ok: 'راضية', improve: 'تحتاج تحسين' } },
@@ -7091,6 +7133,15 @@ function setNameDisplayStyle(id, style) {
 
 // عمر تلقائي: يُحسب يوميًا من العمر المسجّل + عدد السنين الكاملة من تاريخ بداية دورة انضمامها (من تبويب المواعيد) لتاريخ اليوم
 function computeAutoAge(s) {
+  const pr = portalProfileOf(s);
+  if (pr && pr.birth_date) {
+    const b = new Date(pr.birth_date + 'T00:00:00'), now = new Date();
+    if (!isNaN(b.getTime())) {
+      let y = now.getFullYear() - b.getFullYear();
+      if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) y--;
+      if (y >= 0) return { value: String(y), warning: false };
+    }
+  }
   const base = parseInt(toEnDigits(s.age || ''), 10);
   if (!s.age || isNaN(base)) return { value: '', warning: false };
   if (!s.joinCycle) return { value: s.age, warning: true };
@@ -11436,7 +11487,7 @@ if (typeof supabaseClient !== 'undefined') {
       } catch(e) {}
     }).subscribe();
 }
-initAppData().then(() => { if (TEACHER_HALQA) enterCurriculumMode('live'); else portalPublishNow().then(() => renderStudents()); });
+initAppData().then(() => { if (TEACHER_HALQA) enterCurriculumMode('live'); else portalPublishNow().then(() => loadPortalProfiles()).then(() => renderStudents()); });
 if (TEACHER_HALQA) {
   showScreen('talqeen');
   setTalqeenTab(document.querySelector('#talqeen .tab[data-tab="panel-curriculum"]'), 'panel-curriculum');
