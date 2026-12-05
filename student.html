@@ -64,6 +64,9 @@
   .pwarn { font-size: 0.74rem; color: var(--red); line-height: 1.7; margin-top: 0.35rem; }
   .pbtn { width: 100%; padding: 0.6rem; border: 0.5px solid var(--tile-bd); border-radius: 12px; background: #fff; color: var(--deep); font-family: 'Cairo'; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
   .pbtn:disabled { opacity: 0.6; }
+  .prow { display: flex; gap: 0.5rem; }
+  .prow .pbtn { flex: 1; }
+  .pbtn.del { color: var(--red); border-color: var(--red); }
   .name { font-size: 1.05rem; font-weight: 600; color: var(--deep); }
   .hdr { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.7rem; }
   .av { flex: none; width: 52px; height: 52px; border-radius: 50%; background: #EAD8E1; color: var(--wine); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; }
@@ -297,6 +300,30 @@ async function pickPhoto(file) {
     msg.textContent = 'تعذّر حفظ الصورة، حاولي مرة ثانية.';
   }
   btn.disabled = false; btn.textContent = myProfile.photo ? 'تغيير الصورة' : 'اختيار صورة';
+  $('pfPhotoDel').classList.toggle('hidden', !myProfile.photo);
+}
+function confirmPhotoDelete() {
+  const ov = document.createElement('div');
+  ov.className = 'dov';
+  ov.innerHTML = `<div class="dbox"><p><b>حذف الصورة</b><br>تنحذف صورتكِ نهائيًا، وترجع الدائرة بالحرف.</p><div class="dbtns"><button type="button" class="go" id="delYes">تأكيد</button><button type="button" class="go alt" id="delNo">إلغاء</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  ov.querySelector('#delNo').addEventListener('click', () => ov.remove());
+  ov.querySelector('#delYes').addEventListener('click', async () => {
+    const yes = ov.querySelector('#delYes');
+    yes.disabled = true; yes.textContent = '...';
+    try {
+      const r = await rpc('save_student_photo', { p_code: currentCode, p_photo: null });
+      if (r.status !== 'ok') throw new Error(r.status);
+      myProfile.photo = null;
+      setAvatar(null);
+      $('pfPhotoBtn').textContent = 'اختيار صورة';
+      $('pfPhotoDel').classList.add('hidden');
+      ov.remove();
+    } catch (e) {
+      yes.disabled = false; yes.textContent = 'تعذّر، حاولي مرة ثانية';
+    }
+  });
 }
 async function saveProfile() {
   const msg = $('pfMsg'), btn = $('pfSave');
@@ -319,7 +346,7 @@ function profileCard(pr) {
   const today = new Date().toISOString().slice(0, 10);
   return `<div class="card hidden" id="profCard">
       <div class="pf"><span class="pl">الصورة الشخصية</span>
-        <button type="button" class="pbtn" id="pfPhotoBtn">${pr.photo ? 'تغيير الصورة' : 'اختيار صورة'}</button>
+        <div class="prow"><button type="button" class="pbtn" id="pfPhotoBtn">${pr.photo ? 'تغيير الصورة' : 'اختيار صورة'}</button><button type="button" class="pbtn del${pr.photo ? '' : ' hidden'}" id="pfPhotoDel">حذف الصورة</button></div>
         <input type="file" id="pfPhotoFile" accept="image/*" class="hidden">
         <div class="pwarn">حرصًا على أمانكِ، يُرجى عدم وضع صورتكِ الشخصية أو أي جزء منها.</div>
         <div class="pwarn" id="pfPhotoMsg"></div></div>
@@ -394,6 +421,7 @@ function renderPortal(p, surveyDone) {
   $('profToggle').addEventListener('click', () => fold('profCard'));
   $('pfPhotoBtn').addEventListener('click', () => $('pfPhotoFile').click());
   $('pfPhotoFile').addEventListener('change', e => { pickPhoto(e.target.files[0]); e.target.value = ''; });
+  $('pfPhotoDel').addEventListener('click', confirmPhotoDelete);
   $('pfSave').addEventListener('click', saveProfile);
   const ht = $('histToggle');
   const dt = $('docToggle');
