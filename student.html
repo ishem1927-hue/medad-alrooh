@@ -553,9 +553,11 @@ async function renderCert(name, juz, date) {
 
 // ---------- بطاقة التميز: قالب جاهز لكل دورة والاسم فقط يُرسم عليه (صورة JPEG) ----------
 // لكل دورة قالبها وخطها ولون الاسم ومكانه (الأرقام بوحدات عرض ٤٨٠٠؛ x = وسط الاسم أو حافته اليمنى حسب align، والاسم يصغر تلقائيًا فقط إذا طال جدًا)
+const CARD_NAME_COLOR = '#530115'; // لون الاسم الموحد لكل البطاقات
 const CARD_CFG = {
-  7: { src: 'cards/cycle-7.jpg', font: 'cards/marhey.woff2', weight: '700', color: '#52776D', align: 'center', x: 1990, y: 1008, cap: 185, maxW: 520 },
-  5: { src: 'cards/cycle-5.jpg', font: 'cards/changa-800.woff2', weight: '800', color: '#530115', align: 'right', x: 2320, y: 1059, cap: 118, maxW: 830 },
+  7: { src: 'cards/cycle-7.jpg', font: 'cards/changa-800.woff2', weight: '800', align: 'right', x: 2135, y: 993, cap: 118, maxW: 830 },
+  6: { src: 'cards/cycle-6.jpg', font: 'cards/changa-800.woff2', weight: '800', align: 'right', x: 2135, y: 993, cap: 118, maxW: 830 },
+  5: { src: 'cards/cycle-5.jpg', font: 'cards/changa-800.woff2', weight: '800', align: 'right', x: 2320, y: 1059, cap: 118, maxW: 830 },
 };
 const cardAssets = {};
 function loadCardAssets(cycle) {
@@ -574,7 +576,7 @@ async function renderCard(name, cycle) {
   const k = cv.width / 4800;
   const x = cv.getContext('2d');
   x.drawImage(img, 0, 0);
-  x.fillStyle = c.color; x.direction = 'rtl'; x.textAlign = c.align; x.textBaseline = 'alphabetic';
+  x.fillStyle = CARD_NAME_COLOR; x.direction = 'rtl'; x.textAlign = c.align; x.textBaseline = 'alphabetic';
   x.font = `${c.weight} 200px CardF${cycle}`;
   const px = Math.min(200 * c.maxW / x.measureText(name).width, c.cap) * k;
   x.font = `${c.weight} ${px}px CardF${cycle}`;
