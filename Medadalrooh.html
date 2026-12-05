@@ -5844,7 +5844,7 @@ function portalBuildAllPages() {
       if (!rn) return;
       const n = portalCycleNum(r);
       const att = (r.attendPct && r.attendPct[s.id] != null) ? r.attendPct[s.id] : (repAtt[r.id] && repAtt[r.id][s.id] != null ? repAtt[r.id][s.id] : null);
-      const star = att === 100 && (r.starNames || []).some(x => squashForMatch2(x) === squashForMatch2(rn));
+      const star = (r.starNames || []).some(x => squashForMatch2(x) === squashForMatch2(rn));
       cycles.push({ cycle: n, hifz: (getArchive(s.id, n).hifz || '').trim(), att, star });
     });
     if (!cycles.length) return;

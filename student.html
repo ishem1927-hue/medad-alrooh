@@ -380,7 +380,7 @@ function renderPortal(p, surveyDone) {
 
   docItems = Array.isArray(p.docs) ? p.docs : [];
   const certs = docItems.filter(d => d.k === 'cert').sort((a, b) => b.juz - a.juz);
-  const cards = docItems.filter(d => d.k === 'card' && CARD_TEMPLATES[d.cycle]).sort((a, b) => b.cycle - a.cycle);
+  const cards = docItems.filter(d => d.k === 'card' && CARD_CFG[d.cycle]).sort((a, b) => b.cycle - a.cycle);
   const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا يوجد</div>') + `</div>`;
   html += rect('docToggle', '📄', 'المستندات', [cards.length ? 'بطاقة تميز' : '', certs.length ? 'شهادة' : ''].filter(Boolean).join(' و')) + `
     <div class="card hidden" id="docCard"><div class="dgrid">` +
@@ -552,28 +552,34 @@ async function renderCert(name, juz, date) {
 }
 
 // ---------- بطاقة التميز: قالب جاهز لكل دورة والاسم فقط يُرسم عليه (صورة JPEG) ----------
-const CARD_TEMPLATES = { 7: 'cards/cycle-7.jpg' };
+// لكل دورة قالبها وخطها ولون الاسم ومكانه (الأرقام بوحدات عرض ٤٨٠٠؛ x = وسط الاسم أو حافته اليمنى حسب align، والاسم يصغر تلقائيًا فقط إذا طال جدًا)
+const CARD_CFG = {
+  7: { src: 'cards/cycle-7.jpg', font: 'cards/marhey.woff2', weight: '700', color: '#52776D', align: 'center', x: 1990, y: 1008, cap: 185, maxW: 520 },
+  5: { src: 'cards/cycle-5.jpg', font: 'cards/changa-800.woff2', weight: '800', color: '#530115', align: 'right', x: 2320, y: 1059, cap: 118, maxW: 830 },
+};
 const cardAssets = {};
 function loadCardAssets(cycle) {
+  const c = CARD_CFG[cycle];
   if (!cardAssets[cycle]) cardAssets[cycle] = Promise.all([
-    new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = CARD_TEMPLATES[cycle]; }),
-    new FontFace('CardMar', 'url(cards/marhey.woff2)', { weight: '700' }).load(),
+    new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = c.src; }),
+    new FontFace('CardF' + cycle, `url(${c.font})`, { weight: c.weight }).load(),
   ]).then(([img, f]) => { document.fonts.add(f); return img; }).catch(e => { delete cardAssets[cycle]; throw e; });
   return cardAssets[cycle];
 }
 async function renderCard(name, cycle) {
   const img = await loadCardAssets(cycle);
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth; c.height = img.naturalHeight;
-  const k = c.width / 4800;
-  const x = c.getContext('2d');
+  const c = CARD_CFG[cycle];
+  const cv = document.createElement('canvas');
+  cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const k = cv.width / 4800;
+  const x = cv.getContext('2d');
   x.drawImage(img, 0, 0);
-  x.fillStyle = '#52776D'; x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.font = `700 200px CardMar`;
-  const px = Math.min(200 * 520 / x.measureText(name).width, 185) * k;
-  x.font = `700 ${px}px CardMar`;
-  x.fillText(name, 1990 * k, 1008 * k);
-  const jpg = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  x.fillStyle = c.color; x.direction = 'rtl'; x.textAlign = c.align; x.textBaseline = 'alphabetic';
+  x.font = `${c.weight} 200px CardF${cycle}`;
+  const px = Math.min(200 * c.maxW / x.measureText(name).width, c.cap) * k;
+  x.font = `${c.weight} ${px}px CardF${cycle}`;
+  x.fillText(name, c.x * k, c.y * k);
+  const jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
   return { file: jpg, imgUrl: URL.createObjectURL(jpg) };
 }
 
