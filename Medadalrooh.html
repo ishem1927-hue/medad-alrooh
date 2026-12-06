@@ -5169,6 +5169,28 @@ function totalAyatOf(surah) {
   return arr ? arr.length : null;
 }
 
+// يرتّب نص المقرر: لو البداية والنهاية من نفس السورة تنكتب السورة مرة وحدة وبعدها الآيات (مثال: "البقرة ١٠٦ - البقرة ٢٠٢" ← "البقرة ١٠٦ - ٢٠٢")
+// سورتين مختلفتين أو أي صيغة ثانية تبقى زي ما هي. يشتغل على كل جزء بين علامات +
+function compactRangeText(text) {
+  const t = String(text || '').trim();
+  if (!t) return t;
+  const SIDE = '(سورة\\s+)?([^\\d٠-٩\\-+]+?)\\s*(?:([\\d٠-٩]+)(?:\\s*-\\s*([\\d٠-٩]+))?)?';
+  const re = new RegExp('^' + SIDE + '\\s*-\\s*' + SIDE + '$');
+  return t.split(/\s*\+\s*/).map(seg => {
+    const m = seg.match(re);
+    if (!m) return seg;
+    const name1 = m[2].trim(), name2 = m[6].trim();
+    if (normalizeForMatch2(name1) !== normalizeForMatch2(name2)) return seg;
+    const total = totalAyatOf(name1);
+    const from = m[3] ? parseInt(toEnDigits(m[3]), 10) : null;
+    const toRaw = m[8] || m[7];
+    const to = toRaw ? parseInt(toEnDigits(toRaw), 10) : total;
+    if (from === null && !toRaw) return (m[1] || '') + name1;
+    if (to === null || to === undefined) return seg;
+    return (m[1] || '') + name1 + ' ' + toAr(from || 1) + ' - ' + toAr(to);
+  }).join(' + ');
+}
+
 // ياخذ آخر جزء (بعد آخر +) من نص مقرر، ويحدد نقطة النهاية (سورة + آخر آية مكتوبة أو آخر آية فعلية لو كاملة)
 // ياخذ أول جزء (قبل أول +) من نص مقرر الأسبوع الأول، ويحدد نقطة البداية (سورة + أول آية مكتوبة، أو ١ لو ما فيه رقم)
 function getWeek1StartPoint(hifzText) {
@@ -5533,7 +5555,7 @@ function computeArchiveKubraTaahud(studentId, cycle, joinCycle) {
     const endText = endPt.isWhole ? endPt.surah : `${endPt.surah} ${toAr(endPt.ayah)}`;
     taahud = `${startText} - ${endText}`;
   }
-  return { kubra: kubraEntry.hifz, taahud };
+  return { kubra: compactRangeText(kubraEntry.hifz), taahud: compactRangeText(taahud) };
 }
 function saveArchiveData() {
   try { localStorage.setItem(STORE_ARCHIVE, JSON.stringify(archiveData)); } catch(e) {}
@@ -5860,7 +5882,7 @@ function portalBuildAllPages() {
       const n = portalCycleNum(r);
       const att = (r.attendPct && r.attendPct[s.id] != null) ? r.attendPct[s.id] : (repAtt[r.id] && repAtt[r.id][s.id] != null ? repAtt[r.id][s.id] : null);
       const star = (r.starNames || []).some(x => squashForMatch2(x) === squashForMatch2(rn));
-      cycles.push({ cycle: n, hifz: (getArchive(s.id, n).hifz || '').trim(), att, star });
+      cycles.push({ cycle: n, hifz: compactRangeText((getArchive(s.id, n).hifz || '').trim()), att, star });
     });
     if (!cycles.length) return;
     const last = cycles[cycles.length - 1];
@@ -6034,9 +6056,9 @@ function renderArchiveTab() {
         <div class="archive-timeline-dot"></div>
         <div class="archive-timeline-card${entry.excluded ? ' excluded' : ''}">
           <div class="archive-timeline-cycle">دورة ${toAr(c)}${c === lastCycle ? ' (الحالية)' : ''}</div>
-          ${TEACHER_HALQA ? `<div class="archive-auto-line">📖 ${entry.hifz && entry.hifz.trim() ? escapeHTML(entry.hifz) : '—'}</div>` : `<div class="archive-field-row">
+          ${TEACHER_HALQA ? `<div class="archive-auto-line">📖 ${entry.hifz && entry.hifz.trim() ? escapeHTML(compactRangeText(entry.hifz)) : '—'}</div>` : `<div class="archive-field-row">
             <span class="archive-excl-btn${entry.excluded ? ' on' : ''}" onclick="toggleArchiveExcluded(${s.id},${c})" title="استثناء المقرر">🔀</span>
-            <input class="archive-mini-input" placeholder="📖 مقرر الحفظ" value="${escapeHTML(entry.hifz)}" onchange="setArchiveHifz(${s.id},${c},this.value)">
+            <input class="archive-mini-input" placeholder="📖 مقرر الحفظ" value="${escapeHTML(compactRangeText(entry.hifz))}" onchange="setArchiveHifz(${s.id},${c},this.value)">
           </div>`}
           <div class="archive-auto-line">⭐ ${auto.kubra ? escapeHTML(auto.kubra) : '—'}</div>
           <div class="archive-auto-line">♾️ ${auto.taahud ? escapeHTML(auto.taahud) : '—'}</div>
@@ -6489,13 +6511,13 @@ function buildCumulativeReview(group, id, upToWeek) {
   if (!lastTilawah) return [];
 
   // لو المرجع كله من أسبوع وحد بس (نفس أسبوع البداية)، نعرض النص المكتوب زي ما هو بدون أي تحليل لبداية/نهاية
-  if (lastWeekIdx === 0) return [firstTilawah];
+  if (lastWeekIdx === 0) return [compactRangeText(firstTilawah)];
 
   const start = getWeek1StartPoint(firstTilawah);
   const end = getWeek4EndPoint(lastTilawah);
   const startText = start.isStart ? start.surah : `${start.surah} ${toAr(start.ayah)}`;
   const endText = end.isWhole ? end.surah : `${end.surah} ${toAr(end.ayah)}`;
-  return [`${startText} - ${endText}`];
+  return [compactRangeText(`${startText} - ${endText}`)];
 }
 
 function getReviewText(group, id, week) {
@@ -9357,12 +9379,12 @@ function computeCycleHifzSummary(s) {
     if (d && d.tilawah && d.tilawah.trim() && d.type !== 'eada') { lastTilawah = d.tilawah.trim(); lastWeekIdx = w; break; }
   }
   if (!lastTilawah) return { reason: 'ما فيه تلاوة مكتوبة بأي أسبوع (أو كلها إعادة)' };
-  if (lastWeekIdx === 0) return { text: firstTilawah };
+  if (lastWeekIdx === 0) return { text: compactRangeText(firstTilawah) };
   const start = getWeek1StartPoint(firstTilawah);
   const end = getWeek4EndPoint(lastTilawah);
   const startText = start.isStart ? start.surah : `${start.surah} ${toAr(start.ayah)}`;
   const endText = end.isWhole ? end.surah : `${end.surah} ${toAr(end.ayah)}`;
-  return { text: `${startText} - ${endText}` };
+  return { text: compactRangeText(`${startText} - ${endText}`) };
 }
 // تعبئة تلقائية لمقرر الحفظ بالأرشيف عند إنهاء الدورة
 function autoFillArchiveHifzForCycle(cycleNum) {
