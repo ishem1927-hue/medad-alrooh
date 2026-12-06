@@ -77,11 +77,8 @@
   .rect { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; width: 100%; height: 5.8rem; margin-bottom: 0.7rem; padding: 0.6rem; border-radius: 18px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
   .rect .ri { font-size: 1.6rem; line-height: 1.2; }
   .rect .rt { font-size: 0.95rem; font-weight: 600; }
-  .rect .rs { font-size: 0.72rem; color: var(--muted); }
   #docToggle { background: var(--deep); border-color: var(--deep); color: #fff; }
-  #docToggle .rs { color: #E8D5DF; }
   .rect.open { height: 4.4rem; margin-bottom: 0; border-radius: 18px 18px 0 0; background: var(--wine); border-color: var(--wine); color: #fff; }
-  .rect.open .rs { display: none; }
   .rect.open + .card { border-top: none; border-radius: 0 0 18px 18px; margin-bottom: 0.7rem; }
   .grow { flex: 1; min-height: 1.2rem; }
   .icons { display: flex; justify-content: center; gap: 1.1rem; margin-bottom: 0.9rem; }
@@ -249,10 +246,9 @@ function logout() {
 
 const EV_MARK = { x: '⚪', '✓': '✓' };
 const EV_NAMES = ['الحلقة الثانية', 'الحلقة الثالثة', 'الحلقة الرابعة', 'الحلقة الختامية'];
-function rect(id, icon, title, sub) {
-  return `<button type="button" class="rect" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span>${sub ? `<span class="rs">${sub}</span>` : ''}</button>`;
+function rect(id, icon, title) {
+  return `<button type="button" class="rect" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span></button>`;
 }
-function cycWord(n) { return n === 1 ? 'دورة واحدة' : n === 2 ? 'دورتان' : toAr(n) + (n <= 10 ? ' دورات' : ' دورة'); }
 function evRows(e) {
   const hasR = Array.isArray(e.r) && e.r.some(Boolean);
   return (e.teacher ? `<div class="ev-t">👩‍🏫 معلمة الحلقة: ${esc(e.teacher)}</div>` : '') +
@@ -373,11 +369,11 @@ function renderPortal(p, surveyDone) {
   html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>
     <div style="height:1.1rem"></div>`;
 
-  html += rect('profToggle', '🪪', 'بياناتي', '') + profileCard(myProfile);
+  html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile);
 
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
-    html += rect('histToggle', '🗂️', 'الدورات المنتهية', cycWord(hist.length)) + `
+    html += rect('histToggle', '🗂️', 'الدورات المنتهية') + `
       <div class="card hidden" id="histCard"><div class="hrow hhead"><div class="hc">الدورة</div><div class="hh">المقرر</div><div class="ha">نسبة الحضور</div></div>` +
       hist.map(h => `<div class="hrow"><div class="hc"><span class="cn">${toAr(h.cycle)}</span></div><div class="hh">${h.hifz ? esc(h.hifz) : '—'}</div><div class="ha">${h.att != null ? toAr(h.att) + '٪' : '—'}</div></div>`).join('') +
       `</div>`;
@@ -387,14 +383,14 @@ function renderPortal(p, surveyDone) {
   const certs = docItems.filter(d => d.k === 'cert').sort((a, b) => b.juz - a.juz);
   const cards = docItems.filter(d => d.k === 'card' && CARD_CFG[d.cycle]).sort((a, b) => b.cycle - a.cycle);
   const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا يوجد</div>') + `</div>`;
-  html += rect('docToggle', '📄', 'المستندات', [cards.length ? 'بطاقة تميز' : '', certs.length ? 'شهادة' : ''].filter(Boolean).join(' و')) + `
+  html += rect('docToggle', '📄', 'المستندات') + `
     <div class="card hidden" id="docCard"><div class="dgrid">` +
     col('🌟 بطاقات التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
     col('🎓 شهادات الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) +
     `</div></div>`;
 
   const evs = Array.isArray(p.ratings) ? p.ratings : [];
-  if (evs.length) html += rect('evToggle', '⭐', 'تقييم الحلقات المباشرة', 'دورة ' + toAr(evs[0].cycle)) + `
+  if (evs.length) html += rect('evToggle', '⭐', 'تقييم الحلقات المباشرة') + `
     <div class="card hidden" id="evCard"><div class="chips">${evs.map((e, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-i="${i}">دورة ${toAr(e.cycle)}</button>`).join('')}</div><div id="evRows">${evRows(evs[0])}</div></div>`;
 
 
