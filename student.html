@@ -77,7 +77,9 @@
   .rect { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; width: 100%; height: 5.8rem; margin-bottom: 0.7rem; padding: 0.6rem; border-radius: 18px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
   .rect .ri { font-size: 1.6rem; line-height: 1.2; }
   .rect .rt { font-size: 0.95rem; font-weight: 600; }
-  #docToggle { background: var(--deep); border-color: var(--deep); color: #fff; }
+  .rect.srow { flex-direction: row; gap: 0.6rem; height: 3.6rem; }
+  .rect.srow .ri { font-size: 1.3rem; }
+  .rect.srow.open { height: 3.6rem; }
   .rect.open { height: 4.4rem; margin-bottom: 0; border-radius: 18px 18px 0 0; background: var(--wine); border-color: var(--wine); color: #fff; }
   .rect.open + .card { border-top: none; border-radius: 0 0 18px 18px; margin-bottom: 0.7rem; }
   .grow { flex: 1; min-height: 1.2rem; }
@@ -86,7 +88,29 @@
   .icbtn.shop { background: var(--surface); border-color: var(--rose); }
   .icbtn.done { width: auto; padding: 0 1.3rem; border-radius: 999px; font-size: 0.92rem; font-weight: 600; color: var(--deep); cursor: default; }
   .phr { text-align: center; color: var(--wine); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
-  #docCard { background: var(--docs); border-color: var(--docs-bd); }
+  #docCard, #hifzCard, #evCard, #wkCard { background: var(--docs); border-color: var(--docs-bd); }
+  .dt { margin: 0.2rem 0.2rem 0.5rem; font-size: 0.82rem; }
+  .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 0.9rem; }
+  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; height: 6.2rem; border-radius: 18px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
+  .tile.wide { grid-column: 1 / -1; }
+  .tile .te { font-size: 1.9rem; line-height: 1.2; }
+  .tile .tn { font-size: 0.95rem; font-weight: 600; }
+  .back { background: none; border: none; padding: 0; font-family: 'Cairo'; font-size: 0.95rem; font-weight: 600; color: var(--deep); cursor: pointer; }
+  .ctitle { text-align: center; margin: 0.2rem 0 0.9rem; }
+  .ctitle .te { display: block; font-size: 2.2rem; line-height: 1.3; }
+  .ctitle .tn { font-size: 1.1rem; font-weight: 700; color: var(--deep); }
+  .mq { margin-bottom: 0.6rem; }
+  .mq:last-child { margin-bottom: 0; }
+  .mq .ml { font-size: 0.78rem; font-weight: 700; color: var(--deep); margin-bottom: 0.15rem; }
+  .wcard { background: #fff; border: 0.5px solid var(--docs-bd); border-radius: 14px; padding: 0.55rem 0.7rem; margin-bottom: 0.5rem; }
+  .wt { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; color: var(--deep); margin-bottom: 0.3rem; }
+  .ws { display: flex; flex-wrap: wrap; gap: 0.3rem 0.45rem; font-size: 1.1rem; line-height: 1.4; }
+  .pct { background: var(--deep); color: #fff; border-radius: 14px; text-align: center; padding: 0.7rem; margin-top: 0.3rem; }
+  .pct .pn { font-size: 1.5rem; font-weight: 700; }
+  .pct .pl { font-size: 0.8rem; opacity: 0.9; }
+  .lg { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 0.6rem; margin-top: 0.7rem; padding-top: 0.6rem; border-top: 0.5px solid var(--docs-bd); font-size: 0.7rem; color: var(--muted); }
+  .lg span { display: flex; align-items: center; gap: 0.35rem; line-height: 1.3; }
+  .lg b { font-weight: 400; font-size: 1.1rem; width: 1.5rem; text-align: center; flex: none; }
   .dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
   .dh { font-size: 0.8rem; font-weight: 700; color: var(--deep); margin-bottom: 0.45rem; text-align: center; }
   .drow { display: block; width: 100%; margin-bottom: 0.4rem; padding: 0.55rem 0.4rem; background: #fff; border: 0.5px solid var(--docs-bd); border-radius: 12px; font-family: 'Cairo'; font-size: 0.76rem; line-height: 1.5; color: var(--ink); text-align: center; cursor: pointer; }
@@ -98,9 +122,6 @@
   .dbox .go { flex: 1; padding: 0.7rem; border: none; border-radius: 12px; background: var(--deep); color: #fff; font-family: 'Cairo'; font-size: 0.92rem; font-weight: 700; cursor: pointer; }
   .dbox .go.alt { background: #fff; color: var(--deep); border: 1px solid var(--deep); }
   .dbox .go:disabled { opacity: 0.6; }
-  .chips { display: flex; gap: 0.4rem; overflow-x: auto; justify-content: safe center; margin-bottom: 0.7rem; padding-bottom: 0.2rem; }
-  .chip { flex: none; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid var(--tile-bd); background: #fff; color: var(--deep); font-family: 'Cairo'; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
-  .chip.on { background: var(--deep); color: #fff; border-color: var(--deep); }
   .ev { display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0; border-top: 0.5px solid var(--border); font-size: 0.88rem; }
   .ev:first-of-type { border-top: none; }
   .ev .st { font-size: 1.05rem; letter-spacing: 0.1rem; }
@@ -110,13 +131,6 @@
   .dview .x { position: absolute; top: 0.8rem; left: 1rem; border: none; background: none; font-size: 1.4rem; color: #fff; cursor: pointer; }
   #surveyCard { background: var(--tile); border-color: var(--tile-bd); }
   #surveyCard .qt { color: var(--deep); }
-  .hrow { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0; border-top: 0.5px solid var(--border); font-size: 0.8rem; }
-  .hrow .hc { flex: none; width: 2.8rem; text-align: center; color: var(--wine); font-weight: 600; }
-  .hrow .hh { flex: 1; min-width: 0; color: var(--ink); line-height: 1.6; word-break: break-word; }
-  .hrow .ha { flex: none; width: 4.2rem; text-align: center; color: var(--deep); font-weight: 600; }
-  .hrow .cn { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--wine-soft); }
-  .hrow.hhead { border-top: none; padding: 0 0 0.3rem; font-size: 0.68rem; }
-  .hrow.hhead > div { color: var(--muted); font-weight: 300; }
   .q { margin-bottom: 0.55rem; }
   .q .qt { font-size: 0.8rem; font-weight: 600; color: var(--ink); margin-bottom: 0.3rem; }
   .opts { display: flex; gap: 0.3rem; }
@@ -246,8 +260,8 @@ function logout() {
 
 const EV_MARK = { x: '⚪', '✓': '✓' };
 const EV_NAMES = ['الحلقة الثانية', 'الحلقة الثالثة', 'الحلقة الرابعة', 'الحلقة الختامية'];
-function rect(id, icon, title) {
-  return `<button type="button" class="rect" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span></button>`;
+function rect(id, icon, title, cls) {
+  return `<button type="button" class="rect${cls ? ' ' + cls : ''}" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span></button>`;
 }
 function evRows(e) {
   const hasR = Array.isArray(e.r) && e.r.some(Boolean);
@@ -361,9 +375,19 @@ function profileCard(pr) {
     </div>`;
 }
 
-function renderPortal(p, surveyDone) {
-  const top = `<div class="topbar"><div class="t">🎙️ مداد التلقين</div><button class="logout" onclick="confirmLogout()">خروج</button></div>`;
-  let html = top;
+let portalP = null, portalSurveyDone = false, curView = null;
+function renderPortal(p, surveyDone) { portalP = p; portalSurveyDone = surveyDone; curView = null; draw(); }
+function goCycle(n) { curView = n; history.pushState({ in: 1 }, ''); draw(); window.scrollTo(0, 0); }
+function goHome() { curView = null; draw(); window.scrollTo(0, 0); }
+function draw() { if (curView == null) drawHome(portalP); else drawCycle(portalP, curView); }
+// فتح قسم يقفل الباقي
+function foldSections(list, open) {
+  list.forEach(([card, btn]) => { const el = $(card); if (!el) return; el.classList.toggle('hidden', card !== open || !el.classList.contains('hidden')); $(btn).classList.toggle('open', !el.classList.contains('hidden')); });
+}
+const TOPBAR_OUT = `<button class="logout" onclick="confirmLogout()">خروج</button>`;
+
+function drawHome(p) {
+  let html = `<div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
   html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>
@@ -371,33 +395,18 @@ function renderPortal(p, surveyDone) {
 
   html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile);
 
+  // الدورات: مربعان في كل صف، وإذا العدد فردي تنفرد الأحدث في مستطيل كبير
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
-    html += rect('histToggle', '🗂️', 'الدورات المنتهية') + `
-      <div class="card hidden" id="histCard"><div class="hrow hhead"><div class="hc">الدورة</div><div class="hh">المقرر</div><div class="ha">نسبة الحضور</div></div>` +
-      hist.map(h => `<div class="hrow"><div class="hc"><span class="cn">${toAr(h.cycle)}</span></div><div class="hh">${h.hifz ? esc(h.hifz) : '—'}</div><div class="ha">${h.att != null ? toAr(h.att) + '٪' : '—'}</div></div>`).join('') +
-      `</div>`;
+    const odd = hist.length % 2 === 1;
+    html += `<div class="sec-title dt">دوراتي</div><div class="tgrid">` +
+      hist.map((c, i) => `<button type="button" class="tile${odd && i === 0 ? ' wide' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">دورة ${toAr(c.cycle)}</span></button>`).join('') + `</div>`;
   }
 
-  docItems = Array.isArray(p.docs) ? p.docs : [];
-  const certs = docItems.filter(d => d.k === 'cert').sort((a, b) => b.juz - a.juz);
-  const cards = docItems.filter(d => d.k === 'card' && CARD_CFG[d.cycle]).sort((a, b) => b.cycle - a.cycle);
-  const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا يوجد</div>') + `</div>`;
-  html += rect('docToggle', '📄', 'المستندات') + `
-    <div class="card hidden" id="docCard"><div class="dgrid">` +
-    col('🌟 بطاقات التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
-    col('🎓 شهادات الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) +
-    `</div></div>`;
-
-  const evs = Array.isArray(p.ratings) ? p.ratings : [];
-  if (evs.length) html += rect('evToggle', '⭐', 'تقييم الحلقات المباشرة') + `
-    <div class="card hidden" id="evCard"><div class="chips">${evs.map((e, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-i="${i}">دورة ${toAr(e.cycle)}</button>`).join('')}</div><div id="evRows">${evRows(evs[0])}</div></div>`;
-
-
   html += `<div class="grow"></div>` +
-    `<div class="icons">` + (surveyDone ? `<span class="icbtn done">وصل رأيك ☑️</span>` : `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>`) +
+    `<div class="icons">` + (portalSurveyDone ? `<span class="icbtn done">وصل رأيك ☑️</span>` : `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>`) +
     `<a class="icbtn shop" href="${STORE_URL}" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a></div>`;
-  if (!surveyDone) html += `
+  if (!portalSurveyDone) html += `
       <div class="card hidden" id="surveyCard">
         ${SURVEY.map(q => `<div class="q"><div class="qt">${q.title}</div><div class="opts">${q.opts.map(o => `<button type="button" class="opt" data-q="${q.id}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div>`).join('')}
         <div class="q"><div class="qt">رأيك عن الدورة</div><textarea id="svComment" maxlength="1000"></textarea></div>
@@ -418,28 +427,54 @@ function renderPortal(p, surveyDone) {
     document.querySelectorAll('.opt[data-q="' + b.dataset.q + '"]').forEach(x => x.classList.toggle('on', !off && x === b));
   }));
   if (myProfile.photo) $('portal').querySelector('.av img').src = myProfile.photo;
-  $('profToggle').addEventListener('click', () => fold('profCard'));
+  $('profToggle').addEventListener('click', () => foldSections([['profCard', 'profToggle']], 'profCard'));
   $('pfPhotoBtn').addEventListener('click', () => $('pfPhotoFile').click());
   $('pfPhotoFile').addEventListener('change', e => { pickPhoto(e.target.files[0]); e.target.value = ''; });
   $('pfPhotoDel').addEventListener('click', confirmPhotoDelete);
   $('pfSave').addEventListener('click', saveProfile);
-  const ht = $('histToggle');
-  const dt = $('docToggle');
-  // فتح قسم يقفل الباقي
-  const fold = open => [['profCard', 'profToggle'], ['histCard', 'histToggle'], ['docCard', 'docToggle'], ['evCard', 'evToggle']].forEach(([id, bt]) => { const el = $(id); if (!el) return; el.classList.toggle('hidden', id !== open || !el.classList.contains('hidden')); $(bt).classList.toggle('open', !el.classList.contains('hidden')); });
-  if (ht) ht.addEventListener('click', () => fold('histCard'));
-  if (dt) dt.addEventListener('click', () => fold('docCard'));
-  const et = $('evToggle');
-  if (et) et.addEventListener('click', () => fold('evCard'));
-  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
-    document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c));
-    $('evRows').innerHTML = evRows(p.ratings[+c.dataset.i]);
-  }));
-  document.querySelectorAll('.drow').forEach(b => b.addEventListener('click', () => openDocModal(docItems[+b.dataset.i], p)));
+  document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => goCycle(+t.dataset.c)));
   const tg = $('svToggle');
   if (tg) tg.addEventListener('click', () => { tg.classList.add('hidden'); const sc = $('surveyCard'); sc.classList.remove('hidden'); sc.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   const sb = $('svBtn');
   if (sb) sb.addEventListener('click', submitSurvey);
+}
+
+const WEEK_NAMES = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+function weeklyHtml(c) {
+  const w = c.weekly;
+  return w.weeks.map(x => `<div class="wcard"><div class="wt"><span>الأسبوع ${WEEK_NAMES[x.n - 1] || toAr(x.n)}</span>${x.star ? `<span>${esc(w.star || '⭐')} متميزة</span>` : ''}</div><div class="ws">${x.s.map(g => `<span>${esc(g)}</span>`).join('')}</div></div>`).join('') +
+    (c.att != null ? `<div class="pct"><div class="pn">${toAr(c.att)}٪</div><div class="pl">نسبة حضورك للدورة كاملة</div></div>` : '') +
+    (w.legend && w.legend.length ? `<div class="lg">${w.legend.map(l => `<span><b>${esc(l[0])}</b> ${esc(l[1])}</span>`).join('')}</div>` : '');
+}
+
+function drawCycle(p, n) {
+  const c = (Array.isArray(p.cycles) ? p.cycles : []).find(x => x.cycle === n);
+  if (!c) { goHome(); return; }
+  docItems = Array.isArray(p.docs) ? p.docs : [];
+  const certs = docItems.filter(d => d.k === 'cert' && d.cycle === n).sort((a, b) => b.juz - a.juz);
+  const cards = docItems.filter(d => d.k === 'card' && d.cycle === n && CARD_CFG[d.cycle]);
+  const ev = (Array.isArray(p.ratings) ? p.ratings : []).find(e => e.cycle === n);
+  const mq = [['📖', 'مقرر الحفظ', c.hifz], ['⭐', 'المراجعة الكبرى', c.kubra], ['♾️', 'مراجعة التعاهد', c.taahud]].filter(x => x[2]);
+  const hasWeekly = c.weekly && Array.isArray(c.weekly.weeks) && c.weekly.weeks.length;
+  const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا يوجد</div>') + `</div>`;
+
+  const secs = [];
+  if (certs.length || cards.length) secs.push(['docCard', 'docToggle', '📄', 'المستندات', `<div class="dgrid">` +
+    col('🌟 بطاقات التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
+    col('🎓 شهادات الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) + `</div>`]);
+  if (mq.length) secs.push(['hifzCard', 'hifzToggle', '📖', 'المقرر', mq.map(x => `<div class="mq"><div class="ml">${x[0]} ${x[1]}</div><div class="sec-text">${esc(x[2])}</div></div>`).join('')]);
+  if (ev) secs.push(['evCard', 'evToggle', '⭐', 'تقييم الحلقات المباشرة', evRows(ev)]);
+  if (hasWeekly) secs.push(['wkCard', 'wkToggle', '📅', 'التقارير الأسبوعية', weeklyHtml(c)]);
+
+  $('portal').innerHTML = `<div class="topbar"><button type="button" class="back" id="backBtn">‹ رجوع</button>${TOPBAR_OUT}</div>
+    <div class="ctitle"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">دورة ${toAr(n)}</span></div>` +
+    secs.map(([card, btn, icon, title, body]) => rect(btn, icon, title, 'srow') + `<div class="card hidden" id="${card}">${body}</div>`).join('') +
+    `<div class="grow"></div>` + footer();
+
+  const pairs = secs.map(x => [x[0], x[1]]);
+  secs.forEach(([card, btn]) => $(btn).addEventListener('click', () => foldSections(pairs, card)));
+  $('backBtn').addEventListener('click', goHome);
+  document.querySelectorAll('.drow').forEach(b => b.addEventListener('click', () => openDocModal(docItems[+b.dataset.i], p)));
 }
 
 // ---------- المستندات: شهادة ختم الجزء (تُرسم وتُحفظ PDF داخل جوال الطالبة) ----------
@@ -604,6 +639,7 @@ async function submitSurvey() {
       p_show_name: $('svShowName').checked,
     });
     if (r.status === 'ok' || r.status === 'already') {
+      portalSurveyDone = true;
       $('surveyCard').innerHTML = '<div class="thanks">' + (r.status === 'ok' ? 'وصل رأيك، جزاك الله خيرًا 🤍' : 'وصلنا رأيك سابقًا، جزاك الله خيرًا 🤍') + '</div>';
       return;
     }
@@ -617,7 +653,7 @@ async function submitSurvey() {
 $('loginBtn').addEventListener('click', () => login());
 $('userInput').value = '';
 $('codeInput').value = '';
-window.addEventListener('popstate', () => { if (currentCode) history.pushState({ in: 1 }, ''); });
+window.addEventListener('popstate', () => { if (!currentCode) return; if (curView != null) { goHome(); return; } history.pushState({ in: 1 }, ''); });
 try { const sc = localStorage.getItem('madad_code'); if (sc) login(sc); } catch (e) {}
 // اللصق: نكتب الرمز نفسه فقط (حروف إنجليزية وأرقام وشرطة) ونتجاهل أي كلام يجي معه
 ['userInput', 'codeInput'].forEach(id => {

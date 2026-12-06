@@ -5777,24 +5777,22 @@ function portalLineMatches(lineName, studentName) {
   }
   return true;
 }
-// للدورات المنتهية قبل تفعيل الحفظ الثابت: تُحسب من رموز التقارير الأسبوعية، وتُربط كل سطر بالطالبة باسمها الحالي
-// (الغياب المعوّض يُحسب نص خصم لأن الرمز ما يفرّق بين بعذر وبدون). المحتمل لأكثر من طالبة يُترك بدون نسبة.
-function portalAttendanceFromReports(row) {
+// يربط أسطر التقارير الأسبوعية بالطالبات باسمها الحالي: { رقم الطالبة: [رموز الأسبوع ١..٤ أو null] }
+// المحتمل لأكثر من طالبة يُترك، وسطر المتميزات أو السطر بلا رموز حضور يُتجاهل
+function portalReportLinesByStudent(row) {
   const cand = students.filter(s => portalRosterNameFor(row, s));
   const weeks = row.weeklyReports || [];
   if (!cand.length || !weeks.some(w => w && w.trim())) return {};
-  const sy = portalLegendSymbols(row);
   const starEmoji = portalNormSym(getCycleEmoji(row.num) || EMOJIS.star || '');
-  const acc = {};
+  const out = {};
   weeks.forEach((text, wi) => {
     if (!text || !text.trim()) return;
-    const expected = (wi === 3) ? 7 : 6;
     const seen = new Set();
     text.split('\n').forEach(line => {
       const { name, symbolsPart } = parseAttendanceLine(line);
       if (!name) return;
-      const sym = portalNormSym(symbolsPart);
-      if (countGraphemes(starEmoji ? sym.split(starEmoji).join('') : sym) < 3) return; // سطر متميزات أو سطر بلا رموز حضور
+      const sym = symbolsPart.trim();
+      if (countGraphemes(starEmoji ? portalNormSym(sym).split(starEmoji).join('') : sym) < 3) return;
       let m = cand.filter(st => portalLineMatches(name, st.name));
       if (m.length > 1) {
         const ex = m.filter(st => portalNameWords(st.name).length === portalNameWords(name).length);
@@ -5802,15 +5800,56 @@ function portalAttendanceFromReports(row) {
       }
       if (m.length !== 1 || seen.has(m[0].id)) return;
       seen.add(m[0].id);
-      const cnt = x => sym.split(x).length - 1;
-      const a = acc[m[0].id] || (acc[m[0].id] = { units: 0, ded: 0 });
-      a.units += expected;
-      a.ded += 0.5 * cnt(sy.excused) + cnt(sy.unexcused) + 0.5 * cnt(sy.comp);
+      (out[m[0].id] || (out[m[0].id] = [null, null, null, null]))[wi] = sym;
     });
   });
-  const out = {};
-  Object.keys(acc).forEach(id => { out[id] = Math.max(0, Math.round(100 * (acc[id].units - acc[id].ded) / acc[id].units)); });
   return out;
+}
+// للدورات المنتهية قبل تفعيل الحفظ الثابت: تُحسب من رموز التقارير الأسبوعية
+// (الغياب المعوّض يُحسب نص خصم لأن الرمز ما يفرّق بين بعذر وبدون)
+function portalAttendanceFromReports(row, lines) {
+  const sy = portalLegendSymbols(row);
+  const out = {};
+  Object.keys(lines).forEach(id => {
+    let units = 0, ded = 0;
+    lines[id].forEach((raw, wi) => {
+      if (raw == null) return;
+      const sym = portalNormSym(raw);
+      const cnt = x => sym.split(x).length - 1;
+      units += (wi === 3) ? 7 : 6;
+      ded += 0.5 * cnt(sy.excused) + cnt(sy.unexcused) + 0.5 * cnt(sy.comp);
+    });
+    out[id] = Math.max(0, Math.round(100 * (units - ded) / units));
+  });
+  return out;
+}
+// دلالة الرموز المحفوظة بالدورة كقائمة [الرمز، المعنى] بدون سطر العنوان
+function portalLegendList(row) {
+  const out = [];
+  (row.symbolsLegendText || '').split('\n').forEach(line => {
+    const cl = line.replace(/[\u200B-\u200F\u2060\uFEFF\u061C]/g, '').trim();
+    const m = cl.match(/^([^ء-ي]*)([ء-ي][\s\S]*)$/);
+    if (!m) return;
+    const sym = m[1].replace(/[:：*]/g, '').trim();
+    const label = m[2].replace(/[:：*]/g, '').trim();
+    if (!sym || !label || /^(دلالات\s*)?الرم[ـ]*وز$/.test(label)) return;
+    out.push([sym, label]);
+  });
+  return out;
+}
+// التقارير الأسبوعية للطالبة بدورة: رموز كل أسبوع وعلامة المتميزة (الرمز الأخير = رمز الدورة)
+function portalWeeklyFor(row, weeksRaw) {
+  const star = getCycleEmoji(row.num) || EMOJIS.star || '';
+  const starN = portalNormSym(star);
+  const weeks = [];
+  weeksRaw.forEach((raw, i) => {
+    if (raw == null) return;
+    const g = (() => { try { return [...new Intl.Segmenter('ar', { granularity: 'grapheme' }).segment(raw)].map(x => x.segment); } catch (e) { return Array.from(raw); } })()
+      .filter(x => x.trim());
+    const isStar = !!starN && g.length > 0 && portalNormSym(g[g.length - 1]) === starN;
+    weeks.push({ n: i + 1, s: isStar ? g.slice(0, -1) : g, star: isStar });
+  });
+  return weeks.length ? { star, legend: portalLegendList(row), weeks } : null;
 }
 // لقطة ثابتة وقت إنهاء الدورة من بيانات الحضور الفعلية (بعذر/بدون عذر محفوظين بشكل منفصل)
 function portalSnapshotAttendance(names) {
@@ -5869,7 +5908,8 @@ const PORTAL_FIRST_CYCLES_TEACHER = 'أ. شيماء';
 function portalBuildAllPages() {
   const doneRows = scheduleRows.filter(r => r.done && !isNaN(portalCycleNum(r))).sort((a, b) => portalCycleNum(a) - portalCycleNum(b));
   const repAtt = {};
-  doneRows.forEach(r => { if (!r.attendPct) repAtt[r.id] = portalAttendanceFromReports(r); });
+  const repLines = {};
+  doneRows.forEach(r => { repLines[r.id] = portalReportLinesByStudent(r); if (!r.attendPct) repAtt[r.id] = portalAttendanceFromReports(r, repLines[r.id]); });
   const pages = [];
   const eligible = new Set();
   students.forEach(s => {
@@ -5882,7 +5922,9 @@ function portalBuildAllPages() {
       const n = portalCycleNum(r);
       const att = (r.attendPct && r.attendPct[s.id] != null) ? r.attendPct[s.id] : (repAtt[r.id] && repAtt[r.id][s.id] != null ? repAtt[r.id][s.id] : null);
       const star = (r.starNames || []).some(x => squashForMatch2(x) === squashForMatch2(rn));
-      cycles.push({ cycle: n, hifz: compactRangeText((getArchive(s.id, n).hifz || '').trim()), att, star });
+      const kt = computeArchiveKubraTaahud(s.id, n, s.joinCycle);
+      cycles.push({ cycle: n, emoji: getCycleEmoji(n) || '', hifz: compactRangeText((getArchive(s.id, n).hifz || '').trim()), kubra: kt.kubra || '', taahud: kt.taahud || '', att, star,
+        weekly: repLines[r.id][s.id] ? portalWeeklyFor(r, repLines[r.id][s.id]) : null });
     });
     if (!cycles.length) return;
     const last = cycles[cycles.length - 1];
@@ -5890,7 +5932,7 @@ function portalBuildAllPages() {
     pages.push({ code: e.code, payload: {
       v: 1, ready: true, name: s.name, display: firstTwoWords(s.name), first: portalFirstName(s.name),
       joinCycle: s.joinCycle || null, joinEmoji: getJoinCycleEmoji(s) || '',
-      cycles: cycles.slice().reverse().map(c => ({ cycle: c.cycle, hifz: c.hifz, att: c.att })),
+      cycles: cycles.slice().reverse().map(c => ({ cycle: c.cycle, emoji: c.emoji, hifz: c.hifz, kubra: c.kubra, taahud: c.taahud, att: c.att, weekly: c.weekly })),
       ratings: cycles.slice().reverse().map(c => {
         const a = getArchive(s.id, c.cycle);
         return { cycle: c.cycle, r: a.ratings, teacher: a.teacher || (c.cycle <= PORTAL_FIRST_CYCLES_LAST ? PORTAL_FIRST_CYCLES_TEACHER : ''), msg: (getTeacherNote(s.id, c.cycle) || '').trim() };
