@@ -71,7 +71,8 @@
   .name { font-size: 1.05rem; font-weight: 600; color: var(--deep); }
   .hdr { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.7rem; }
   .av { flex: none; width: 52px; height: 52px; border-radius: 50%; background: #EAD8E1; color: var(--wine); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; }
-    .c-note { background: var(--note); border-color: var(--note-bd); }
+    .ev-t { font-size: 0.88rem; font-weight: 600; color: var(--deep); margin-bottom: 0.4rem; }
+    .ev-msg { background: var(--note); border: 0.5px solid var(--note-bd); border-radius: 12px; padding: 0.7rem 0.85rem; margin-top: 0.7rem; }
   #portal { display: flex; flex-direction: column; min-height: calc(100vh - 3.7rem); }
   .rect { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; width: 100%; height: 5.8rem; margin-bottom: 0.7rem; padding: 0.6rem; border-radius: 18px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
   .rect .ri { font-size: 1.6rem; line-height: 1.2; }
@@ -252,8 +253,11 @@ function rect(id, icon, title, sub) {
 }
 function cycWord(n) { return n === 1 ? 'دورة واحدة' : n === 2 ? 'دورتان' : toAr(n) + (n <= 10 ? ' دورات' : ' دورة'); }
 function evRows(e) {
-  return `<div class="ev"><span>الحلقة الأولى</span><span class="no">لا يوجد تقييم</span></div>` +
-    EV_NAMES.map((n, i) => `<div class="ev"><span>${n}</span>${e.r[i] === 'x' ? '<span class="st">⚪</span>' : e.r[i] ? `<span class="st">${'🌟'.repeat(+e.r[i])}</span>` : '<span class="no">—</span>'}</div>`).join('');
+  const hasR = Array.isArray(e.r) && e.r.some(Boolean);
+  return (e.teacher ? `<div class="ev-t">👩‍🏫 معلمة الحلقة: ${esc(e.teacher)}</div>` : '') +
+    (hasR ? `<div class="ev"><span>الحلقة الأولى</span><span class="no">لا يوجد تقييم</span></div>` +
+      EV_NAMES.map((n, i) => `<div class="ev"><span>${n}</span>${e.r[i] === 'x' ? '<span class="st">⚪</span>' : e.r[i] ? `<span class="st">${'🌟'.repeat(+e.r[i])}</span>` : '<span class="no">—</span>'}</div>`).join('') : '') +
+    (e.msg ? `<div class="ev-msg"><div class="sec-title">💌 رسالة المعلمة</div><div class="sec-text">${esc(e.msg)}</div></div>` : '');
 }
 
 // ---------- بياناتي: القوائم والصورة والحفظ ----------
@@ -392,8 +396,6 @@ function renderPortal(p, surveyDone) {
   if (evs.length) html += rect('evToggle', '⭐', 'تقييم الحلقات المباشرة', 'دورة ' + toAr(evs[0].cycle)) + `
     <div class="card hidden" id="evCard"><div class="chips">${evs.map((e, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-i="${i}">دورة ${toAr(e.cycle)}</button>`).join('')}</div><div id="evRows">${evRows(evs[0])}</div></div>`;
 
-  const notes = Array.isArray(p.notes) ? p.notes : [];
-  if (notes.length) html += `<div class="card c-note"><div class="sec-title">📝 ملاحظات المعلمة</div>` + notes.map(n => `<div class="sec-text">${esc(n)}</div>`).join('<div class="row-sep"></div>') + `</div>`;
 
   html += `<div class="grow"></div>` +
     `<div class="icons">` + (surveyDone ? `<span class="icbtn done">وصل رأيك ☑️</span>` : `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>`) +

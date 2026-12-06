@@ -4358,6 +4358,16 @@ function getStudentPeriod(sid) {
   return parts[1] || '1';
 }
 
+// اسم معلمة حلقة الطالبة من اسم حلقتها المباشرة: نقتطع من "أ." ونشيل الإيموجي (مثال: "مجلس أ. شيماء 🛋️" ← "أ. شيماء")، وإذا الاسم ما فيه "أ." ما نعتبره اسم معلمة
+function getStudentTeacherName(sid) {
+  const h = getStudentHalqaId(sid);
+  const raw = h ? HALQA_NAMES[h] : '';
+  if (!raw) return '';
+  const t = String(raw).replace(/[\u0640\p{Extended_Pictographic}\uFE0F\u200d]/gu, '').replace(/\s+/g, ' ').trim();
+  const i = t.indexOf('أ.');
+  return i >= 0 ? t.slice(i).trim() : '';
+}
+
 function saveSectionCounts() {
   localStorage.setItem('madad_group_count', String(GROUP_COUNT));
   localStorage.setItem('madad_halqa_count', String(HALQA_COUNT));
@@ -5255,9 +5265,11 @@ function startNewCycle() {
       // نحفظ تقييم الحلقات المباشرة للدورة المنتهية بالأرشيف قبل ما تنمسح بيانات المتابعة (الحلقة ٢ و٣ و٤ ثم الختامية)
       students.forEach(s => {
         const sg = s.group && s.group.trim() ? s.group.trim() : '';
-        const at = w => maqData[dk(sg, w, s.id)] || {};
+        const at = w => getMaqEntryAnyGroup(sg, w, s.id);
         const r = [at(1).rating, at(2).rating, at(3).rating, at(3).ratingClosing].map(v => v || '');
-        if (r.some(Boolean)) archiveData[archiveKey(s.id, currentCycleNumber)] = Object.assign({}, getArchive(s.id, currentCycleNumber), { ratings: r });
+        // اسم معلمة حلقتها وقت انتهاء الدورة (من اسم الحلقة المباشرة) يتحفظ مع التقييم عشان يظهر للطالبة بالبوابة
+        const teacher = getStudentTeacherName(s.id);
+        if (r.some(Boolean)) archiveData[archiveKey(s.id, currentCycleNumber)] = Object.assign({}, getArchive(s.id, currentCycleNumber), { ratings: r }, teacher ? { teacher } : {});
       });
       saveArchiveData();
       const finishedCycle = currentCycleNumber;
@@ -5550,7 +5562,7 @@ supabaseClient
   })
   .subscribe();
 
-// ===================== ملاحظات المعلمة (الحلقة الختامية) — لكل طالبة ولكل دورة، وما تنمسح مع "دورة جديدة" =====================
+// ===================== رسالة المعلمة للطالبة (الحلقة الختامية) — لكل طالبة ولكل دورة، وما تنمسح مع "دورة جديدة" =====================
 const STORE_TEACHER_NOTES = 'madad_teacher_notes';
 let teacherNotes = {}; // { 'رقم الطالبة_رقم الدورة': نص الملاحظة }
 function teacherNoteKey(id, cycle) { return id + '_' + cycle; }
@@ -5829,6 +5841,9 @@ function portalCertDocs(s, doneRows, lastCycle) {
   });
   return docs.sort((a, b) => a.juz - b.juz);
 }
+// دورات ١ إلى ٦ كانت المعلمة فيها هي المديرة نفسها (ما كان فيه معلمات مساعدات)، فاسمها يطلع تلقائيًا بدون تخزين
+const PORTAL_FIRST_CYCLES_LAST = 6;
+const PORTAL_FIRST_CYCLES_TEACHER = 'أ. شيماء';
 function portalBuildAllPages() {
   const doneRows = scheduleRows.filter(r => r.done && !isNaN(portalCycleNum(r))).sort((a, b) => portalCycleNum(a) - portalCycleNum(b));
   const repAtt = {};
@@ -5854,8 +5869,10 @@ function portalBuildAllPages() {
       v: 1, ready: true, name: s.name, display: firstTwoWords(s.name), first: portalFirstName(s.name),
       joinCycle: s.joinCycle || null, joinEmoji: getJoinCycleEmoji(s) || '',
       cycles: cycles.slice().reverse().map(c => ({ cycle: c.cycle, hifz: c.hifz, att: c.att })),
-      ratings: cycles.slice().reverse().map(c => ({ cycle: c.cycle, r: getArchive(s.id, c.cycle).ratings })).filter(x => Array.isArray(x.r) && x.r.some(Boolean)),
-      notes: cycles.slice().reverse().map(c => (getTeacherNote(s.id, c.cycle) || '').trim()).filter(Boolean),
+      ratings: cycles.slice().reverse().map(c => {
+        const a = getArchive(s.id, c.cycle);
+        return { cycle: c.cycle, r: a.ratings, teacher: a.teacher || (c.cycle <= PORTAL_FIRST_CYCLES_LAST ? PORTAL_FIRST_CYCLES_TEACHER : ''), msg: (getTeacherNote(s.id, c.cycle) || '').trim() };
+      }).filter(x => (Array.isArray(x.r) && x.r.some(Boolean)) || x.msg),
       docs: portalCertDocs(s, doneRows, last.cycle).concat(cycles.filter(c => c.star).map(c => ({ k: 'card', cycle: c.cycle }))),
     } });
   });
@@ -6158,6 +6175,15 @@ function clearStaleWeeklyPlan(s) {
     changed = true;
   });
   if (changed) saveMaqData();
+}
+// بيانات طالبة لأسبوع معيّن: مجموعتها الحالية أولًا، وإذا ما لقينا نبحث بأي مجموعة كانت فيها.
+// عشان تقييم اللي تعطّلت بنص الدورة (ومجموعتها انمسحت) ما يضيع وقت الحفظ بالأرشيف
+function getMaqEntryAnyGroup(group, week, id) {
+  const direct = maqData[dk(group, week, id)];
+  if (direct) return direct;
+  const suffix = `_w${week}_${id}`;
+  const key = Object.keys(maqData).find(k => k.charAt(0) === 'g' && k.endsWith(suffix) && maqData[k] && (maqData[k].rating || maqData[k].ratingClosing));
+  return key ? maqData[key] : {};
 }
 function hk(group, id) { return `k${id}`; }
 
@@ -6895,8 +6921,8 @@ function renderSatView() {
         +'</div></div>'
         +(liveClosingActive
           ? '<div class="maq-field-group" style="margin-top:0.5rem;">'
-            +'<div class="maq-field-label" style="color:var(--wine);">📝 ملاحظات المعلمة</div>'
-            +'<textarea class="maq-field-input" rows="2" style="resize:none;line-height:1.4;" placeholder="ملاحظتك عن الطالبة في هذي الدورة"'
+            +'<div class="maq-field-label" style="color:var(--wine);">📝 رسالة المعلمة</div>'
+            +'<textarea class="maq-field-input" rows="2" style="resize:none;line-height:1.4;" placeholder="رسالتك للطالبة في هذي الدورة"'
             +' onblur="onTeacherNoteBlur('+s.id+', this.value)">'+escapeHTML(getTeacherNote(s.id, currentCycleNumber))+'</textarea>'
             +'</div>'
           : '')
