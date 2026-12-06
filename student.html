@@ -247,6 +247,7 @@ function logout() {
   $('welcome').classList.remove('hidden');
 }
 
+const EV_MARK = { x: '⚪', '✓': '✓' };
 const EV_NAMES = ['الحلقة الثانية', 'الحلقة الثالثة', 'الحلقة الرابعة', 'الحلقة الختامية'];
 function rect(id, icon, title, sub) {
   return `<button type="button" class="rect" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span>${sub ? `<span class="rs">${sub}</span>` : ''}</button>`;
@@ -255,8 +256,8 @@ function cycWord(n) { return n === 1 ? 'دورة واحدة' : n === 2 ? 'دور
 function evRows(e) {
   const hasR = Array.isArray(e.r) && e.r.some(Boolean);
   return (e.teacher ? `<div class="ev-t">👩‍🏫 معلمة الحلقة: ${esc(e.teacher)}</div>` : '') +
-    (hasR ? `<div class="ev"><span>الحلقة الأولى</span><span class="no">لا يوجد تقييم</span></div>` +
-      EV_NAMES.map((n, i) => `<div class="ev"><span>${n}</span>${e.r[i] === 'x' ? '<span class="st">⚪</span>' : e.r[i] ? `<span class="st">${'🌟'.repeat(+e.r[i])}</span>` : '<span class="no">—</span>'}</div>`).join('') : '') +
+    (hasR ? `<div class="ev"><span>الحلقة الأولى</span><span class="st">✓</span></div>` +
+      EV_NAMES.map((n, i) => `<div class="ev"><span>${n}</span>${EV_MARK[e.r[i]] ? `<span class="st">${EV_MARK[e.r[i]]}</span>` : e.r[i] ? `<span class="st">${'🌟'.repeat(+e.r[i])}</span>` : '<span class="no">—</span>'}</div>`).join('') : '') +
     (e.msg ? `<div class="ev-msg"><div class="sec-title">💌 رسالة المعلمة</div><div class="sec-text">${esc(e.msg)}</div></div>` : '');
 }
 
