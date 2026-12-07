@@ -5479,6 +5479,7 @@ function startNewCycle() {
         if (s.nextCycle === true) {
           s.active = true;
           if (!s.joinCycle) s.joinCycle = currentCycleNumber;
+          else fixNewcomerJoin(s);
         } else {
           // غير مسجّلة أو لم يُحدَّد → تُعطَّل
           if (wasActive) s.stopCycle = finishedCycle;
@@ -9184,6 +9185,26 @@ function autoAddJuz() {
   showToast('📖 انحسب ' + toAr(rv.adds.length) + ' جزء من المقررات');
 }
 // عند فتح الإدارة: لو فيه فرق بين الأرشيف والأجزاء المحددة، تظهر قائمة وتعتمدينها بضغطة وحدة
+// مستجدة: ما عندها أي بيانات بالأرشيف (لا مقرر ولا كبرى ولا تعاهد) بأي دورة، ومسجّلة بالدورة السابقة قبل 🔄 → تاخذ الدورة الحالية ورمزها
+function studentHasArchiveData(id) {
+  for (let c = 1; c <= currentCycleNumber; c++) {
+    const e = archiveData[archiveKey(id, c)];
+    if (e && ((e.hifz && e.hifz.trim()) || e.teacher || (e.ratings && Object.keys(e.ratings).length))) return true;
+  }
+  return false;
+}
+function fixNewcomerJoin(s) {
+  if (s.active === false || s.joinCycle !== currentCycleNumber - 1 || studentHasArchiveData(s.id)) return false;
+  s.joinCycle = currentCycleNumber;
+  s.joinCycleEmoji = cycleEmojiOverride(currentCycleNumber) || CYCLE_JOIN_EMOJIS[currentCycleNumber] || EMOJIS.star || '';
+  return true;
+}
+// تصحيح المستجدات اللي انسجلت قبل 🔄 وبقت على الدورة المنتهية (تشتغل مرة عند فتح الإدارة)
+function fixNewcomersJoinCycle() {
+  let n = 0;
+  students.forEach(s => { if (fixNewcomerJoin(s)) n++; });
+  if (n) { saveStudents(); showToast('تم تصحيح دورة انضمام ' + toAr(n) + ' مستجدة'); }
+}
 function juzCatchUpPrompt() {
   let tidied = 0;
   Object.keys(archiveData).forEach(k => {
@@ -12176,7 +12197,7 @@ if (typeof supabaseClient !== 'undefined') {
       } catch(e) {}
     }).subscribe();
 }
-initAppData().then(() => { if (TEACHER_HALQA) enterCurriculumMode('live'); else if (!IS_SUPERVISOR) { juzCatchUpPrompt(); portalPublishNow().then(() => loadPortalProfiles()).then(() => renderStudents()); } });
+initAppData().then(() => { if (TEACHER_HALQA) enterCurriculumMode('live'); else if (!IS_SUPERVISOR) { fixNewcomersJoinCycle(); juzCatchUpPrompt(); portalPublishNow().then(() => loadPortalProfiles()).then(() => renderStudents()); } });
 if (TEACHER_HALQA) {
   showScreen('talqeen');
   setTalqeenTab(document.querySelector('#talqeen .tab[data-tab="panel-curriculum"]'), 'panel-curriculum');
