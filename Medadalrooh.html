@@ -4448,8 +4448,13 @@ function getHalqaLabel(k) {
 }
 var currentGroupTab = null;
 var liveOnlyMine = (function () { try { return localStorage.getItem('madad_live_mine') === '1'; } catch (e) { return false; } })();   // المديرة: حلقتي (الحلقة ١) فقط أو كل الحلقات
-var currentLiveHalqa = null;   // تبويب الحلقة (المعلمة) المفتوح بشاشة الحلقة المباشرة
-var currentLivePeriod = null;  // تبويب الفترة المفتوح داخل الحلقة
+var LIVE_PERIOD_PIN_KEY = 'madad_pinned_live_period'; // تثبيت فترتي بالحلقة المباشرة (محلي بالجهاز فقط)
+var livePeriodPin = (function () {
+  try { var v = JSON.parse(localStorage.getItem(LIVE_PERIOD_PIN_KEY)); return (v && v.halqa && v.period) ? v : null; } catch (e) { return null; }
+})();
+var currentLiveHalqa = livePeriodPin ? livePeriodPin.halqa : null;   // تبويب الحلقة (المعلمة) المفتوح بشاشة الحلقة المباشرة
+var currentLivePeriod = livePeriodPin ? livePeriodPin.period : null;  // تبويب الفترة المفتوح داخل الحلقة
+var periodTapState = { key: null, count: 0, timer: null };
 var liveClosingActive = false; // هل تبويب "الحلقة الختامية" هو المفتوح حاليًا بشاشة الحلقة المباشرة
 
 function loadPinnedWeek() {
@@ -6833,7 +6838,7 @@ function renderLiveNav() {
   const secs = [];
   for (let i = 1; i <= HALQA_COUNT; i++) { if (TEACHER_HALQA ? String(i) === TEACHER_HALQA : (!liveOnlyMine || i === 1)) secs.push(String(i)); }
   if (!secs.length) { document.getElementById('maqStudentList').innerHTML = '<div class="empty-state"><div>حددي الحلقات المباشرة بالإعدادات ⚙️</div></div>'; return; }
-  if (!currentLiveHalqa || secs.indexOf(currentLiveHalqa) < 0) currentLiveHalqa = secs[0];
+  if (!currentLiveHalqa || secs.indexOf(currentLiveHalqa) < 0) { currentLiveHalqa = secs[0]; currentLivePeriod = null; }
 
   if (!TEACHER_HALQA) {
     const mine = document.createElement('button');
@@ -6856,7 +6861,7 @@ function renderLiveNav() {
     btn.textContent = getHalqaLabel(k);
     if (btn.textContent.length > 16) btn.style.fontSize = '0.6rem';
     btn.style.touchAction = 'manipulation';
-    btn.onclick = () => { currentLiveHalqa = k; currentLivePeriod = null; renderCurriculumTab(); };
+    btn.onclick = () => { currentLiveHalqa = k; currentLivePeriod = (livePeriodPin && livePeriodPin.halqa === k) ? livePeriodPin.period : null; renderCurriculumTab(); };
     tabsEl.appendChild(btn);
   });
 
@@ -6913,7 +6918,9 @@ function renderSatView() {
   renderGroupTabs(
     periods.map(function(p){ return {label: 'الفترة ' + toAr(p), key: p}; }),
     currentLivePeriod,
-    function(key){ currentLivePeriod = key; renderSatView(); }
+    function(key){ currentLivePeriod = key; renderSatView(); },
+    function(key){ return !!livePeriodPin && livePeriodPin.halqa === currentLiveHalqa && livePeriodPin.period === key; },
+    function(key){ toggleLivePeriodPin(key); }
   );
 
   var haqLabel = getHalqaLabel(currentLiveHalqa) + ' — الفترة ' + toAr(currentLivePeriod);
@@ -7058,7 +7065,18 @@ function renderSatView() {
     el.appendChild(card);
   });
 }
-function renderGroupTabs(groups, activeKey, onSelect) {
+// تثبيت/فك تثبيت فترتي (ثلاث ضغطات سريعة على نفس الفترة) — يحفظ الحلقة معها
+function toggleLivePeriodPin(period) {
+  var same = !!livePeriodPin && livePeriodPin.halqa === currentLiveHalqa && livePeriodPin.period === period;
+  livePeriodPin = same ? null : { halqa: currentLiveHalqa, period: period };
+  try {
+    if (livePeriodPin) localStorage.setItem(LIVE_PERIOD_PIN_KEY, JSON.stringify(livePeriodPin));
+    else localStorage.removeItem(LIVE_PERIOD_PIN_KEY);
+  } catch (e) {}
+  showToast(same ? '📍 تم فك تثبيت الفترة' : '📍 تم تثبيت هذه الفترة');
+}
+
+function renderGroupTabs(groups, activeKey, onSelect, isPinned, onPin) {
   var tb = document.getElementById('groupTabs');
   if (!tb) return;
   tb.innerHTML = '';
@@ -7066,8 +7084,22 @@ function renderGroupTabs(groups, activeKey, onSelect) {
     var btn = document.createElement('button');
     btn.textContent = g.label;
     var isActive = g.key === activeKey;
-    btn.style.cssText = 'font-size:0.82rem;padding:0.5rem 1rem;border:none;border-bottom:3px solid ' + (isActive ? 'var(--wine)' : 'transparent') + ';color:' + (isActive ? 'var(--wine)' : 'var(--muted)') + ';background:transparent;cursor:pointer;font-family:inherit;font-weight:' + (isActive ? '800' : '600') + ';white-space:nowrap;';
-    (function(key) { btn.onclick = function() { onSelect(key); }; })(g.key);
+    var pinned = !!isPinned && isPinned(g.key);
+    btn.style.cssText = 'font-size:0.82rem;padding:0.5rem 1rem;border:none;border-bottom:3px solid ' + (isActive ? 'var(--wine)' : 'transparent') + ';color:' + (pinned ? '#fff' : isActive ? 'var(--wine)' : 'var(--muted)') + ';background:' + (pinned ? 'var(--wine)' : 'transparent') + ';border-radius:' + (pinned ? '8px 8px 0 0' : '0') + ';cursor:pointer;font-family:inherit;font-weight:' + (isActive ? '800' : '600') + ';white-space:nowrap;';
+    (function(key) {
+      btn.onclick = function() {
+        onSelect(key);
+        if (!onPin) return;
+        if (periodTapState.key === key) periodTapState.count++; else { periodTapState.key = key; periodTapState.count = 1; }
+        clearTimeout(periodTapState.timer);
+        periodTapState.timer = setTimeout(function() { periodTapState.key = null; periodTapState.count = 0; }, 900);
+        if (periodTapState.count >= 3) {
+          periodTapState.key = null; periodTapState.count = 0;
+          onPin(key);
+          onSelect(key);
+        }
+      };
+    })(g.key);
     tb.appendChild(btn);
   });
 }
