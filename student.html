@@ -89,14 +89,14 @@
   .icbtn.done { width: auto; padding: 0 1.3rem; border-radius: 999px; font-size: 0.92rem; font-weight: 600; color: var(--deep); cursor: default; }
   .phr { text-align: center; color: var(--wine); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
   .scard { background: var(--docs); border-color: var(--docs-bd); }
-  .cpanel { grid-column: 1 / -1; padding: 0.2rem 0 0.1rem; }
+  .cpanel { padding: 0.2rem 0 0.1rem; }
   .tile.on { background: var(--wine); border-color: var(--wine); color: #fff; }
   .dt { margin: 0.2rem 0.2rem 0.5rem; font-size: 0.82rem; }
-  .tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 0.9rem; }
-  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; height: 6.2rem; border-radius: 18px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
-  .tile.wide { grid-column: 1 / -1; }
-  .tile .te { font-size: 1.9rem; line-height: 1.2; }
-  .tile .tn { font-size: 0.95rem; font-weight: 600; }
+  .tgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.7rem; }
+  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 2.9rem; border-radius: 12px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; padding: 0; }
+  .tile .te { font-size: 1.05rem; line-height: 1.2; }
+  .tile .tn { font-size: 0.75rem; font-weight: 600; }
+  .tmore { grid-column: 1 / -1; height: 1.8rem; border-radius: 10px; border: 0.5px solid var(--tile-bd); background: transparent; color: var(--deep); font-size: 0.9rem; cursor: pointer; }
   .mq { margin-bottom: 0.6rem; }
   .mq:last-child { margin-bottom: 0; }
   .mq .ml { font-size: 0.78rem; font-weight: 700; color: var(--deep); margin-bottom: 0.15rem; }
@@ -389,17 +389,17 @@ function drawHome(p) {
     <div style="height:1.1rem"></div>`;
 
   html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile);
-
+  // الدورات: أزرار صغيرة خمسة بالسطر، ومحتوى الدورة المختارة تحتها
   // الدورات: مربعان في كل صف، وإذا العدد فردي تنفرد الأحدث في مستطيل كبير
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
-    const odd = hist.length % 2 === 1;
     docItems = Array.isArray(p.docs) ? p.docs : [];
-    // لوحة أقسام الدورة تنفتح بنفس الصفحة بعد صف المربع اللي ضغطته
-    const rowEnd = i => Math.min(hist.length - 1, odd ? (i === 0 ? 0 : (i % 2 === 1 ? i + 1 : i)) : (i % 2 === 0 ? i + 1 : i));
+    // أزرار صغيرة: خمس دورات بالسطر (الأحدث أول)، وتفتح تلقائيًا على الأحدث. لو زادت عن سطرين يظهر سهم للمزيد
+    const MAX_SHOWN = 10;
     html += `<div class="sec-title dt">دوراتي</div><div class="tgrid">` +
-      hist.map((c, i) => `<button type="button" class="tile${odd && i === 0 ? ' wide' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">دورة ${toAr(c.cycle)}</span></button>` +
-        hist.map((x, j) => rowEnd(j) === i ? `<div class="cpanel hidden" id="cp${x.cycle}">${cycleSections(p, x)}</div>` : '').join('')).join('') + `</div>`;
+      hist.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">${toAr(c.cycle)}</span></button>`).join('') +
+      (hist.length > MAX_SHOWN ? `<button type="button" class="tmore" id="tmore" aria-label="المزيد من الدورات">▾</button>` : '') + `</div>` +
+      hist.map((x, i) => `<div class="cpanel${i === 0 ? '' : ' hidden'}" id="cp${x.cycle}">${cycleSections(p, x)}</div>`).join('');
   }
 
   html += `<div class="grow"></div>` +
@@ -432,11 +432,13 @@ function drawHome(p) {
   $('pfPhotoDel').addEventListener('click', confirmPhotoDelete);
   $('pfSave').addEventListener('click', saveProfile);
   document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
-    const open = $('cp' + t.dataset.c).classList.contains('hidden');
     document.querySelectorAll('.cpanel').forEach(x => x.classList.add('hidden'));
     document.querySelectorAll('.tile').forEach(x => x.classList.remove('on'));
-    if (open) { $('cp' + t.dataset.c).classList.remove('hidden'); t.classList.add('on'); }
+    $('cp' + t.dataset.c).classList.remove('hidden');
+    t.classList.add('on');
   }));
+  const tm = $('tmore');
+  if (tm) tm.addEventListener('click', () => { document.querySelectorAll('.xtra').forEach(x => x.classList.remove('hidden')); tm.remove(); });
   hist.forEach(c => wireCycle(p, c.cycle));
   const tg = $('svToggle');
   if (tg) tg.addEventListener('click', () => { tg.classList.add('hidden'); const sc = $('surveyCard'); sc.classList.remove('hidden'); sc.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
