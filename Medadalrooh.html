@@ -13100,10 +13100,17 @@ function parseWaKubraStandalone(body) {
   return { name, done };
 }
 
+// الدورة الحالية لأغراض الاستيراد/اللصق: آخر دورة غير منقولة للمنتهية وبدأت تواريخها (حتى لو عدّى تاريخ نهايتها)
+function getActiveImportCycle() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  return scheduleRows
+    .filter(r => !r.done && r.startDate && new Date(r.startDate + 'T00:00:00') <= today)
+    .sort((a, b) => b.startDate.localeCompare(a.startDate))[0] || null;
+}
+
 function computeWaWeekIndex(startDate) {
   // يحسب رقم الأسبوع (0-based) من تاريخ بداية الدورة الحالية
-  const today = new Date();
-  const cur = scheduleRows.find(r => !r.done && isCurrentScheduleEntry(r.startDate, r.endDate));
+  const cur = getActiveImportCycle();
   const cycleStart = cur ? new Date(cur.startDate + 'T00:00:00') : null;
   if (!cycleStart) return null;
   const diffDays = Math.floor((startDate - cycleStart) / (1000 * 60 * 60 * 24));
@@ -13513,7 +13520,7 @@ async function runWaImportAnalysis() {
   const conflictedStudentIds = new Set(); // stu.id ظهر من أكثر من مرسل مختلف — كل بطاقاته تروح لقائمة "غير معروفة" يدويًا
 
   // نطاق الأسبوع الكامل (للكبرى المنفصلة)
-  const cur = scheduleRows.find(r => !r.done && isCurrentScheduleEntry(r.startDate, r.endDate));
+  const cur = getActiveImportCycle();
   const cycleStart = cur ? new Date(cur.startDate + 'T00:00:00') : null;
   let weekStart = null, weekEnd = null;
   if (cycleStart) {
