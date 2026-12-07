@@ -202,6 +202,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   body.teacher-mode #talqeen #studentsRefreshTopBtn,
   body.teacher-mode #curriculumMainWrap .attend-actions-row,
   body.teacher-mode #curSeg { display: none !important; }
+  /* وضع المشرفة: الرئيسية والمتابعة الأسبوعية والأرشيف (قراءة فقط)، بدون أزرار الإدارة والإعدادات والحلقة المباشرة */
+  body.supervisor-mode #talqeen .tabbar .tab:not([data-tab="panel-home"]):not([data-tab="panel-curriculum"]):not([data-tab="panel-archive"]),
+  body.supervisor-mode #talqeen #adminTopBtn,
+  body.supervisor-mode #talqeen #studentsToolsBtn,
+  body.supervisor-mode #talqeen #studentsRefreshTopBtn,
+  body.supervisor-mode #talqeen #attendSettingsTopBtn,
+  body.supervisor-mode #talqeen #startNewCycleTopBtn,
+  body.supervisor-mode #curSeg { display: none !important; }
+  #supLogoutBtn { display: none; }
+  body.supervisor-mode #supLogoutBtn { display: inline-block; }
   .cur-seg { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; margin-bottom: 0.9rem; }
   .cur-seg button { flex: 1; padding: 0.55rem 0.3rem; border: none; background: transparent; border-radius: 10px; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .cur-seg button.on { background: var(--wine); color: #fff; }
@@ -983,6 +993,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <span id="pinnedWeekBadge" onclick="unpinBoth()" style="cursor:pointer;display:none;font-size:0.62rem;font-weight:700;padding:0.2rem 0.45rem;border-radius:14px;color:#fff;white-space:nowrap;flex-shrink:0;"></span>
     <span id="homeBarGroup" style="display:none;gap:0.3rem;margin-inline-start:auto;">
       <button class="icon-btn-sm accent" id="adminTopBtn" onclick="showScreen('adminScreen')" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="الإدارة">🗃️</button>
+      <button class="icon-btn-sm accent" id="supLogoutBtn" onclick="showConfirmModal('تسجيل الخروج', '', doLogout)" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="تسجيل الخروج">🚪</button>
     </span>
     <span id="curriculumBarGroup" style="display:none;gap:0.3rem;margin-inline-start:auto;">
       <button class="icon-btn-sm accent" id="attendAlertsTopBtn" onclick="openAlertsPanel()" style="display:none;position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;">🔔<span id="attendAlertsCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 3px;"></span></button>
@@ -2369,6 +2380,13 @@ const TEACHER_HALQA = (function () {
 })();
 if (TEACHER_HALQA) document.body.classList.add('teacher-mode');
 
+// المشرفة: حسابها بإيميل فيه +supervisor، تدخل من بوابة الإدارة وتشوف الرئيسية والمتابعة الأسبوعية والأرشيف (قراءة فقط)
+const SUPERVISOR_RE = /\+supervisor\d*@/;
+const IS_SUPERVISOR = SUPERVISOR_RE.test(savedSessionEmail().trim().toLowerCase());
+if (IS_SUPERVISOR) document.body.classList.add('supervisor-mode');
+// المعلمة والمشرفة ما ينشرن لبوابة الطالبات ولا يولّدن رموزها
+const NO_PUBLISH = !!TEACHER_HALQA || IS_SUPERVISOR;
+
 async function doLogout() {
   try { await supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) {}
   try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
@@ -2396,7 +2414,7 @@ let loginRole = null;    // 'admin' | 'teacher' — الباب اللي فتحت
 
 function emailFitsRole(email, role) {
   const e = String(email || '').trim().toLowerCase();
-  if (role === 'admin') return e === ADMIN_EMAIL;
+  if (role === 'admin') return e === ADMIN_EMAIL || SUPERVISOR_RE.test(e);
   return /\+teacher\d*@/.test(e);
 }
 
@@ -2415,7 +2433,7 @@ function openPrograms(role) {
   document.getElementById('entryTitle').textContent = ROLE_NAMES[role];
   applyCoursesRevealVisibility();
   document.querySelectorAll('#entry .course-card').forEach(c => {
-    const open = role === 'admin' || c.dataset.prog === 'talqeen' || (role === 'student' && c.dataset.prog === 'tajweed');
+    const open = (role === 'admin' && !IS_SUPERVISOR) || c.dataset.prog === 'talqeen' || (role === 'student' && c.dataset.prog === 'tajweed');
     const hideName = role === 'student' && !open;
     if (role === 'student') c.style.display = '';
     c.classList.toggle('soon', !open);
@@ -2429,7 +2447,7 @@ function openPrograms(role) {
 
 function pickProgram(prog) {
   if (!PROGRAM_NAMES[prog]) return;
-  if (entryRole !== 'admin' && prog !== 'talqeen' && !(entryRole === 'student' && prog === 'tajweed')) return;
+  if ((entryRole !== 'admin' || IS_SUPERVISOR) && prog !== 'talqeen' && !(entryRole === 'student' && prog === 'tajweed')) return;
   entryProgram = prog;
   if (entryRole === 'student') { location.href = prog === 'tajweed' ? 'student-tajweed.html' : 'student.html'; return; }
   enterAs(entryRole);
@@ -2446,7 +2464,7 @@ function enterAs(role) {
 
 // زر الرجوع داخل البرنامج: الإدارة ترجع لصفحة الخيارات بدون خروج، والمعلمة تسجل خروج (بعد التأكيد)
 function leaveProgram() {
-  if (emailFitsRole(savedSessionEmail(), 'admin')) { openPrograms('admin'); return; }
+  if (emailFitsRole(savedSessionEmail(), 'admin') && !IS_SUPERVISOR) { openPrograms('admin'); return; }
   showConfirmModal('تسجيل الخروج', '', doLogout);
 }
 
@@ -2678,7 +2696,7 @@ function openCurriculumTab(el) {
   setTalqeenTab(el, 'panel-curriculum');
   let last = 'weekly';
   try { if (localStorage.getItem(CURRICULUM_MODE_KEY) === 'live') last = 'live'; } catch(e) {}
-  enterCurriculumMode(TEACHER_HALQA ? 'live' : (curriculumViewMode || last));
+  enterCurriculumMode(TEACHER_HALQA ? 'live' : (IS_SUPERVISOR ? 'weekly' : (curriculumViewMode || last)));
 }
 function enterCurriculumMode(mode) {
   // نحفظ أسبوع/تثبيت الوضع اللي كنا فيه (لو كنا بوضع فعلي أصلاً) قبل ما نبدّل
@@ -5691,7 +5709,7 @@ function portalJoinStamp(s) {
 }
 // يولّد رمز لكل طالبة ما عندها رمز (الرمز ثابت بعدها). قبل التوليد يتأكد من السحابة عشان ما يكتب فوق رموز موزّعة.
 async function ensurePortalCodes() {
-  if (TEACHER_HALQA || portalEnsureBusy || !students.length) return false;
+  if (NO_PUBLISH || portalEnsureBusy || !students.length) return false;
   if (!students.some(s => !portalCodes.map[s.id] || !portalCodes.map[s.id].ini)) return false;
   portalEnsureBusy = true;
   try {
@@ -5951,7 +5969,7 @@ function portalBuildAllPages() {
   return pages;
 }
 async function portalPublishNow() {
-  if (TEACHER_HALQA) return;
+  if (NO_PUBLISH) return;
   try {
     await ensurePortalCodes();
     const pages = portalBuildAllPages();
@@ -5963,7 +5981,7 @@ async function portalPublishNow() {
   } catch(e) {}
 }
 function schedulePortalPublish() {
-  if (TEACHER_HALQA) return;
+  if (NO_PUBLISH) return;
   clearTimeout(portalPublishTimer);
   portalPublishTimer = setTimeout(() => { portalPublishNow().then(() => { if (typeof renderStudents === 'function') renderStudents(); }); }, 4000);
 }
@@ -5971,7 +5989,7 @@ function schedulePortalPublish() {
 // ---------- بيانات الطالبات من بوابتهن: تاريخ الميلاد والجنسية والإقامة والصورة ----------
 let portalProfiles = {}; // { الرمز: صف student_profiles }
 async function loadPortalProfiles() {
-  if (TEACHER_HALQA) return;
+  if (NO_PUBLISH) return;
   try {
     const { data, error } = await supabaseClient.from('student_profiles').select('code,birth_date,nationality,country,city,photo');
     if (error) return;
@@ -6105,7 +6123,7 @@ function renderArchiveTab() {
         <div class="archive-timeline-dot"></div>
         <div class="archive-timeline-card${entry.excluded ? ' excluded' : ''}">
           <div class="archive-timeline-cycle">دورة ${toAr(c)}${c === lastCycle ? ' (الحالية)' : ''}</div>
-          ${TEACHER_HALQA ? `<div class="archive-auto-line">📖 ${entry.hifz && entry.hifz.trim() ? escapeHTML(compactRangeText(entry.hifz)) : '—'}</div>` : `<div class="archive-field-row">
+          ${(TEACHER_HALQA || IS_SUPERVISOR) ? `<div class="archive-auto-line">📖 ${entry.hifz && entry.hifz.trim() ? escapeHTML(compactRangeText(entry.hifz)) : '—'}</div>` : `<div class="archive-field-row">
             <span class="archive-excl-btn${entry.excluded ? ' on' : ''}" onclick="toggleArchiveExcluded(${s.id},${c})" title="استثناء المقرر">🔀</span>
             <input class="archive-mini-input" placeholder="📖 مقرر الحفظ" value="${escapeHTML(compactRangeText(entry.hifz))}" onchange="setArchiveHifz(${s.id},${c},this.value)">
           </div>`}
@@ -7024,7 +7042,7 @@ function renderMaqStudents() {
       <div class="empty-state">
         <div class="empty-icon">👩‍🎓</div>
         <div>لا توجد طالبات نشيطات</div>
-        ${TEACHER_HALQA ? '' : `<div style="font-size:0.78rem;margin-top:0.4rem">
+        ${(TEACHER_HALQA || IS_SUPERVISOR) ? '' : `<div style="font-size:0.78rem;margin-top:0.4rem">
           أضيفيهن من <span onclick="goToStudentsTab()" style="color:var(--wine);text-decoration:underline;cursor:pointer;">تبويب إدارة الطالبات</span>
         </div>`}
       </div>`;
@@ -11189,12 +11207,12 @@ function tjBuildPages() {
 }
 // النشر لقاعدة البيانات (بعد ثانية ونصف من آخر تعديل). القائمة الفاضية ما تنشر إلا لما تنحذف آخر طالبة بالفعل
 function tjSchedulePublish(allowEmpty) {
-  if (TEACHER_HALQA) return;
+  if (NO_PUBLISH) return;
   clearTimeout(tjPublishTimer);
   tjPublishTimer = setTimeout(() => tjPublishNow(allowEmpty), 1500);
 }
 async function tjPublishNow(allowEmpty) {
-  if (TEACHER_HALQA) return;
+  if (NO_PUBLISH) return;
   try {
     const pages = tjBuildPages();
     if (!pages.length && !allowEmpty) return;
@@ -11584,7 +11602,7 @@ if (typeof supabaseClient !== 'undefined') {
       } catch(e) {}
     }).subscribe();
 }
-initAppData().then(() => { if (TEACHER_HALQA) enterCurriculumMode('live'); else portalPublishNow().then(() => loadPortalProfiles()).then(() => renderStudents()); });
+initAppData().then(() => { if (TEACHER_HALQA) enterCurriculumMode('live'); else if (!IS_SUPERVISOR) portalPublishNow().then(() => loadPortalProfiles()).then(() => renderStudents()); });
 if (TEACHER_HALQA) {
   showScreen('talqeen');
   setTalqeenTab(document.querySelector('#talqeen .tab[data-tab="panel-curriculum"]'), 'panel-curriculum');
