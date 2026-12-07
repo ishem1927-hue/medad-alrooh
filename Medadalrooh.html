@@ -210,8 +210,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   body.supervisor-mode #talqeen #attendSettingsTopBtn,
   body.supervisor-mode #talqeen #startNewCycleTopBtn,
   body.supervisor-mode #curSeg { display: none !important; }
-  #supLogoutBtn { display: none; }
-  body.supervisor-mode #supLogoutBtn { display: inline-block; }
+  #supLogoutBtn, #switchAccountBtn { display: none; }
+  body.supervisor-mode #supLogoutBtn, body.admin-mode #switchAccountBtn { display: inline-block; }
   .cur-seg { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; margin-bottom: 0.9rem; }
   .cur-seg button { flex: 1; padding: 0.55rem 0.3rem; border: none; background: transparent; border-radius: 10px; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .cur-seg button.on { background: var(--wine); color: #fff; }
@@ -993,7 +993,8 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <span id="pinnedWeekBadge" onclick="unpinBoth()" style="cursor:pointer;display:none;font-size:0.62rem;font-weight:700;padding:0.2rem 0.45rem;border-radius:14px;color:#fff;white-space:nowrap;flex-shrink:0;"></span>
     <span id="homeBarGroup" style="display:none;gap:0.3rem;margin-inline-start:auto;">
       <button class="icon-btn-sm accent" id="adminTopBtn" onclick="showScreen('adminScreen')" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="الإدارة">🗃️</button>
-      <button class="icon-btn-sm accent" id="supLogoutBtn" onclick="showConfirmModal('تسجيل الخروج', '', doLogout)" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="تسجيل الخروج">🚪</button>
+      <button class="icon-btn-sm accent" id="switchAccountBtn" onclick="switchAccount()" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="تبديل الحساب">👥</button>
+      <button class="icon-btn-sm accent" id="supLogoutBtn" onclick="supervisorExit()" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="تسجيل الخروج">🚪</button>
     </span>
     <span id="curriculumBarGroup" style="display:none;gap:0.3rem;margin-inline-start:auto;">
       <button class="icon-btn-sm accent" id="attendAlertsTopBtn" onclick="openAlertsPanel()" style="display:none;position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;">🔔<span id="attendAlertsCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 3px;"></span></button>
@@ -2393,6 +2394,31 @@ async function doLogout() {
   showScreen('home');
 }
 
+// تبديل الحساب (للإدارة على جهازها): الجلسة الحالية تنحفظ بخانة جانبية والجلسة المحفوظة تنفتح بدلها.
+// ما نستخدم signOut هنا لأنه يلغي الجلسة من السيرفر، ونبدّل المخزّن بس ثم نعيد تحميل الصفحة.
+const OTHER_SESSION_KEY = 'madad_other_session';
+const SWITCH_LOGIN_KEY = 'madad_switch_login';
+function switchAccount() {
+  try {
+    const cur = localStorage.getItem(AUTH_STORAGE_KEY);
+    const other = localStorage.getItem(OTHER_SESSION_KEY);
+    if (cur) localStorage.setItem(OTHER_SESSION_KEY, cur);
+    if (other) {
+      localStorage.setItem(AUTH_STORAGE_KEY, other);
+      sessionStorage.setItem(ENTER_PROGRAM_KEY, 'talqeen');
+    } else {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      sessionStorage.setItem(SWITCH_LOGIN_KEY, '1');
+    }
+  } catch (e) {}
+  location.reload();
+}
+// خروج المشرفة: على جهاز الإدارة (فيه حساب محفوظ) يرجّعها لحسابها، وعلى جهاز المشرفة خروج عادي بعد التأكيد
+function supervisorExit() {
+  if (localStorage.getItem(OTHER_SESSION_KEY)) { switchAccount(); return; }
+  showConfirmModal('تسجيل الخروج', '', doLogout);
+}
+
 // شعار شاشة الدخول ياخذ صورته من شعار الصفحة الأولى (بدون تكرار الصورة داخل الملف)
 (function setLoginLogo() {
   const homeLogo = document.querySelector('#home .logo-img');
@@ -2408,6 +2434,7 @@ const ADMIN_EMAIL = 'medadalrooh1447@gmail.com';
 const PROGRAM_NAMES = { talqeen: 'مداد التلقين', tajweed: 'مداد التجويد', tamkeen: 'مداد التمكين', tilawah: 'مداد التلاوة', tafsir: 'مداد التفسير' };
 const ROLE_NAMES = { admin: 'بوابة الإدارة', teacher: 'بوابة المعلمات', student: 'بوابة الطالبات' };
 const ENTER_PROGRAM_KEY = 'madad_enter_program';
+if (savedSessionEmail().trim().toLowerCase() === ADMIN_EMAIL) document.body.classList.add('admin-mode');
 let entryRole = null;    // 'admin' | 'teacher' | 'student' — الدور اللي اختارته المستخدمة أول شي
 let entryProgram = null; // البرنامج اللي اختارته بعد الدور
 let loginRole = null;    // 'admin' | 'teacher' — الباب اللي فتحت منه شاشة الدخول
@@ -2464,7 +2491,8 @@ function enterAs(role) {
 
 // زر الرجوع داخل البرنامج: الإدارة ترجع لصفحة الخيارات بدون خروج، والمعلمة تسجل خروج (بعد التأكيد)
 function leaveProgram() {
-  if (emailFitsRole(savedSessionEmail(), 'admin') && !IS_SUPERVISOR) { openPrograms('admin'); return; }
+  if (IS_SUPERVISOR) { supervisorExit(); return; }
+  if (emailFitsRole(savedSessionEmail(), 'admin')) { openPrograms('admin'); return; }
   showConfirmModal('تسجيل الخروج', '', doLogout);
 }
 
@@ -2625,6 +2653,17 @@ function renderTajweedStudents() {
       entryRole = emailFitsRole(savedSessionEmail(), 'admin') ? 'admin' : 'teacher';
       showScreen(prog);
     }
+  } catch (e) {}
+})();
+
+// بعد «تبديل الحساب» لأول مرة: تظهر شاشة الدخول مباشرة لبوابة الإدارة (التلقين)
+(function openLoginAfterSwitch() {
+  try {
+    if (!sessionStorage.getItem(SWITCH_LOGIN_KEY)) return;
+    sessionStorage.removeItem(SWITCH_LOGIN_KEY);
+    entryProgram = 'talqeen';
+    entryRole = 'admin';
+    enterAs('admin');
   } catch (e) {}
 })();
 
