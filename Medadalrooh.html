@@ -2407,15 +2407,22 @@ function savedSessionEmail() {
   } catch (e) { return ''; }
 }
 
-// صفحة البرامج: الإدارة تفتح لها كل البرامج، والمعلمات والطالبات التلقين فقط والباقي «قريبًا»
+// صفحة البرامج: الإدارة تفتح لها كل البرامج، والمعلمات التلقين فقط، والطالبات تظهر لها كل البطاقات:
+// التلقين والتجويد مفتوحين، والباقي بالأيقونة فقط واسمهم مخفي ومكانه «قريبًا»
 function openPrograms(role) {
   if (!ROLE_NAMES[role]) return;
   entryRole = role;
   document.getElementById('entryTitle').textContent = ROLE_NAMES[role];
+  applyCoursesRevealVisibility();
   document.querySelectorAll('#entry .course-card').forEach(c => {
     const open = role === 'admin' || c.dataset.prog === 'talqeen' || (role === 'student' && c.dataset.prog === 'tajweed');
+    const hideName = role === 'student' && !open;
+    if (role === 'student') c.style.display = '';
     c.classList.toggle('soon', !open);
-    c.querySelector('.course-arrow').textContent = open ? '‹' : 'قريبًا';
+    const nm = c.querySelector('.course-name');
+    if (nm.dataset.name === undefined && !nm.querySelector('.course-num-badge')) nm.dataset.name = nm.textContent;
+    if (nm.dataset.name !== undefined) nm.textContent = hideName ? 'قريبًا' : nm.dataset.name;
+    c.querySelector('.course-arrow').textContent = hideName ? '' : (open ? '‹' : 'قريبًا');
   });
   showScreen('entry');
 }
