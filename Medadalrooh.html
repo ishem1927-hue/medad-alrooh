@@ -1115,6 +1115,8 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
             <div class="emoji-row"><input id="e_absent" onchange="saveEmojiEdit()"><input id="e_absent_lbl" placeholder="غياب بدون عذر" onchange="saveEmojiEdit()"></div>
             <div class="emoji-row"><input id="e_absent_comp" onchange="saveEmojiEdit()"><input id="e_absent_comp_lbl" placeholder="غياب معوّض" onchange="saveEmojiEdit()"></div>
             <div class="emoji-row"><input id="e_star" onchange="saveEmojiEdit()"><input id="e_star_lbl" placeholder="متميزة" onchange="saveEmojiEdit()"></div>
+            <div class="stitle" style="margin-top:1rem;">🔖 رمز الدورة</div>
+            <div class="emoji-row"><input id="e_cycle_emoji" onchange="saveCycleEmoji()"><select id="e_cycle_sel" onchange="loadCycleEmojiField()" style="font-family:inherit;padding:0.3rem;border-radius:8px;border:1px solid var(--border);"></select></div>
             <div class="stitle" style="margin-top:1rem;">🎉 المسابقة (اختياري)</div>
             <div class="emoji-row"><input id="e_event" onchange="saveEmojiEdit()"><input id="e_event_lbl" placeholder="اسم المسابقة" onchange="saveEmojiEdit()"></div>
             <div style="margin-bottom:0.7rem;">
@@ -2818,8 +2820,10 @@ function setTalqeenTab(el, panelId) {
 // ===================== قسم الطالبات (نفس منطق madad_students.html بالضبط) =====================
 let students = [];
 const CYCLE_JOIN_EMOJIS = { 1: '🛳️', 2: '🌴', 3: '🎈', 4: '🌊', 5: '✈️' };
+function cycleEmojiOverride(n) { return (EMOJIS.cycleEmoji && EMOJIS.cycleEmoji[n]) || ''; }
 function getCycleEmoji(cycleNum) {
   const n = parseInt(toEnDigits(cycleNum), 10);
+  if (cycleEmojiOverride(n)) return cycleEmojiOverride(n);
   if (CYCLE_JOIN_EMOJIS[n]) return CYCLE_JOIN_EMOJIS[n];
   const row = scheduleRows.find(r => r.done && parseInt(toEnDigits(r.num), 10) === n);
   if (row) {
@@ -3397,7 +3401,7 @@ function addStudent() {
     group: '',
     active: true,
     joinCycle: currentCycleNumber,
-    joinCycleEmoji: CYCLE_JOIN_EMOJIS[currentCycleNumber] || EMOJIS.star || '',
+    joinCycleEmoji: cycleEmojiOverride(currentCycleNumber) || CYCLE_JOIN_EMOJIS[currentCycleNumber] || EMOJIS.star || '',
     stopCycle: null,
     stopReason: ''
   };
@@ -3414,6 +3418,7 @@ function addStudent() {
 }
 
 function getJoinCycleEmoji(s) {
+  if (s.joinCycle && cycleEmojiOverride(s.joinCycle)) return cycleEmojiOverride(s.joinCycle);
   if (s.joinCycleEmoji) return s.joinCycleEmoji;
   if (s.joinCycle && CYCLE_JOIN_EMOJIS[s.joinCycle]) return CYCLE_JOIN_EMOJIS[s.joinCycle];
   return '';
@@ -3469,7 +3474,7 @@ function recomputeJoinCycles() {
       s.joinCycleEmoji = getCycleEmoji(found) || EMOJIS.star || '';
     } else if (s.active !== false) {
       s.joinCycle = currentCycleNumber;
-      s.joinCycleEmoji = CYCLE_JOIN_EMOJIS[currentCycleNumber] || EMOJIS.star || '';
+      s.joinCycleEmoji = cycleEmojiOverride(currentCycleNumber) || CYCLE_JOIN_EMOJIS[currentCycleNumber] || EMOJIS.star || '';
     } else {
       return; // غير نشطة ومو موجودة بأي قائمة — لا تُلمس (حالة غير متوفرة حسب المؤكد سابقًا)
     }
@@ -4275,8 +4280,6 @@ function openAttendSettings(subTab) {
   const isOpen = panel.classList.contains('open');
   if (isOpen) { panel.classList.remove('open'); return; }
   panel.classList.add('open');
-  const switcher = document.getElementById('settingsSubTabSwitcher');
-  if (switcher) switcher.style.display = 'none'; // كل زر ⚙️ يفتح على قسمه مباشرة بدون تبويبات فرعية
   {
     setSettingsSubTab(subTab || 'emoji');
     // تعبئة عدد المجموعات والحلقات وتوليد صفوف أسمائها
@@ -4289,6 +4292,10 @@ function openAttendSettings(subTab) {
     halqaDistCount = null;
     renderGroupDistTool();
     renderHalqaDistTool();
+    const cycSel = document.getElementById('e_cycle_sel');
+    cycSel.innerHTML = Array.from({ length: currentCycleNumber }, (_, i) => i + 1).map(n => `<option value="${n}">دورة ${toAr(n)}</option>`).join('');
+    cycSel.value = String(currentCycleNumber);
+    loadCycleEmojiField();
     document.getElementById('e_sat').value = EMOJIS.sat_attend;
     document.getElementById('e_sat_lbl').value = EMOJIS.sat_attend_lbl || 'حضور الحلقة المباشرة';
     document.getElementById('e_sat2').value = EMOJIS.sat2_attend;
@@ -4338,6 +4345,25 @@ function setEventCondition(val) {
   updateEventConditionButtons();
   saveEmojis();
   showToast('✅ تم الحفظ');
+}
+function loadCycleEmojiField() {
+  const n = parseInt(document.getElementById('e_cycle_sel').value, 10);
+  document.getElementById('e_cycle_emoji').value = getCycleEmoji(n) || '';
+}
+function saveCycleEmoji() {
+  const n = parseInt(document.getElementById('e_cycle_sel').value, 10);
+  const v = document.getElementById('e_cycle_emoji').value.trim();
+  if (!n || !v) return;
+  if (!EMOJIS.cycleEmoji) EMOJIS.cycleEmoji = {};
+  EMOJIS.cycleEmoji[n] = v;
+  saveEmojis();
+  // يتحدث رمز الدورة في ملفات الطالبات اللي انضمت فيها وفي صفحة الطالبة
+  students.forEach(s => { if (s.joinCycle === n) s.joinCycleEmoji = v; });
+  const row = scheduleRows.find(r => r.done && parseInt(toEnDigits(r.num), 10) === n);
+  if (row) { row.joinEmoji = v; saveSchedule(); }
+  saveStudents();
+  try { renderStudents(); } catch (e) {}
+  showToast('تم حفظ رمز الدورة ✅');
 }
 function saveEmojiEdit() {
   const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
