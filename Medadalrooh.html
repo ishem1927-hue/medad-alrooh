@@ -1848,7 +1848,13 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <button class="add-btn" onclick="addStudent()">إضافة الطالبة</button>
     </div>
 
-    <button class="tasks-progress-card" onclick="toggleStudentsTable()" style="margin-top:0.9rem;text-align:right;border:none;width:100%;">
+    <button class="tasks-progress-card" onclick="openPhonesModal()" style="margin-top:0.9rem;text-align:right;border:none;width:100%;">
+      <div class="tasks-progress-head" style="margin-bottom:0;">
+        <span>📱 أرقام الطالبات</span>
+      </div>
+    </button>
+
+    <button class="tasks-progress-card" onclick="toggleStudentsTable()" style="margin-top:0.7rem;text-align:right;border:none;width:100%;">
       <div class="tasks-progress-head" style="margin-bottom:0;">
         <span>🧮 بيانات الطالبات (جدول)</span>
       </div>
@@ -2213,7 +2219,7 @@ const ALL_DATA_KEYS = [
   'madad_pinned_week', 'madad_pinned_week_live', 'madad_pinned_closing_live', 'madad_pinned_day', 'madad_cycle_number',
   'madad_cycle_star_list', 'madad_cycle_star_weeks', 'madad_weekly_excellent',
   'madad_group_names', 'madad_halqa_names', 'madad_group_count', 'madad_halqa_count', 'madad_halqa_periods',
-  'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits', 'madad_archive', 'madad_cycle_snapshots', 'madad_teacher_notes', 'madad_portal_codes',
+  'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits', 'madad_archive', 'madad_cycle_snapshots', 'madad_teacher_notes', 'madad_portal_codes', 'madad_student_phones',
   'madad_wa_plan_approval_log', 'madad_wa_daily_approval_log', 'madad_no_challenge_days',
 ];
 // بصمة الدورة لبيانات الحضور (محلية فقط): تمنع رجوع بقايا دورة قديمة من جهاز ما حدّث بياناته
@@ -2308,7 +2314,7 @@ async function syncPullAll() {
     const { data, error } = await supabaseClient
       .from('madad_sync')
       .select('key, value')
-      .in('key', (TEACHER_HALQA || IS_SUPERVISOR) ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS) : SYNC_KEYS);
+      .in('key', (TEACHER_HALQA || IS_SUPERVISOR) ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES) : SYNC_KEYS);
     if (error) { console.warn('syncPullAll error', error); return; }
     const returnedKeys = new Set(data.map(r => r.key));
     const cycleRow = data.find(r => r.key === 'madad_cycle_number');
@@ -3339,6 +3345,7 @@ async function loadStudents() {
   loadSectionNames();
   loadArchiveData();
   loadCycleSnaps();
+  loadStudentPhones();
   loadTeacherNotes();
   loadPortalCodes();
   renderStudents();
@@ -3659,7 +3666,7 @@ function renderStudents() {
         ${(() => {
           const ageCell = computeAutoAge(s).value ? `<div class="sc-cell">🎂 ${computeAutoAge(s).value} سنة${computeAutoAge(s).warning ? ` <span title="ما قدرنا نحدّث عمرها تلقائيًا — تاريخ بداية دورة انضمامها ناقص بتبويب المواعيد" style="cursor:help;">⚠️</span>` : ''}</div>` : '';
           const keyOn = !!(portalCodes.map[s.id] && portalEligibleSet.has(s.id));
-          const keyCell = (s.active !== false && !s.withdrawn) ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="نسخ رسالة الواتساب"` : ''}>🔑 الرقم التعريفي</div>` : '';
+          const keyCell = (s.active !== false && !s.withdrawn) ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="إرسال رسالة الدخول بالواتساب"` : ''}>🔑 الرقم التعريفي</div>` : '';
           return (ageCell || keyCell) ? `<div class="sc-row sc-info">${ageCell}${keyCell}</div>` : '';
         })()}
         ${isFlexPath(s) ? '<div class="sc-row sc-flex"><div class="sc-cell">مسار مرن</div></div>' : ''}
@@ -6076,12 +6083,54 @@ function portalCodeParts(e) {
   const head = e.code.slice(0, e.code.length - 4 - seqStr.length);
   return { user: head.slice(0, 6) + '-' + head.slice(6), pass: seqStr + '-' + e.code.slice(-4) };
 }
+// ===================== أرقام الطالبات (خاصة بالإدارة: مقفولة في السحابة على إيميل الإدارة ولا تنشر لصفحة الطالبة) =====================
+const STORE_PHONES = 'madad_student_phones';
+let studentPhones = {}; // { رقم الطالبة: الرقم بمفتاح الدولة بدون + }
+function loadStudentPhones() {
+  try { const c = localStorage.getItem(STORE_PHONES); studentPhones = c ? JSON.parse(c) : {}; } catch (e) { studentPhones = {}; }
+}
+function phoneDigits(v) {
+  return toEnDigits(String(v || '')).replace(/\D/g, '').replace(/^00/, '');
+}
+function openPhonesModal() {
+  const list = students.filter(s => s.name).slice().sort((a, b) => (a.active === false) - (b.active === false) || a.name.localeCompare(b.name, 'ar'));
+  const rows = list.map(s => `<div style="display:flex;align-items:center;gap:0.5rem;padding:0.3rem 0;border-bottom:1px solid var(--border);">
+    <div style="flex:1;min-width:0;font-size:0.8rem;${s.active === false ? 'color:var(--muted);' : ''}">${escapeHTML(firstTwoWords(s.name))}${s.active === false ? ' <span style="font-size:0.65rem;">(غير نشيطة)</span>' : ''}</div>
+    <input type="tel" inputmode="tel" dir="ltr" data-sid="${s.id}" value="${escapeHTML(studentPhones[s.id] ? '+' + studentPhones[s.id] : '')}" placeholder="+968..." style="width:9.5rem;padding:0.35rem 0.5rem;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:0.8rem;">
+  </div>`).join('');
+  showConfirmModal('📱 أرقام الطالبات', `<div style="max-height:60vh;overflow:auto;text-align:right;">${rows}</div>`, savePhonesModal);
+}
+function savePhonesModal() {
+  const next = {}, bad = [];
+  document.querySelectorAll('#modalBody input[data-sid]').forEach(inp => {
+    const d = phoneDigits(inp.value);
+    if (!d) return;
+    if (d.length < 8) { const st = students.find(x => String(x.id) === inp.dataset.sid); bad.push(st ? firstTwoWords(st.name) : inp.dataset.sid); return; }
+    next[inp.dataset.sid] = d;
+  });
+  studentPhones = next;
+  try { localStorage.setItem(STORE_PHONES, JSON.stringify(studentPhones)); } catch (e) {}
+  syncPush(STORE_PHONES);
+  showToast(bad.length ? '✅ انحفظت الأرقام، وما انحفظ رقم: ' + bad.join('، ') : '✅ انحفظت أرقام ' + toAr(Object.keys(next).length) + ' طالبة');
+}
+// يفتح محادثة الطالبة في واتس بزنس بالرسالة جاهزة؛ لو ما فتح بعد لحظات يرجع لرابط واتساب العادي
+function openWhatsAppBusiness(phone, msg) {
+  const q = 'phone=' + phone + '&text=' + encodeURIComponent(msg);
+  let left = false;
+  const mark = () => { left = true; };
+  document.addEventListener('visibilitychange', mark, { once: true });
+  window.addEventListener('pagehide', mark, { once: true });
+  setTimeout(() => { if (!left) window.location.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg); }, 1800);
+  window.location.href = 'whatsapp-business://send?' + q;
+}
+
 function copyPortalMessage(id) {
   const e = portalCodes.map[id];
   const s = students.find(x => x.id === id);
   if (!e || !s) return;
   const parts = portalCodeParts(e);
   const msg = `*السلام عليكم ورحمة الله وبركاته 🤍*\n\n\`\`\`أهلًا ${portalFirstName(s.name)}، صفحتك في بوابة طالبات مداد الروح جاهزة 🌿\`\`\`\n\n*يمكنكِ من خلال البوابة تحميل بطاقة التميز وشهادات ختم الأجزاء والاطلاع على مسيرتك في مداد التلقين 🌟.*\n\n*🔗 رابط البوابة:* ${PORTAL_URL}\n\n*👤 اسم المستخدم:* ${parts.user}\n\n*🔑 كلمة المرور:* ${parts.pass}\n\n> بيانات الدخول خاصة بكِ فاحتفظي بها 🤍`;
+  if (studentPhones[id]) { openWhatsAppBusiness(studentPhones[id], msg); return; } // له رقم: تنفتح محادثتها بالرسالة جاهزة بدل النسخ
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(msg).then(() => showToast('✅ تم نسخ رسالة ' + firstTwoWords(s.name))).catch(() => { prompt('انسخي الرسالة:', msg); });
   } else {
