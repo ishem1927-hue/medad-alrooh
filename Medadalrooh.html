@@ -258,6 +258,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   .archive-mini-input:focus { border-color: var(--wine-light); }
   .archive-auto-line { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.15rem; }
+  .cyd-toggle { margin-top: 0.4rem; font-size: 0.78rem; font-weight: 700; color: var(--wine); cursor: pointer; }
+  .cyd-box { margin-top: 0.4rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
+  .cyd-top { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.78rem; margin-bottom: 0.3rem; }
+  .cyd-star.tap, .cyd-cell.tap { cursor: pointer; }
+  .cyd-star { padding: 0.2rem 0.5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  .cyd-wt { font-size: 0.74rem; font-weight: 700; color: var(--wine); margin: 0.45rem 0 0.2rem; }
+  .cyd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.7rem, 1fr)); gap: 0.25rem; text-align: center; }
+  .cyd-lbl { font-size: 0.6rem; color: var(--muted); }
+  .cyd-cell { border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 0; font-size: 1rem; background: var(--surface); min-height: 1.9rem; display: flex; align-items: center; justify-content: center; }
+  .cyd-note { margin-top: 0.4rem; font-size: 0.68rem; color: var(--muted); }
   .archive-excl-btn { font-size: 0.85rem; cursor: pointer; filter: grayscale(1); opacity: 0.4; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
   .archive-excl-btn.on { filter: none; opacity: 1; }
 
@@ -2198,11 +2208,13 @@ const ALL_DATA_KEYS = [
   'madad_pinned_week', 'madad_pinned_week_live', 'madad_pinned_closing_live', 'madad_pinned_day', 'madad_cycle_number',
   'madad_cycle_star_list', 'madad_cycle_star_weeks', 'madad_weekly_excellent',
   'madad_group_names', 'madad_halqa_names', 'madad_group_count', 'madad_halqa_count', 'madad_halqa_periods',
-  'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits', 'madad_archive', 'madad_teacher_notes', 'madad_portal_codes',
+  'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits', 'madad_archive', 'madad_cycle_snapshots', 'madad_teacher_notes', 'madad_portal_codes',
   'madad_wa_plan_approval_log', 'madad_wa_daily_approval_log', 'madad_no_challenge_days',
 ];
 // بصمة الدورة لبيانات الحضور (محلية فقط): تمنع رجوع بقايا دورة قديمة من جهاز ما حدّث بياناته
 const ATTEND_CYCLE_STAMP_KEY = 'madad_data_cycle';
+// مفاتيح بياناتها تخص دورة وحدة وتنمسح عند بداية دورة جديدة: جهاز بنسخة قديمة ما يدمجها ولا يرفعها
+const CYCLE_BOUND_KEYS = ['madad_data', 'maqarrar_data', 'maqarrar_history', 'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits'];
 const MERGE_KEYS = ['madad_data', 'maqarrar_data', 'maqarrar_history', 'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits', 'madad_archive', 'madad_teacher_notes'];
 
 
@@ -2244,11 +2256,34 @@ async function syncPush(key) {
   _syncPushChains[key] = thisChain;
   return thisChain;
 }
+// جهاز بنسخة قديمة (دورة السحابة أحدث من دورة هذا الجهاز) ما يرفع بيانات دورة منتهية فوق الجديدة
+let _cycleOkUntil = 0;
+let _staleReloadScheduled = false;
+async function deviceCycleIsCurrent() {
+  if (Date.now() < _cycleOkUntil) return true;
+  try {
+    const { data, error } = await supabaseClient.from('madad_sync').select('value').eq('key', 'madad_cycle_number').maybeSingle();
+    if (error || !data || data.value == null) return true;
+    const cloud = parseInt(data.value, 10);
+    const local = parseInt(localStorage.getItem('madad_cycle_number'), 10);
+    if (isNaN(cloud) || isNaN(local)) return true;
+    if (cloud > local) return false;
+    _cycleOkUntil = Date.now() + 30000;
+    return true;
+  } catch (e) { return true; }
+}
+function staleDeviceNotice() {
+  if (_staleReloadScheduled) return;
+  _staleReloadScheduled = true;
+  showToast('بدأت دورة جديدة، بنحدّث الصفحة');
+  setTimeout(() => location.reload(), 2000);
+}
 async function syncPushOnce(key) {
   _lastLocalPush[key] = Date.now();
   try {
     const raw = localStorage.getItem(key);
     if (raw === null) return;
+    if (CYCLE_BOUND_KEYS.includes(key) && !(await deviceCycleIsCurrent())) { staleDeviceNotice(); return; }
     _lastLocalPushValue[key] = raw;
     const ts = new Date().toISOString();
     _lastLocalPushAt[key] = ts;
@@ -2273,6 +2308,8 @@ async function syncPullAll() {
     const returnedKeys = new Set(data.map(r => r.key));
     const cycleRow = data.find(r => r.key === 'madad_cycle_number');
     const cloudCycle = cycleRow && cycleRow.value !== null && cycleRow.value !== undefined ? String(cycleRow.value) : null;
+    // بصمة هذا الجهاز مو نفس دورة السحابة: بيانات الدورة نعتمدها من السحابة كما هي بدل الدمج مع بقايا قديمة
+    const staleCycle = cloudCycle !== null && (parseInt(localStorage.getItem(ATTEND_CYCLE_STAMP_KEY), 10) || 0) < parseInt(cloudCycle, 10);
     KEYS_CLEAR_IF_MISSING.forEach(k => {
       if (!returnedKeys.has(k)) localStorage.removeItem(k);
     });
@@ -2280,14 +2317,12 @@ async function syncPullAll() {
       try {
         if (row.value === null || row.value === undefined) {
           // قيمة فاضية فعليًا بالسحابة — نمسح المفتاح محليًا، لا نخزن كلمة "null" نصية غلط
-          if (!MERGE_KEYS.includes(row.key)) localStorage.removeItem(row.key);
+          if (!MERGE_KEYS.includes(row.key) || (CYCLE_BOUND_KEYS.includes(row.key) && staleCycle)) localStorage.removeItem(row.key);
           return;
         }
         if (MERGE_KEYS.includes(row.key)) {
-          // الحضور يخص دورة وحدة: لو بصمة هذا الجهاز مو نفس دورة السحابة نعتمد السحابة كما هي بدل الدمج
-          if (row.key === 'madad_data' && cloudCycle !== null && localStorage.getItem(ATTEND_CYCLE_STAMP_KEY) !== cloudCycle) {
+          if (CYCLE_BOUND_KEYS.includes(row.key) && staleCycle) {
             localStorage.setItem(row.key, JSON.stringify(row.value));
-            localStorage.setItem(ATTEND_CYCLE_STAMP_KEY, cloudCycle);
             return;
           }
           const existing = JSON.parse(localStorage.getItem(row.key) || '{}');
@@ -2298,6 +2333,7 @@ async function syncPullAll() {
         }
       } catch(e) {}
     });
+    if (staleCycle) localStorage.setItem(ATTEND_CYCLE_STAMP_KEY, cloudCycle);
   } catch (e) { console.warn('syncPullAll failed', e); }
 }
 
@@ -3288,6 +3324,7 @@ async function loadStudents() {
   loadNewCycleStartCount();
   loadSectionNames();
   loadArchiveData();
+  loadCycleSnaps();
   loadTeacherNotes();
   loadPortalCodes();
   renderStudents();
@@ -5340,7 +5377,7 @@ function startNewCycle() {
     (undecided.length ? '<div style="color:var(--muted);font-size:0.78rem;">⏸ لم يُحدَّد (' + undecided.length + ' طالبة) — ستبقى كما هي</div>' : '');
   showConfirmModal(
     '🔄 بداية دورة جديدة',
-    'سيتم مسح <b>الحضور والتقييم، والمجموعات، والحلقة المباشرة، ومقرر الحفظ، وتقسيم المراجعة الكبرى</b> للدورة الحالية.<br>(أرشيف المقررات ما يتأثر إطلاقًا).<br><br>' + summaryHtml,
+    'سيتم مسح <b>الحضور والتقييم، والمجموعات، والحلقة المباشرة، ومقرر الحفظ، وتقسيم المراجعة الكبرى</b> للدورة الحالية.<br>(أرشيف المقررات ما يتأثر إطلاقًا، وتفاصيل الدورة تنحفظ بالأرشيف وتقدرين تعدلينها).<br><br>' + summaryHtml,
     () => {
       // نحفظ آخر سورة وصلتها كل طالبة قبل ما نمسح بيانات المتابعة، عشان تفضل ثابتة لين تسجّل خطة جديدة فعليًا
       students.forEach(s => {
@@ -5364,6 +5401,7 @@ function startNewCycle() {
       });
       saveArchiveData();
       const finishedCycle = currentCycleNumber;
+      takeCycleSnapshot(finishedCycle);
       currentCycleNumber = finishedCycle + 1;
       // تطبيق حالة الدورة القادمة
       students.forEach(s => {
@@ -5637,6 +5675,181 @@ function loadArchiveData() {
     archiveData = a ? JSON.parse(a) : {};
   } catch(e) { archiveData = {}; }
 }
+
+// ===================== أرشيف الدورة: لقطة تفاصيل المتابعة لكل دورة منتهية =====================
+// عند «🔄 بداية دورة جديدة» تنحفظ لكل طالبة أيام الحضور والتعاهد والحلقة الختامية للدورة المنتهية،
+// وتتعدل من الأرشيف. التعديل يظهر في ملف الطالبة فقط (نسبة الحضور، التميز، رموز التعاهد) ولا يغيّر التقارير.
+const STORE_CYCLE_SNAPS = 'madad_cycle_snapshots';
+let cycleSnaps = {}; // { رقم الدورة: { at, attend: بيانات الحضور, meta: { رقم الطالبة: {n,h,p,f,t} }, edits: { رقم الطالبة: {att, star} } } }
+function loadCycleSnaps() {
+  try {
+    const c = localStorage.getItem(STORE_CYCLE_SNAPS);
+    cycleSnaps = c ? JSON.parse(c) : {};
+  } catch (e) { cycleSnaps = {}; }
+}
+function saveCycleSnaps() {
+  try { localStorage.setItem(STORE_CYCLE_SNAPS, JSON.stringify(cycleSnaps)); } catch (e) {}
+  syncPush(STORE_CYCLE_SNAPS);
+  schedulePortalPublish();
+}
+function takeCycleSnapshot(cycle) {
+  const enrolled = students.filter(s => s.name && studentEnrolledInCycle(s, cycle));
+  const names = new Set(enrolled.map(s => s.name));
+  const attend = {};
+  Object.keys(attendData).forEach(dk => {
+    const day = attendData[dk];
+    if (!day || typeof day !== 'object') return;
+    Object.keys(day).forEach(sk => {
+      if (names.has(sk.replace(/_(taahud|comp)$/, ''))) (attend[dk] || (attend[dk] = {}))[sk] = day[sk];
+    });
+  });
+  const meta = {};
+  enrolled.forEach(s => {
+    meta[s.id] = { n: s.name, h: getStudentHalqaId(s.id) || '', p: getStudentPeriod(s.id) || '', f: isFlexPath(s) ? 1 : 0, t: (getTaahud(s.id).hasTaahud && !isTaahudExcused(s)) ? 1 : 0 };
+  });
+  const old = cycleSnaps[cycle];
+  cycleSnaps[cycle] = { at: Date.now(), attend, meta, edits: (old && old.edits) || {} };
+  saveCycleSnaps();
+}
+// مصدر بيانات الدورة: الدورة الحالية من الحضور الحي، والمنتهية من لقطتها
+function cycleAttendRef(cycle) {
+  if (cycle === currentCycleNumber) return attendData;
+  return cycleSnaps[cycle] ? cycleSnaps[cycle].attend : null;
+}
+function cycleMetaFor(s, cycle) {
+  if (cycle !== currentCycleNumber) return (cycleSnaps[cycle] && cycleSnaps[cycle].meta && cycleSnaps[cycle].meta[s.id]) || null;
+  return { n: s.name, h: getStudentHalqaId(s.id) || '', p: getStudentPeriod(s.id) || '', f: isFlexPath(s) ? 1 : 0 };
+}
+function cycleAV(cycle, w, d, name) {
+  const a = cycleAttendRef(cycle);
+  const day = a && a[getKey(w, d)];
+  return (day && day[name]) || null;
+}
+function cycleEdits(id, cycle) {
+  return (cycleSnaps[cycle] && cycleSnaps[cycle].edits && cycleSnaps[cycle].edits[id]) || null;
+}
+// نسبة حضور الدورة من الأيام: بعذر نص خصم، بدون عذر خصم كامل
+function cycleAttendPct(s, cycle) {
+  const m = cycleMetaFor(s, cycle);
+  if (!m || !cycleAttendRef(cycle)) return null;
+  let units = 0, ded = 0;
+  const add = v => { units++; if (v === 'excused') ded += 0.5; else if (v === 'absent') ded += 1; };
+  const live = !!(m.h && m.p);
+  for (let w = 0; w < 4; w++) {
+    add(live ? cycleAV(cycle, w, liveKeyFor(m.h, m.p, false), m.n) : null);
+    if (!m.f) { for (let d = 1; d <= 5; d++) add(cycleAV(cycle, w, d, m.n)); }
+  }
+  add(live ? cycleAV(cycle, 3, liveKeyFor(m.h, m.p, true), m.n) : null);
+  return Math.max(0, Math.round(100 * (units - ded) / units));
+}
+// حالة التعاهد لكل أسبوع (done / miss / null)، أو null لو ما فيه تعاهد مسجّل أبدًا
+function cycleTaahudWeeks(s, cycle) {
+  const m = cycleMetaFor(s, cycle);
+  if (!m || !cycleAttendRef(cycle)) return null;
+  const arr = [0, 1, 2, 3].map(w => cycleAV(cycle, w, 5, m.n + '_taahud'));
+  return arr.some(Boolean) ? arr : null;
+}
+// التميز: الافتراضي من التقرير، ويتغير بتعديل يدوي من الأرشيف
+function cycleStarBase(s, cycle) {
+  const row = scheduleRows.find(r => r.done && portalCycleNum(r) === cycle);
+  const rn = row ? portalRosterNameFor(row, s) : null;
+  return !!rn && (row.starNames || []).some(x => squashForMatch2(x) === squashForMatch2(rn));
+}
+function cycleStarOf(s, cycle) {
+  const ed = cycleEdits(s.id, cycle);
+  return (ed && typeof ed.star === 'boolean') ? ed.star : cycleStarBase(s, cycle);
+}
+
+// ---- شاشة تفاصيل الدورة داخل الأرشيف ----
+let archiveDetailOpen = null; // 'رقم الطالبة_الدورة'
+const CYD_ORDER = {
+  live: [null, 'attend', 'excused', 'absent'],
+  sw: [null, 'challenge', 'miss', 'excused', 'absent', 'comp'],
+  thu: [null, 'done', 'miss', 'excused', 'absent'],
+  taahud: [null, 'done', 'miss'],
+};
+function cydState(kind, v, comp) {
+  if (kind === 'sw') { if (v === 'full') return 'challenge'; if ((v === 'excused' || v === 'absent') && comp) return 'comp'; }
+  if (kind === 'thu' && v === 'full') return 'done';
+  return v || null;
+}
+function cydEmoji(kind, st) {
+  if (!st) return '·';
+  const E = EMOJIS;
+  if (kind === 'live') return st === 'attend' ? E.sat_attend : st === 'excused' ? E.excused : E.absent;
+  if (kind === 'closing') return st === 'attend' ? E.sat2_attend : st === 'excused' ? E.excused : E.absent;
+  if (kind === 'sw') return st === 'challenge' ? E.sw_challenge : st === 'miss' ? E.sw_miss : st === 'comp' ? E.absent_comp : st === 'excused' ? E.excused : E.absent;
+  if (kind === 'thu') return st === 'done' ? E.thu_done : st === 'miss' ? E.thu_miss : st === 'excused' ? E.excused : E.absent;
+  return st === 'done' ? E.taahud_done : E.taahud_miss;
+}
+function toggleCycleDetail(id, c) {
+  const k = id + '_' + c;
+  archiveDetailOpen = archiveDetailOpen === k ? null : k;
+  renderArchiveTab();
+}
+function cycleCellTap(id, c, dk, suffix, kind) {
+  const snap = cycleSnaps[c];
+  const m = snap && snap.meta && snap.meta[id];
+  if (!m || TEACHER_HALQA || IS_SUPERVISOR) return;
+  const name = m.n;
+  const day = snap.attend[dk] || (snap.attend[dk] = {});
+  const ord = CYD_ORDER[kind === 'closing' ? 'live' : kind];
+  const cur = cydState(kind, day[name + suffix], day[name + '_comp']);
+  const next = ord[(ord.indexOf(cur) + 1) % ord.length];
+  if (kind === 'sw') {
+    if (next === 'comp') { day[name] = 'absent'; day[name + '_comp'] = true; }
+    else { if (next) day[name] = next; else delete day[name]; delete day[name + '_comp']; }
+  } else if (next) day[name + suffix] = next;
+  else delete day[name + suffix];
+  const s = students.find(x => x.id === id);
+  const ed = snap.edits[id] || (snap.edits[id] = {});
+  ed.att = s ? cycleAttendPct(s, c) : ed.att;
+  saveCycleSnaps();
+  renderArchiveTab();
+}
+function cycleStarTap(id, c) {
+  const s = students.find(x => x.id === id);
+  const snap = cycleSnaps[c];
+  if (!s || !snap || TEACHER_HALQA || IS_SUPERVISOR) return;
+  const ed = snap.edits[id] || (snap.edits[id] = {});
+  const want = !cycleStarOf(s, c);
+  if (want === cycleStarBase(s, c)) delete ed.star; else ed.star = want;
+  saveCycleSnaps();
+  renderArchiveTab();
+}
+function cycleDetailHTML(s, c) {
+  const snap = cycleSnaps[c];
+  const m = snap && snap.meta && snap.meta[s.id];
+  if (!m) return '';
+  const ro = !!(TEACHER_HALQA || IS_SUPERVISOR);
+  const live = !!(m.h && m.p);
+  const cell = (lbl, kind, dk, suffix) => {
+    const day = snap.attend[dk];
+    const st = cydState(kind, day && day[m.n + suffix], day && day[m.n + '_comp']);
+    return `<div><div class="cyd-lbl">${lbl}</div><div class="cyd-cell${ro ? '' : ' tap'}"${ro ? '' : ` onclick="cycleCellTap(${s.id},${c},'${dk}','${suffix}','${kind}')"`}>${st ? cydEmoji(kind, st) : '·'}</div></div>`;
+  };
+  const dayNames = ['', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس'];
+  const hasTaahud = !!m.t || [0, 1, 2, 3].some(w => snap.attend[getKey(w, 5)] && snap.attend[getKey(w, 5)][m.n + '_taahud']);
+  const weeks = [0, 1, 2, 3].map(w => {
+    let cells = '';
+    if (live) cells += cell('حلقة', 'live', getKey(w, liveKeyFor(m.h, m.p, false)), '');
+    if (!m.f) for (let d = 1; d <= 5; d++) cells += cell(dayNames[d], d === 5 ? 'thu' : 'sw', getKey(w, d), '');
+    if (hasTaahud) cells += cell('تعاهد', 'taahud', getKey(w, 5), '_taahud');
+    if (w === 3 && live) cells += cell('ختامية', 'closing', getKey(w, liveKeyFor(m.h, m.p, true)), '');
+    return `<div class="cyd-week"><div class="cyd-wt">الأسبوع ${toAr(w + 1)}</div><div class="cyd-grid">${cells}</div></div>`;
+  }).join('');
+  const ed = cycleEdits(s.id, c);
+  const pct = cycleAttendPct(s, c);
+  const starNow = cycleStarOf(s, c);
+  return `<div class="cyd-box">
+    <div class="cyd-top">
+      <span>📊 نسبة الحضور من الأيام: <b>${toAr(pct == null ? 0 : pct)}٪</b>${ed && ed.att != null ? ' (تظهر في ملفها)' : ''}</span>
+      <span class="cyd-star${ro ? '' : ' tap'}"${ro ? '' : ` onclick="cycleStarTap(${s.id},${c})"`}>${escapeHTML(getCycleEmoji(c) || EMOJIS.star || '⭐')} ${starNow ? 'متميزة' : 'غير متميزة'}${ed && typeof ed.star === 'boolean' ? ' (معدّل)' : ''}</span>
+    </div>
+    ${weeks}
+    <div class="cyd-note">${ro ? 'عرض فقط' : 'اضغطي على الخانة لتغيير حالتها. أي تعديل يظهر في ملف الطالبة فقط.'}</div>
+  </div>`;
+}
 supabaseClient
   .channel('madad_archive_channel')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'madad_sync', filter: 'key=eq.' + STORE_ARCHIVE }, (payload) => {
@@ -5907,34 +6120,38 @@ function portalLegendList(row) {
   return out;
 }
 // التقارير الأسبوعية للطالبة بدورة: رموز كل أسبوع وعلامة المتميزة (الرمز الأخير = رمز الدورة)
-function portalWeeklyFor(row, weeksRaw) {
+function portalWeeklyFor(row, weeksRaw, taahudWeeks) {
   const star = getCycleEmoji(row.num) || EMOJIS.star || '';
   const starN = portalNormSym(star);
   const weeks = [];
+  let taahudAdded = false;
   weeksRaw.forEach((raw, i) => {
     if (raw == null) return;
     const g = (() => { try { return [...new Intl.Segmenter('ar', { granularity: 'grapheme' }).segment(raw)].map(x => x.segment); } catch (e) { return Array.from(raw); } })()
       .filter(x => x.trim());
     const isStar = !!starN && g.length > 0 && portalNormSym(g[g.length - 1]) === starN;
-    weeks.push({ n: i + 1, s: isStar ? g.slice(0, -1) : g, star: isStar });
+    let sy = isStar ? g.slice(0, -1) : g;
+    // الأسابيع ١ إلى ٣: التقرير ما فيه رمز التعاهد، فنضيف حالة تعاهد الأسبوع من الأرشيف (الأسبوع ٤ التقرير فيه رمزه)
+    const t = taahudWeeks && i < 3 ? taahudWeeks[i] : null;
+    if (t) {
+      const tSym = t === 'done' ? EMOJIS.taahud_done : EMOJIS.taahud_miss;
+      if (!sy.some(x => portalNormSym(x) === portalNormSym(tSym))) { sy = sy.concat([tSym]); taahudAdded = true; }
+    }
+    weeks.push({ n: i + 1, s: sy, star: isStar });
   });
-  return weeks.length ? { star, legend: portalLegendList(row), weeks } : null;
+  if (!weeks.length) return null;
+  const legend = portalLegendList(row);
+  if (taahudAdded) {
+    [[EMOJIS.taahud_done, EMOJIS.taahud_done_lbl || 'إنجاز مراجعة التعاهد'], [EMOJIS.taahud_miss, EMOJIS.taahud_miss_lbl || 'عدم إنجاز مراجعة التعاهد']].forEach(pr => {
+      if (!legend.some(l => portalNormSym(l[0]) === portalNormSym(pr[0]))) legend.push(pr);
+    });
+  }
+  return { star, legend, weeks };
 }
 // لقطة ثابتة وقت إنهاء الدورة من بيانات الحضور الفعلية (بعذر/بدون عذر محفوظين بشكل منفصل)
 function portalSnapshotAttendance(names) {
   const out = {};
-  students.filter(s => names.includes(s.name)).forEach(s => {
-    const h = getStudentHalqaId(s.id), p = getStudentPeriod(s.id);
-    const flex = isFlexPath(s);
-    let units = 0, ded = 0;
-    const add = v => { units++; if (v === 'excused') ded += 0.5; else if (v === 'absent') ded += 1; };
-    for (let w = 0; w < 4; w++) {
-      add(h && p ? getAttendVal(w, liveKeyFor(h, p, false), s.name) : null);
-      if (!flex) { for (let d = 1; d <= 5; d++) add(getAttendVal(w, d, s.name)); }
-    }
-    add(h && p ? getAttendVal(3, liveKeyFor(h, p, true), s.name) : null);
-    out[s.id] = Math.max(0, Math.round(100 * (units - ded) / units));
-  });
+  students.filter(s => names.includes(s.name)).forEach(s => { out[s.id] = cycleAttendPct(s, currentCycleNumber); });
   return out;
 }
 
@@ -5989,11 +6206,12 @@ function portalBuildAllPages() {
       const rn = portalRosterNameFor(r, s);
       if (!rn) return;
       const n = portalCycleNum(r);
-      const att = (r.attendPct && r.attendPct[s.id] != null) ? r.attendPct[s.id] : (repAtt[r.id] && repAtt[r.id][s.id] != null ? repAtt[r.id][s.id] : null);
-      const star = (r.starNames || []).some(x => squashForMatch2(x) === squashForMatch2(rn));
+      const ed = cycleEdits(s.id, n);
+      const att = (ed && ed.att != null) ? ed.att : ((r.attendPct && r.attendPct[s.id] != null) ? r.attendPct[s.id] : (repAtt[r.id] && repAtt[r.id][s.id] != null ? repAtt[r.id][s.id] : null));
+      const star = cycleStarOf(s, n);
       const kt = computeArchiveKubraTaahud(s.id, n, s.joinCycle);
       cycles.push({ cycle: n, emoji: getCycleEmoji(n) || '', hifz: compactRangeText((getArchive(s.id, n).hifz || '').trim()), kubra: kt.kubra || '', taahud: kt.taahud || '', att, star,
-        weekly: repLines[r.id][s.id] ? portalWeeklyFor(r, repLines[r.id][s.id]) : null });
+        weekly: repLines[r.id][s.id] ? portalWeeklyFor(r, repLines[r.id][s.id], cycleTaahudWeeks(s, n)) : null });
     });
     if (!cycles.length) return;
     const last = cycles[cycles.length - 1];
@@ -6173,6 +6391,7 @@ function renderArchiveTab() {
           </div>`}
           <div class="archive-auto-line">⭐ ${auto.kubra ? escapeHTML(auto.kubra) : '—'}</div>
           <div class="archive-auto-line">♾️ ${auto.taahud ? escapeHTML(auto.taahud) : '—'}</div>
+          ${(cycleSnaps[c] && cycleSnaps[c].meta && cycleSnaps[c].meta[s.id]) ? `<div class="cyd-toggle" onclick="toggleCycleDetail(${s.id},${c})">📋 تفاصيل الأيام ${archiveDetailOpen === s.id + '_' + c ? '▲' : '▼'}</div>${archiveDetailOpen === s.id + '_' + c ? cycleDetailHTML(s, c) : ''}` : ''}
         </div>
       </div>
     `;
