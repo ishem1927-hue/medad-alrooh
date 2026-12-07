@@ -258,7 +258,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   .archive-mini-input:focus { border-color: var(--wine-light); }
   .archive-auto-line { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.15rem; }
-  .cyd-toggle { margin-top: 0.4rem; font-size: 0.78rem; font-weight: 700; color: var(--wine); cursor: pointer; }
   .cyd-box { margin-top: 0.4rem; padding: 0.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); }
   .cyd-top { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; flex-wrap: wrap; font-size: 0.78rem; margin-bottom: 0.3rem; }
   .cyd-star.tap, .cyd-cell.tap { cursor: pointer; }
@@ -1448,7 +1447,11 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
 
     <!-- تبويب: تقرير مداد (مخفي، يظهر مع الحاسبة) -->
     <div class="tab-panel" id="panel-archive">
-      <div class="students-header"><span class="header-title">🗄️ أرشيف المقررات</span></div>
+      <div class="students-header"><span class="header-title">🗄️ الأرشيف</span></div>
+      <div class="cur-seg" id="archiveSeg" style="display:none;margin:0.6rem 0.9rem 0;">
+        <button id="archiveSegMaq" class="on" onclick="setArchiveSub('maq')">📖 المقررات</button>
+        <button id="archiveSegCyc" onclick="setArchiveSub('cyc')">🗂️ الدورات</button>
+      </div>
       <div id="archiveNameCol"></div>
       <div id="archiveScrollCol"></div>
     </div>
@@ -2303,7 +2306,7 @@ async function syncPullAll() {
     const { data, error } = await supabaseClient
       .from('madad_sync')
       .select('key, value')
-      .in('key', SYNC_KEYS);
+      .in('key', (TEACHER_HALQA || IS_SUPERVISOR) ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS) : SYNC_KEYS);
     if (error) { console.warn('syncPullAll error', error); return; }
     const returnedKeys = new Set(data.map(r => r.key));
     const cycleRow = data.find(r => r.key === 'madad_cycle_number');
@@ -5377,7 +5380,7 @@ function startNewCycle() {
     (undecided.length ? '<div style="color:var(--muted);font-size:0.78rem;">⏸ لم يُحدَّد (' + undecided.length + ' طالبة) — ستبقى كما هي</div>' : '');
   showConfirmModal(
     '🔄 بداية دورة جديدة',
-    'سيتم مسح <b>الحضور والتقييم، والمجموعات، والحلقة المباشرة، ومقرر الحفظ، وتقسيم المراجعة الكبرى</b> للدورة الحالية.<br>(أرشيف المقررات ما يتأثر إطلاقًا، وتفاصيل الدورة تنحفظ بالأرشيف وتقدرين تعدلينها).<br><br>' + summaryHtml,
+    'سيتم مسح <b>الحضور والتقييم، والمجموعات، والحلقة المباشرة، ومقرر الحفظ، وتقسيم المراجعة الكبرى</b> للدورة الحالية.<br>(أرشيف المقررات ما يتأثر إطلاقًا، وتفاصيل الدورة تنحفظ في أرشيف الدورات وتقدرين تعدلينها).<br><br>' + summaryHtml,
     () => {
       // نحفظ آخر سورة وصلتها كل طالبة قبل ما نمسح بيانات المتابعة، عشان تفضل ثابتة لين تسجّل خطة جديدة فعليًا
       students.forEach(s => {
@@ -5761,7 +5764,8 @@ function cycleStarOf(s, cycle) {
 }
 
 // ---- شاشة تفاصيل الدورة داخل الأرشيف ----
-let archiveDetailOpen = null; // 'رقم الطالبة_الدورة'
+let archiveSub = 'maq'; // 'maq' المقررات | 'cyc' الدورات (للإدارة فقط)
+let cycArchiveCycle = null, cycArchiveStudent = null;
 const CYD_ORDER = {
   live: [null, 'attend', 'excused', 'absent'],
   sw: [null, 'challenge', 'miss', 'excused', 'absent', 'comp'],
@@ -5782,11 +5786,6 @@ function cydEmoji(kind, st) {
   if (kind === 'thu') return st === 'done' ? E.thu_done : st === 'miss' ? E.thu_miss : st === 'excused' ? E.excused : E.absent;
   return st === 'done' ? E.taahud_done : E.taahud_miss;
 }
-function toggleCycleDetail(id, c) {
-  const k = id + '_' + c;
-  archiveDetailOpen = archiveDetailOpen === k ? null : k;
-  renderArchiveTab();
-}
 function cycleCellTap(id, c, dk, suffix, kind) {
   const snap = cycleSnaps[c];
   const m = snap && snap.meta && snap.meta[id];
@@ -5805,7 +5804,7 @@ function cycleCellTap(id, c, dk, suffix, kind) {
   const ed = snap.edits[id] || (snap.edits[id] = {});
   ed.att = s ? cycleAttendPct(s, c) : ed.att;
   saveCycleSnaps();
-  renderArchiveTab();
+  renderCycArchive();
 }
 function cycleStarTap(id, c) {
   const s = students.find(x => x.id === id);
@@ -5815,18 +5814,17 @@ function cycleStarTap(id, c) {
   const want = !cycleStarOf(s, c);
   if (want === cycleStarBase(s, c)) delete ed.star; else ed.star = want;
   saveCycleSnaps();
-  renderArchiveTab();
+  renderCycArchive();
 }
 function cycleDetailHTML(s, c) {
   const snap = cycleSnaps[c];
   const m = snap && snap.meta && snap.meta[s.id];
   if (!m) return '';
-  const ro = !!(TEACHER_HALQA || IS_SUPERVISOR);
   const live = !!(m.h && m.p);
   const cell = (lbl, kind, dk, suffix) => {
     const day = snap.attend[dk];
     const st = cydState(kind, day && day[m.n + suffix], day && day[m.n + '_comp']);
-    return `<div><div class="cyd-lbl">${lbl}</div><div class="cyd-cell${ro ? '' : ' tap'}"${ro ? '' : ` onclick="cycleCellTap(${s.id},${c},'${dk}','${suffix}','${kind}')"`}>${st ? cydEmoji(kind, st) : '·'}</div></div>`;
+    return `<div><div class="cyd-lbl">${lbl}</div><div class="cyd-cell tap" onclick="cycleCellTap(${s.id},${c},'${dk}','${suffix}','${kind}')">${st ? cydEmoji(kind, st) : '·'}</div></div>`;
   };
   const dayNames = ['', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس'];
   const hasTaahud = !!m.t || [0, 1, 2, 3].some(w => snap.attend[getKey(w, 5)] && snap.attend[getKey(w, 5)][m.n + '_taahud']);
@@ -5844,10 +5842,10 @@ function cycleDetailHTML(s, c) {
   return `<div class="cyd-box">
     <div class="cyd-top">
       <span>📊 نسبة الحضور من الأيام: <b>${toAr(pct == null ? 0 : pct)}٪</b>${ed && ed.att != null ? ' (تظهر في ملفها)' : ''}</span>
-      <span class="cyd-star${ro ? '' : ' tap'}"${ro ? '' : ` onclick="cycleStarTap(${s.id},${c})"`}>${escapeHTML(getCycleEmoji(c) || EMOJIS.star || '⭐')} ${starNow ? 'متميزة' : 'غير متميزة'}${ed && typeof ed.star === 'boolean' ? ' (معدّل)' : ''}</span>
+      <span class="cyd-star tap" onclick="cycleStarTap(${s.id},${c})">${escapeHTML(getCycleEmoji(c) || EMOJIS.star || '⭐')} ${starNow ? 'متميزة' : 'غير متميزة'}${ed && typeof ed.star === 'boolean' ? ' (معدّل)' : ''}</span>
     </div>
     ${weeks}
-    <div class="cyd-note">${ro ? 'عرض فقط' : 'اضغطي على الخانة لتغيير حالتها. أي تعديل يظهر في ملف الطالبة فقط.'}</div>
+    <div class="cyd-note">اضغطي على الخانة لتغيير حالتها. أي تعديل يظهر في ملف الطالبة فقط.</div>
   </div>`;
 }
 supabaseClient
@@ -6346,10 +6344,51 @@ function selectArchiveStudent(id) {
   archiveSelectedStudentId = parseInt(id, 10);
   renderArchiveTab();
 }
+// ---- تبويب الدورات داخل الأرشيف (للإدارة فقط) ----
+function setArchiveSub(k) {
+  archiveSub = k;
+  renderArchiveTab();
+}
+function selectCycArchiveCycle(c) { cycArchiveCycle = parseInt(c, 10); cycArchiveStudent = null; renderCycArchive(); }
+function selectCycArchiveStudent(id) { cycArchiveStudent = parseInt(id, 10); renderCycArchive(); }
+function renderCycArchive() {
+  const nameEl = document.getElementById('archiveNameCol');
+  const scrollEl = document.getElementById('archiveScrollCol');
+  const cycles = Object.keys(cycleSnaps).map(Number).filter(c => cycleSnaps[c] && cycleSnaps[c].meta).sort((a, b) => b - a);
+  if (!cycles.length) {
+    nameEl.innerHTML = '';
+    scrollEl.innerHTML = '<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:0.8rem;line-height:1.9;">ما فيه دورة محفوظة بعد.<br>تنحفظ تفاصيل الدورة تلقائيًا لما تضغطين 🔄 دورة جديدة.</div>';
+    return;
+  }
+  if (!cycles.includes(cycArchiveCycle)) { cycArchiveCycle = cycles[0]; cycArchiveStudent = null; }
+  const list = Object.keys(cycleSnaps[cycArchiveCycle].meta).map(Number)
+    .map(id => students.find(x => x.id === id)).filter(Boolean)
+    .sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
+  if (!list.some(x => x.id === cycArchiveStudent)) cycArchiveStudent = list.length ? list[0].id : null;
+  nameEl.innerHTML = `
+    <div class="archive-select-wrap">
+      <div class="archive-select-label">اختاري الدورة:</div>
+      <select class="archive-select" onchange="selectCycArchiveCycle(this.value)">
+        ${cycles.map(c => `<option value="${c}" ${c === cycArchiveCycle ? 'selected' : ''}>دورة ${toAr(c)}</option>`).join('')}
+      </select>
+      <div class="archive-select-label" style="margin-top:0.5rem;">اختاري الطالبة:</div>
+      <select class="archive-select" onchange="selectCycArchiveStudent(this.value)">
+        ${list.map(x => `<option value="${x.id}" ${x.id === cycArchiveStudent ? 'selected' : ''}>${escapeHTML(x.name)}</option>`).join('')}
+      </select>
+    </div>`;
+  const st = list.find(x => x.id === cycArchiveStudent);
+  scrollEl.innerHTML = `<div style="padding:0.6rem 0.9rem 1.5rem;">${st ? cycleDetailHTML(st, cycArchiveCycle) : ''}</div>`;
+}
 function renderArchiveTab() {
   const nameEl = document.getElementById('archiveNameCol');
   const scrollEl = document.getElementById('archiveScrollCol');
   if (!nameEl || !scrollEl) return;
+  const isAdmin = !TEACHER_HALQA && !IS_SUPERVISOR;
+  document.getElementById('archiveSeg').style.display = isAdmin ? '' : 'none';
+  if (!isAdmin) archiveSub = 'maq';
+  document.getElementById('archiveSegMaq').classList.toggle('on', archiveSub === 'maq');
+  document.getElementById('archiveSegCyc').classList.toggle('on', archiveSub === 'cyc');
+  if (archiveSub === 'cyc') { renderCycArchive(); return; }
   const lastCycle = currentCycleNumber;
   const list = [...students]
     .filter(s => studentEnrolledInCycle(s, lastCycle) || studentEnrolledInCycle(s, lastCycle - 1))
@@ -6391,7 +6430,6 @@ function renderArchiveTab() {
           </div>`}
           <div class="archive-auto-line">⭐ ${auto.kubra ? escapeHTML(auto.kubra) : '—'}</div>
           <div class="archive-auto-line">♾️ ${auto.taahud ? escapeHTML(auto.taahud) : '—'}</div>
-          ${(cycleSnaps[c] && cycleSnaps[c].meta && cycleSnaps[c].meta[s.id]) ? `<div class="cyd-toggle" onclick="toggleCycleDetail(${s.id},${c})">📋 تفاصيل الأيام ${archiveDetailOpen === s.id + '_' + c ? '▲' : '▼'}</div>${archiveDetailOpen === s.id + '_' + c ? cycleDetailHTML(s, c) : ''}` : ''}
         </div>
       </div>
     `;
