@@ -6113,15 +6113,9 @@ function savePhonesModal() {
   syncPush(STORE_PHONES);
   showToast(bad.length ? '✅ انحفظت الأرقام، وما انحفظ رقم: ' + bad.join('، ') : '✅ انحفظت أرقام ' + toAr(Object.keys(next).length) + ' طالبة');
 }
-// يفتح محادثة الطالبة في واتس بزنس بالرسالة جاهزة؛ لو ما فتح بعد لحظات يرجع لرابط واتساب العادي
-function openWhatsAppBusiness(phone, msg) {
-  const q = 'phone=' + phone + '&text=' + encodeURIComponent(msg);
-  let left = false;
-  const mark = () => { left = true; };
-  document.addEventListener('visibilitychange', mark, { once: true });
-  window.addEventListener('pagehide', mark, { once: true });
-  setTimeout(() => { if (!left) window.location.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg); }, 1800);
-  window.location.href = 'whatsapp-business://send?' + q;
+// يفتح محادثة الطالبة في الواتساب بالرسالة جاهزة (واتساب نفسه يسأل: عادي أو بزنس)
+function openWhatsApp(phone, msg) {
+  window.location.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
 }
 
 function copyPortalMessage(id) {
@@ -6130,7 +6124,7 @@ function copyPortalMessage(id) {
   if (!e || !s) return;
   const parts = portalCodeParts(e);
   const msg = `*السلام عليكم ورحمة الله وبركاته 🤍*\n\n\`\`\`أهلًا ${portalFirstName(s.name)}، صفحتك في بوابة طالبات مداد الروح جاهزة 🌿\`\`\`\n\n*يمكنكِ من خلال البوابة تحميل بطاقة التميز وشهادات ختم الأجزاء والاطلاع على مسيرتك في مداد التلقين 🌟.*\n\n*🔗 رابط البوابة:* ${PORTAL_URL}\n\n*👤 اسم المستخدم:* ${parts.user}\n\n*🔑 كلمة المرور:* ${parts.pass}\n\n> بيانات الدخول خاصة بكِ فاحتفظي بها 🤍`;
-  if (studentPhones[id]) { openWhatsAppBusiness(studentPhones[id], msg); return; } // له رقم: تنفتح محادثتها بالرسالة جاهزة بدل النسخ
+  if (studentPhones[id]) { openWhatsApp(studentPhones[id], msg); return; } // له رقم: تنفتح محادثتها بالرسالة جاهزة بدل النسخ
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(msg).then(() => showToast('✅ تم نسخ رسالة ' + firstTwoWords(s.name))).catch(() => { prompt('انسخي الرسالة:', msg); });
   } else {
