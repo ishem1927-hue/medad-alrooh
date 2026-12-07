@@ -5287,6 +5287,38 @@ function totalAyatOf(surah) {
 
 // يرتّب نص المقرر: لو البداية والنهاية من نفس السورة تنكتب السورة مرة وحدة وبعدها الآيات (مثال: "البقرة ١٠٦ - البقرة ٢٠٢" ← "البقرة ١٠٦ - ٢٠٢")
 // سورتين مختلفتين أو أي صيغة ثانية تبقى زي ما هي. يشتغل على كل جزء بين علامات +
+// جزء من المقرر فيه سورة كاملة بأرقام (من ١ لآخر آية، أو رقم أكبر من آخر آية) → يُكتب باسم السورة بس، والسورة الناقصة تبقى بآياتها
+function tidyFullSurah(seg) {
+  const e = parseHifzSegment(seg);
+  if (!e || !e.length || e.length > 2 || e.some(x => x.nums.length > 2)) return seg;
+  const cnt = x => SURAH_AYAT_COUNT[x - 1], nm = x => SURAH_PAGES[x - 1][0];
+  const pre = /^\s*سور[ةه]/.test(seg) ? 'سورة ' : '';
+  if (e.length === 1) {
+    const n = e[0].nums, c = cnt(e[0].s);
+    return n.length === 2 && n[0] === 1 && n[1] >= c ? pre + nm(e[0].s) : seg;
+  }
+  const f = e[0], l = e[1], lc = cnt(l.s);
+  const fFull = f.nums.length > 0 && f.nums[0] === 1, lFull = l.nums.length > 0 && l.nums[l.nums.length - 1] >= lc;
+  if (!fFull && !lFull) return seg;
+  const fa = f.nums.length ? f.nums[0] : 1, lm = l.nums.length ? l.nums[l.nums.length - 1] : lc;
+  return pre + (fa === 1 ? nm(f.s) : nm(f.s) + ' ' + toAr(fa)) + ' - ' + (lm >= lc ? nm(l.s) : nm(l.s) + ' ' + toAr(lm));
+}
+function tidyHifzText(text) {
+  return String(text || '').split(/\s*\+\s*/).map(tidyFullSurah).join(' + ');
+}
+// آخر رقم مكتوب ناقص آية أو آيتين عن نهاية السورة → تنبيه للتأكد (ما نعتبرها وصلت للنهاية)
+function hifzNearEnd(text) {
+  const out = [];
+  String(text || '').split(/\s*\+\s*/).forEach(seg => {
+    const e = parseHifzSegment(seg);
+    if (!e || !e.length || e.length > 2) return;
+    const l = e[e.length - 1];
+    if (!l.nums.length || (e.length === 1 && l.nums.length < 2)) return;
+    const c = SURAH_AYAT_COUNT[l.s - 1], m = l.nums[l.nums.length - 1];
+    if (c - m >= 1 && c - m <= 2) out.push({ name: SURAH_PAGES[l.s - 1][0], upto: m, count: c });
+  });
+  return out;
+}
 function compactRangeText(text) {
   const t = String(text || '').trim();
   if (!t) return t;
@@ -5294,15 +5326,16 @@ function compactRangeText(text) {
   const re = new RegExp('^' + SIDE + '\\s*-\\s*' + SIDE + '$');
   return t.split(/\s*\+\s*/).map(seg => {
     const m = seg.match(re);
-    if (!m) return seg;
+    if (!m) return tidyFullSurah(seg);
     const name1 = m[2].trim(), name2 = m[6].trim();
-    if (normalizeForMatch2(name1) !== normalizeForMatch2(name2)) return seg;
+    if (normalizeForMatch2(name1) !== normalizeForMatch2(name2)) return tidyFullSurah(seg);
     const total = totalAyatOf(name1);
     const from = m[3] ? parseInt(toEnDigits(m[3]), 10) : null;
     const toRaw = m[8] || m[7];
     const to = toRaw ? parseInt(toEnDigits(toRaw), 10) : total;
     if (from === null && !toRaw) return (m[1] || '') + name1;
     if (to === null || to === undefined) return seg;
+    if ((from === null || from === 1) && to >= total) return (m[1] || '') + name1; // سورة كاملة (أو رقم أكبر من آخر آية) تنكتب باسمها بس
     return (m[1] || '') + name1 + ' ' + toAr(from || 1) + ' - ' + toAr(to);
   }).join(' + ');
 }
@@ -5626,7 +5659,7 @@ function getArchive(id, cycle) {
 function setArchiveHifz(id, cycle, value) {
   const k = archiveKey(id, cycle);
   const cur = getArchive(id, cycle);
-  archiveData[k] = Object.assign({}, cur, { hifz: value });
+  archiveData[k] = Object.assign({}, cur, { hifz: tidyHifzText(value) });
   saveArchiveData();
   autoAddJuz();
   renderArchiveTab();
@@ -9028,19 +9061,19 @@ function hifzSegmentRanges(seg) {
     const s = e[0].s, n = e[0].nums;
     if (n.length > 2) return null;
     const a = n.length === 0 ? 1 : n[0];
-    const b = n.length === 0 ? cnt(s) : (n.length === 2 ? n[1] : cnt(s));
-    if (a < 1 || a > b || b > cnt(s)) return null;
+    const b = n.length === 0 ? cnt(s) : (n.length === 2 ? Math.min(n[1], cnt(s)) : cnt(s));
+    if (a < 1 || a > b) return null;
     return { iv: [[ayahLin(s, a), ayahLin(s, b)]], lo: s, hi: s };
   }
   const f = e[0], l = e[1];
   if (f.nums.length > 2 || l.nums.length > 2) return null;
   if (f.s === l.s) {
-    const a = f.nums.length ? f.nums[0] : 1, b = l.nums.length ? l.nums[l.nums.length - 1] : cnt(l.s);
-    if (a < 1 || a > b || b > cnt(f.s)) return null;
+    const a = f.nums.length ? f.nums[0] : 1, b = l.nums.length ? Math.min(l.nums[l.nums.length - 1], cnt(l.s)) : cnt(l.s);
+    if (a < 1 || a > b) return null;
     return { iv: [[ayahLin(f.s, a), ayahLin(f.s, b)]], lo: f.s, hi: f.s };
   }
-  const a = f.nums.length ? f.nums[0] : 1, m = l.nums.length ? l.nums[l.nums.length - 1] : cnt(l.s);
-  if (a < 1 || a > cnt(f.s) || m < 1 || m > cnt(l.s)) return null;
+  const a = f.nums.length ? f.nums[0] : 1, m = l.nums.length ? Math.min(l.nums[l.nums.length - 1], cnt(l.s)) : cnt(l.s);
+  if (a < 1 || a > cnt(f.s) || m < 1) return null;
   const lo = Math.min(f.s, l.s), hi = Math.max(f.s, l.s);
   const iv = [[ayahLin(f.s, a), ayahLin(f.s, cnt(f.s))], [ayahLin(l.s, 1), ayahLin(l.s, m)]];
   for (let k = lo + 1; k < hi; k++) iv.push([ayahLin(k, 1), ayahLin(k, cnt(k))]);
@@ -9086,9 +9119,13 @@ function computeAutoJuz(s) {
 }
 // مقارنة الأرشيف بالأجزاء المحددة: إضافات (أجزاء كاملة ما انحددت، وما شالتها المستخدمة يدويًا) وتصحيحات (دورة غير مطابقة، وما صدرت شهادتها)
 function juzReview() {
-  const adds = [], fixes = [], bad = [];
+  const adds = [], fixes = [], bad = [], near = [];
   students.forEach(s => {
     if (!s.name) return;
+    for (let c = 1; c <= currentCycleNumber; c++) {
+      const e = archiveData[archiveKey(s.id, c)];
+      if (e && e.hifz && !e.excluded) hifzNearEnd(e.hifz).forEach(n => near.push({ s, cycle: c, n }));
+    }
     const r = computeAutoJuz(s);
     r.unreadable.forEach(u => bad.push({ s, cycle: u.cycle, text: u.text }));
     const man = Array.isArray(s.manualJuz) ? s.manualJuz : [];
@@ -9101,7 +9138,7 @@ function juzReview() {
       else if (map[j] != null && map[j] !== c && !acked.includes(j)) fixes.push({ s, juz: j, from: map[j], to: c });
     });
   });
-  return { adds, fixes, bad };
+  return { adds, fixes, bad, near };
 }
 function applyJuzReview(rv) {
   rv.adds.forEach(a => {
@@ -9122,14 +9159,29 @@ function autoAddJuz() {
 }
 // عند فتح الإدارة: لو فيه فرق بين الأرشيف والأجزاء المحددة، تظهر قائمة وتعتمدينها بضغطة وحدة
 function juzCatchUpPrompt() {
+  let tidied = 0;
+  Object.keys(archiveData).forEach(k => {
+    const e = archiveData[k];
+    if (!e || !e.hifz) return;
+    const t = tidyHifzText(e.hifz);
+    if (t !== e.hifz) { e.hifz = t; tidied++; }
+  });
+  if (tidied) saveArchiveData();
   const rv = juzReview();
-  if (!rv.adds.length && !rv.fixes.length) return;
+  let nearSig = '';
+  try { nearSig = rv.near.map(x => x.s.id + '_' + x.cycle + x.n.name + x.n.upto).join(','); } catch (_) {}
+  let nearSeen = false;
+  try { nearSeen = localStorage.getItem('madad_near_seen') === nearSig; } catch (_) {}
+  const showNear = rv.near.length > 0 && !nearSeen;
+  if (!rv.adds.length && !rv.fixes.length && !showNear) return;
   const row = (s, t) => '<div style="padding:0.3rem 0;border-bottom:1px solid var(--border);font-size:0.78rem;"><b>' + escapeHTML(s.name) + '</b> — ' + t + '</div>';
   let html = '<div style="text-align:right;max-height:55vh;overflow:auto;">';
   if (rv.adds.length) html += '<div style="font-weight:800;color:var(--wine);margin:0.2rem 0;">➕ أجزاء كاملة تنضاف (' + toAr(rv.adds.length) + ')</div>' + rv.adds.map(a => row(a.s, 'جزء ' + toAr(a.juz) + ' في دورة ' + toAr(a.cycle))).join('');
   if (rv.fixes.length) html += '<div style="font-weight:800;color:var(--wine);margin:0.6rem 0 0.2rem;">🔧 تصحيح دورة (' + toAr(rv.fixes.length) + ')</div>' + rv.fixes.map(f => row(f.s, 'جزء ' + toAr(f.juz) + ': من دورة ' + toAr(f.from) + ' إلى دورة ' + toAr(f.to))).join('');
   if (rv.bad.length) html += '<div style="font-weight:800;color:#c0392b;margin:0.6rem 0 0.2rem;">⚠️ مقررات ما قدرت أقرأها (راجعيها بالأرشيف)</div>' + rv.bad.map(b => row(b.s, 'دورة ' + toAr(b.cycle) + ': ' + escapeHTML(b.text))).join('');
+  if (showNear) html += '<div style="font-weight:800;color:#c0392b;margin:0.6rem 0 0.2rem;">🔎 تأكدي: هل وصلت لآخر السورة؟</div>' + rv.near.map(x => row(x.s, 'دورة ' + toAr(x.cycle) + ': ' + x.n.name + ' إلى آية ' + toAr(x.n.upto) + ' من ' + toAr(x.n.count))).join('');
   html += '</div>';
+  try { localStorage.setItem('madad_near_seen', nearSig); } catch (_) {}
   showConfirmModal('📖 الأجزاء من المقررات', html, () => {
     applyJuzReview(rv);
     saveStudents();
