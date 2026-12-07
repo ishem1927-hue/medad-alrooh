@@ -915,8 +915,8 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
   </header>
 
   <div class="container">
-    <div class="entry-card" onclick="openPrograms('admin')"><div class="entry-ic">🛡️</div><b>الإدارة</b><span class="entry-ar">‹</span></div>
-    <div class="entry-card" onclick="openPrograms('teacher')"><div class="entry-ic">👩‍🏫</div><b>دخول المعلمات</b><span class="entry-ar">‹</span></div>
+    <div class="entry-card" onclick="openPrograms('admin')"><div class="entry-ic">🛡️</div><b>بوابة الإدارة</b><span class="entry-ar">‹</span></div>
+    <div class="entry-card" onclick="openPrograms('teacher')"><div class="entry-ic">👩‍🏫</div><b>بوابة المعلمات</b><span class="entry-ar">‹</span></div>
     <div class="entry-card" onclick="openPrograms('student')"><div class="entry-ic">🎓</div><b>بوابة الطالبات</b><span class="entry-ar">‹</span></div>
   </div>
 
@@ -2388,7 +2388,7 @@ async function doLogout() {
 // كل باب يقبل نوع حساب واحد: الإدارة = إيميل الإدارة بس، المعلمات = إيميل فيه +teacher
 const ADMIN_EMAIL = 'medadalrooh1447@gmail.com';
 const PROGRAM_NAMES = { talqeen: 'مداد التلقين', tajweed: 'مداد التجويد', tamkeen: 'مداد التمكين', tilawah: 'مداد التلاوة', tafsir: 'مداد التفسير' };
-const ROLE_NAMES = { admin: 'الإدارة', teacher: 'دخول المعلمات', student: 'بوابة الطالبات' };
+const ROLE_NAMES = { admin: 'بوابة الإدارة', teacher: 'بوابة المعلمات', student: 'بوابة الطالبات' };
 const ENTER_PROGRAM_KEY = 'madad_enter_program';
 let entryRole = null;    // 'admin' | 'teacher' | 'student' — الدور اللي اختارته المستخدمة أول شي
 let entryProgram = null; // البرنامج اللي اختارته بعد الدور
