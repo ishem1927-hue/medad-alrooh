@@ -9794,7 +9794,7 @@ function autoFillArchiveHifzForCycle(cycleNum) {
 // فحص قبل إنهاء الدورة: الطالبات النشيطات اللي أرشيفهن ناقص أو مبني على بيانات غلط، مع سبب كل وحدة (المنسحبات ما يدخلن بالفحص)
 function findDoneBlockers(cycleNum) {
   const out = [];
-  students.filter(s => s.active !== false && !s.withdrawn && s.name).forEach(s => {
+  students.filter(s => s.active !== false && !s.withdrawn && !isFlexPath(s) && s.name).forEach(s => {
     const reasons = [];
     // ١) مقرر الدورة المنتهية: لازم يكون مكتوب بالأرشيف، أو قابل للتعبئة التلقائية
     const cur = getArchive(s.id, cycleNum);
