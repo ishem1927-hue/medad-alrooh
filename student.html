@@ -13,7 +13,7 @@
     --ink: #493B43; --muted: #A58B9B; --red: #b8425f;
     --border: #EAD8E1;
     /* ألوان صفحة الطالبة بعد الدخول — خاصة بالبرنامج (التلقين). برنامج ثاني = تغيير هالسطور فقط */
-    --deep: #5E2F47; --tile: #F6E5ED; --tile-bd: #EACDDA;
+    --deep: #5E2F47; --box: #F6EFF2; --tile: #F6E5ED; --tile-bd: #EACDDA;
     --note: #F3EAF1; --note-bd: #E2D0DE; --docs: #F3E1E9; --docs-bd: #E3C4D1;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -76,17 +76,17 @@
     .ev-t { font-size: 0.88rem; font-weight: 600; color: var(--deep); margin-bottom: 0.4rem; }
     .ev-msg { background: var(--note); border: 0.5px solid var(--note-bd); border-radius: 12px; padding: 0.7rem 0.85rem; margin-top: 0.7rem; }
   #portal { display: flex; flex-direction: column; min-height: calc(100vh - 3.7rem); }
-  .rect { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; width: 100%; height: 5.8rem; margin-bottom: 0.7rem; padding: 0.6rem; border-radius: 18px; border: 1.5px solid var(--deep); background: var(--surface); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
-  .rect .ri { font-size: 1.6rem; line-height: 1.2; }
-  .rect .rt { font-size: 0.95rem; font-weight: 600; }
-  .rect.srow { flex-direction: row; gap: 0.6rem; height: 3.6rem; }
-  .rect.srow .ri { font-size: 1.3rem; }
-  .rect.srow.open { height: 3.6rem; }
-  .rect.open { height: 4.4rem; margin-bottom: 0; border-radius: 18px 18px 0 0; background: var(--wine); border-color: var(--wine); color: #fff; }
-  .rect.open + .card { border-top: none; border-radius: 0 0 18px 18px; margin-bottom: 0.7rem; }
+  .rect { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 0.6rem; width: 100%; height: 2.7rem; margin-bottom: 0.55rem; padding: 0.3rem 0.6rem; border-radius: 14px; border: 1.5px solid var(--deep); background: var(--box); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
+  .rect .ri { font-size: 1.15rem; line-height: 1.2; }
+  .rect .rt { font-size: 1rem; font-weight: 600; }
+  .rect.open { margin-bottom: 0; border-radius: 14px 14px 0 0; background: var(--wine); border-color: var(--wine); color: #fff; }
+  .rect.open + .card { border-top: none; border-radius: 0 0 14px 14px; margin-bottom: 0.7rem; }
+  .ptop .rect { margin: 0.9rem 0 0; background: var(--cream); border-color: var(--cream); }
+  .ptop .rect.open { margin: 0.9rem 0 0; border-radius: 14px; background: var(--cream); border-color: var(--cream); color: var(--deep); }
+  .dlbl { display: flex; align-items: center; justify-content: center; height: 2.7rem; margin: 1.6rem 0 0.55rem; border-radius: 14px; border: 1.5px solid var(--deep); background: var(--box); color: var(--deep); font-weight: 600; font-size: 1rem; }
   .grow { flex: 1; min-height: 1.2rem; }
-  .icons { display: flex; justify-content: center; gap: 1.1rem; margin-bottom: 0.9rem; }
-  .icbtn { display: flex; align-items: center; justify-content: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1.5px solid var(--deep); background: var(--surface); font-size: 1.5rem; text-decoration: none; cursor: pointer; font-family: 'Cairo'; }
+  .icons { margin-top: 2.8rem; display: flex; justify-content: center; gap: 1.1rem; margin-bottom: 0.9rem; }
+  .icbtn { display: flex; align-items: center; justify-content: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1.5px solid var(--deep); background: var(--box); font-size: 1.5rem; text-decoration: none; cursor: pointer; font-family: 'Cairo'; }
   .icbtn.done { width: auto; padding: 0 1.3rem; border-radius: 999px; font-size: 0.92rem; font-weight: 600; color: var(--deep); cursor: default; }
   .phr { text-align: center; color: var(--wine); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
   #tipCard { background: var(--surface); border: 1.5px solid var(--deep); }
@@ -95,12 +95,12 @@
   .scard { background: var(--surface); border: 1.5px solid var(--deep); }
   .cpanel { padding: 0.2rem 0 0.1rem; }
   .tile.on { background: var(--wine); border-color: var(--wine); color: #fff; }
-  .dt { margin: 0.2rem 0.2rem 0.5rem; font-size: 0.82rem; }
-  .tgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.7rem; }
-  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 2.9rem; border-radius: 12px; border: 1.5px solid var(--deep); background: var(--surface); color: var(--deep); font-family: 'Cairo'; cursor: pointer; padding: 0; }
+  .tgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin-bottom: 0.7rem; }
+  .tgrid .tile { flex: 0 0 calc((100% - 1.6rem) / 5); }
+  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 2.9rem; border-radius: 12px; border: 1.5px solid var(--deep); background: var(--box); color: var(--deep); font-family: 'Cairo'; cursor: pointer; padding: 0; }
   .tile .te { font-size: 1.05rem; line-height: 1.2; }
   .tile .tn { font-size: 0.75rem; font-weight: 600; }
-  .tmore { grid-column: 1 / -1; height: 1.8rem; border-radius: 10px; border: 0.5px solid var(--tile-bd); background: transparent; color: var(--deep); font-size: 0.9rem; cursor: pointer; }
+  .tmore { flex: 0 0 100%; height: 1.8rem; border-radius: 10px; border: 0.5px solid var(--tile-bd); background: transparent; color: var(--deep); font-size: 0.9rem; cursor: pointer; }
   .mq { margin-bottom: 0.6rem; }
   .mq:last-child { margin-bottom: 0; }
   .mq .ml { font-size: 0.78rem; font-weight: 700; color: var(--deep); margin-bottom: 0.15rem; }
@@ -262,8 +262,8 @@ function logout() {
 
 const EV_MARK = { x: '⚪', '✓': '✓' };
 const EV_NAMES = ['الحلقة الثانية', 'الحلقة الثالثة', 'الحلقة الرابعة', 'الحلقة الختامية'];
-function rect(id, icon, title, cls) {
-  return `<button type="button" class="rect${cls ? ' ' + cls : ''}" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span></button>`;
+function rect(id, icon, title) {
+  return `<button type="button" class="rect" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span></button>`;
 }
 function evRows(e) {
   const hasR = Array.isArray(e.r) && e.r.some(Boolean);
@@ -394,23 +394,19 @@ function drawHome(p) {
   let html = `<div class="ptop"><div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
-  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div></div>`;
-
-  html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile) + rect('tipToggle', '🌟', 'كيف أكون متميزة؟') + tipCard();
-  // الدورات: أزرار صغيرة خمسة بالسطر، ومحتوى الدورة المختارة تحتها
-  // الدورات: مربعان في كل صف، وإذا العدد فردي تنفرد الأحدث في مستطيل كبير
+  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}`;
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
     docItems = Array.isArray(p.docs) ? p.docs : [];
     // أزرار صغيرة: خمس دورات بالسطر (الأحدث أول)، وتفتح تلقائيًا على الأحدث. لو زادت عن سطرين يظهر سهم للمزيد
     const MAX_SHOWN = 10;
-    html += `<div class="sec-title dt">دوراتي</div><div class="tgrid">` +
+    html += `<div class="dlbl">💡 دوراتي السابقة</div><div class="tgrid">` +
       hist.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">${toAr(c.cycle)}</span></button>`).join('') +
       (hist.length > MAX_SHOWN ? `<button type="button" class="tmore" id="tmore" aria-label="المزيد من الدورات">▾</button>` : '') + `</div>` +
       hist.map((x, i) => `<div class="cpanel${i === 0 ? '' : ' hidden'}" id="cp${x.cycle}">${cycleSections(p, x)}</div>`).join('');
   }
 
-  html += `<div class="grow"></div>` +
+  html += `<div class="grow"></div>` + rect('tipToggle', '🌟', 'كيف أكون متميزة؟') + tipCard() +
     `<div class="icons">` + (portalSurveyDone ? `<span class="icbtn done">وصل رأيك ☑️</span>` : `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>`) +
     `<a class="icbtn" href="${STORE_URL}" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a></div>`;
   if (!portalSurveyDone) html += `
@@ -482,7 +478,7 @@ function cycleSecs(p, c) {
   return secs;
 }
 function cycleSections(p, c) {
-  return cycleSecs(p, c).map(([id, icon, title, body]) => rect(id + 'T', icon, title, 'srow') + `<div class="card scard hidden" id="${id}">${body}</div>`).join('');
+  return cycleSecs(p, c).map(([id, icon, title, body]) => rect(id + 'T', icon, title) + `<div class="card scard hidden" id="${id}">${body}</div>`).join('');
 }
 function wireCycle(p, n) {
   const panel = $('cp' + n);
