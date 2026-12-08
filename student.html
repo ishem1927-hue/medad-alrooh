@@ -44,18 +44,19 @@
   .contact a { color: var(--wine); font-weight: 700; text-decoration: none; }
 
   /* صفحة الطالبة */
+  .ptop { background: linear-gradient(var(--deep), var(--wine)); margin: -1.2rem -1rem 1.1rem; padding: 1.2rem 1rem 1.3rem; border-radius: 0 0 24px 24px; }
   .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; }
-  .topbar .t { font-weight: 600; color: var(--deep); font-size: 0.95rem; }
+  .topbar .t { font-weight: 600; color: var(--deep); font-size: 0.95rem; background: var(--cream); border-radius: 999px; padding: 0.3rem 0.9rem; }
   .meta { font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
   .sec-title { font-size: 0.78rem; font-weight: 600; color: var(--deep); margin-bottom: 0.35rem; }
   .sec-text { font-size: 0.85rem; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
   .login-box { background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px; padding: 1.1rem; }
   .code-input { width: 100%; padding: 0.75rem; border: 0.5px solid #EAD8E1; border-radius: 12px; background: #FCFAFB; font-family: 'Cairo'; font-size: 1.05rem; text-align: center; direction: ltr; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink); }
   .btn { width: 100%; margin-top: 0.8rem; padding: 0.7rem; border: none; border-radius: 12px; background: var(--rose); color: #fff; font-family: 'Cairo'; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
-  .logout { background: none; border: 0.5px solid #EAD8E1; border-radius: 9px; padding: 0.2rem 0.65rem; font-family: 'Cairo'; font-size: 0.72rem; font-weight: 300; color: var(--muted); cursor: pointer; }
+  .logout { background: var(--cream); border: none; border-radius: 12px; padding: 0.25rem 0.6rem; font-size: 1.05rem; line-height: 1.4; cursor: pointer; }
   .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px; padding: 0.85rem 1rem; margin-bottom: 0.7rem; }
   .av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-  #profCard { background: var(--tile); border-color: var(--tile-bd); }
+  #profCard { background: var(--surface); border: 1.5px solid var(--deep); }
   .pf { margin-bottom: 0.7rem; }
   .pf label, .pf .pl { display: block; font-size: 0.8rem; font-weight: 600; color: var(--deep); margin-bottom: 0.3rem; }
   .pf input, .pf select { width: 100%; padding: 0.6rem 0.7rem; border: 0.5px solid #EAD8E1; border-radius: 12px; background: #fff; font-family: 'Cairo'; font-size: 0.88rem; color: var(--ink); }
@@ -68,13 +69,14 @@
   .prow { display: flex; gap: 0.5rem; }
   .prow .pbtn { flex: 1; }
   .pbtn.del { color: var(--red); border-color: var(--red); }
-  .name { font-size: 1.05rem; font-weight: 600; color: var(--deep); }
-  .hdr { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.7rem; }
+  .name { font-size: 1.05rem; font-weight: 600; color: #fff; }
+  .hdr { display: flex; align-items: center; gap: 0.7rem; }
+  .hdr .meta { color: #fff; }
   .av { flex: none; width: 52px; height: 52px; border-radius: 50%; background: #EAD8E1; color: var(--wine); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; }
     .ev-t { font-size: 0.88rem; font-weight: 600; color: var(--deep); margin-bottom: 0.4rem; }
     .ev-msg { background: var(--note); border: 0.5px solid var(--note-bd); border-radius: 12px; padding: 0.7rem 0.85rem; margin-top: 0.7rem; }
   #portal { display: flex; flex-direction: column; min-height: calc(100vh - 3.7rem); }
-  .rect { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; width: 100%; height: 5.8rem; margin-bottom: 0.7rem; padding: 0.6rem; border-radius: 18px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
+  .rect { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; width: 100%; height: 5.8rem; margin-bottom: 0.7rem; padding: 0.6rem; border-radius: 18px; border: 1.5px solid var(--deep); background: var(--surface); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
   .rect .ri { font-size: 1.6rem; line-height: 1.2; }
   .rect .rt { font-size: 0.95rem; font-weight: 600; }
   .rect.srow { flex-direction: row; gap: 0.6rem; height: 3.6rem; }
@@ -84,16 +86,15 @@
   .rect.open + .card { border-top: none; border-radius: 0 0 18px 18px; margin-bottom: 0.7rem; }
   .grow { flex: 1; min-height: 1.2rem; }
   .icons { display: flex; justify-content: center; gap: 1.1rem; margin-bottom: 0.9rem; }
-  .icbtn { display: flex; align-items: center; justify-content: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 0.5px solid var(--tile-bd); background: var(--tile); font-size: 1.5rem; text-decoration: none; cursor: pointer; font-family: 'Cairo'; }
-  .icbtn.shop { background: var(--surface); border-color: var(--rose); }
+  .icbtn { display: flex; align-items: center; justify-content: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1.5px solid var(--deep); background: var(--surface); font-size: 1.5rem; text-decoration: none; cursor: pointer; font-family: 'Cairo'; }
   .icbtn.done { width: auto; padding: 0 1.3rem; border-radius: 999px; font-size: 0.92rem; font-weight: 600; color: var(--deep); cursor: default; }
   .phr { text-align: center; color: var(--wine); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
-  .scard { background: var(--docs); border-color: var(--docs-bd); }
+  .scard { background: var(--surface); border: 1.5px solid var(--deep); }
   .cpanel { padding: 0.2rem 0 0.1rem; }
   .tile.on { background: var(--wine); border-color: var(--wine); color: #fff; }
   .dt { margin: 0.2rem 0.2rem 0.5rem; font-size: 0.82rem; }
   .tgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.7rem; }
-  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 2.9rem; border-radius: 12px; border: 0.5px solid var(--tile-bd); background: var(--tile); color: var(--deep); font-family: 'Cairo'; cursor: pointer; padding: 0; }
+  .tile { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 2.9rem; border-radius: 12px; border: 1.5px solid var(--deep); background: var(--surface); color: var(--deep); font-family: 'Cairo'; cursor: pointer; padding: 0; }
   .tile .te { font-size: 1.05rem; line-height: 1.2; }
   .tile .tn { font-size: 0.75rem; font-weight: 600; }
   .tmore { grid-column: 1 / -1; height: 1.8rem; border-radius: 10px; border: 0.5px solid var(--tile-bd); background: transparent; color: var(--deep); font-size: 0.9rem; cursor: pointer; }
@@ -379,14 +380,13 @@ function renderPortal(p, surveyDone) { portalSurveyDone = surveyDone; drawHome(p
 function foldSections(list, open) {
   list.forEach(([card, btn]) => { const el = $(card); if (!el) return; el.classList.toggle('hidden', card !== open || !el.classList.contains('hidden')); $(btn).classList.toggle('open', !el.classList.contains('hidden')); });
 }
-const TOPBAR_OUT = `<button class="logout" onclick="confirmLogout()">خروج</button>`;
+const TOPBAR_OUT = `<button class="logout" onclick="confirmLogout()" title="خروج" aria-label="خروج">🚪</button>`;
 
 function drawHome(p) {
-  let html = `<div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
+  let html = `<div class="ptop"><div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
-  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>
-    <div style="height:1.1rem"></div>`;
+  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div></div>`;
 
   html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile);
   // الدورات: أزرار صغيرة خمسة بالسطر، ومحتوى الدورة المختارة تحتها
@@ -404,7 +404,7 @@ function drawHome(p) {
 
   html += `<div class="grow"></div>` +
     `<div class="icons">` + (portalSurveyDone ? `<span class="icbtn done">وصل رأيك ☑️</span>` : `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>`) +
-    `<a class="icbtn shop" href="${STORE_URL}" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a></div>`;
+    `<a class="icbtn" href="${STORE_URL}" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a></div>`;
   if (!portalSurveyDone) html += `
       <div class="card hidden" id="surveyCard">
         ${SURVEY.map(q => `<div class="q"><div class="qt">${q.title}</div><div class="opts">${q.opts.map(o => `<button type="button" class="opt" data-q="${q.id}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div>`).join('')}
