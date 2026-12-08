@@ -3666,7 +3666,7 @@ function renderStudents() {
         ${(() => {
           const ageCell = computeAutoAge(s).value ? `<div class="sc-cell">🎂 ${computeAutoAge(s).value} سنة${computeAutoAge(s).warning ? ` <span title="ما قدرنا نحدّث عمرها تلقائيًا — تاريخ بداية دورة انضمامها ناقص بتبويب المواعيد" style="cursor:help;">⚠️</span>` : ''}</div>` : '';
           const keyOn = !!(portalCodes.map[s.id] && portalEligibleSet.has(s.id));
-          const keyCell = (s.active !== false && !s.withdrawn) ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="إرسال رسالة الدخول بالواتساب"` : ''}>🔑 الرقم التعريفي</div>` : '';
+          const keyCell = !s.withdrawn ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="إرسال رسالة الدخول بالواتساب"` : ''}>🔑 الرقم التعريفي</div>` : '';
           return (ageCell || keyCell) ? `<div class="sc-row sc-info">${ageCell}${keyCell}</div>` : '';
         })()}
         ${isFlexPath(s) ? '<div class="sc-row sc-flex"><div class="sc-cell">مسار مرن</div></div>' : ''}
@@ -6310,7 +6310,7 @@ function portalBuildAllPages() {
   const eligible = new Set();
   students.forEach(s => {
     const e = portalCodes.map[s.id];
-    if (!e || !s.name || s.active === false || s.withdrawn) return;
+    if (!e || !s.name || s.withdrawn) return;
     const cycles = [];
     doneRows.forEach(r => {
       const rn = portalRosterNameFor(r, s);
