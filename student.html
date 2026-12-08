@@ -495,7 +495,7 @@ function openDocModal(d, p) {
   let text, ready, fname;
   if (d.k === 'card') {
     text = `*طـالبتي المتميزة ✨:*\n\nبارك اللّٰه في جهدكِ وشكر لكِ سعيكِ 🌸💕.`;
-    ready = renderCard(p.display || p.name, d.cycle);
+    ready = renderCard(p.name || p.display, d.cycle);
     fname = `بطاقة تميز دورة ${toAr(d.cycle)} - ${p.display || p.name}.jpg`;
   } else {
     const juz = juzNameAr(d.juz);
