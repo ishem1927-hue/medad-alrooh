@@ -467,11 +467,11 @@ function cycleSecs(p, c) {
   const ev = (Array.isArray(p.ratings) ? p.ratings : []).find(e => e.cycle === n);
   const mq = [['📖', 'مقرر الحفظ', c.hifz], ['⭐', 'المراجعة الكبرى', c.kubra], ['♾️', 'مراجعة التعاهد', c.taahud]].filter(x => x[2]);
   const hasWeekly = c.weekly && Array.isArray(c.weekly.weeks) && c.weekly.weeks.length;
-  const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا يوجد</div>') + `</div>`;
+  const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا توجد</div>') + `</div>`;
   const secs = [];
-  if (certs.length || cards.length) secs.push(['doc' + n, '📄', 'المستندات', `<div class="dgrid">` +
-    col('🌟 بطاقات التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
-    col('🎓 شهادات الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) + `</div>`]);
+  secs.push(['doc' + n, '📄', 'المستندات', `<div class="dgrid">` +
+    col('🌟 بطاقة التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
+    col('🎓 شهادة الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) + `</div>`]);
   if (mq.length) secs.push(['hifz' + n, '📖', 'المقرر', mq.map(x => `<div class="mq"><div class="ml">${x[0]} ${x[1]}</div><div class="sec-text">${esc(x[2])}</div></div>`).join('')]);
   if (ev) secs.push(['ev' + n, '⭐', 'تقييم الحلقات المباشرة', evRows(ev)]);
   if (hasWeekly) secs.push(['wk' + n, '📅', 'التقارير الأسبوعية', weeklyHtml(c)]);
