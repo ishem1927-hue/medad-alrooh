@@ -202,7 +202,7 @@ async function rpc(fn, args) {
   return res.json();
 }
 
-async function login(saved) {
+async function login(saved, preview) {
   const user = $('userInput').value.trim();
   const pass = $('codeInput').value.trim();
   const raw = saved || (user + pass);
@@ -216,7 +216,7 @@ async function login(saved) {
     if (r.status === 'ok') {
       currentCode = raw;
       answers = {};
-      try { localStorage.setItem('madad_code', raw); } catch (e) {}
+      if (!preview) { try { localStorage.setItem('madad_code', raw); } catch (e) {} }
       history.replaceState({ in: 1 }, '');
       history.pushState({ in: 1 }, '');
       myProfile = r.profile || {};
@@ -229,7 +229,7 @@ async function login(saved) {
     } else if (r.status === 'locked') {
       msg.textContent = 'محاولات كثيرة، جرّبي بعد عشر دقائق.';
     } else {
-      if (saved) { try { localStorage.removeItem('madad_code'); } catch (e) {} }
+      if (saved && !preview) { try { localStorage.removeItem('madad_code'); } catch (e) {} }
       msg.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة، تأكدي منهما وحاولي مرة ثانية.';
     }
   } catch (e) {
@@ -659,7 +659,10 @@ $('loginBtn').addEventListener('click', () => login());
 $('userInput').value = '';
 $('codeInput').value = '';
 window.addEventListener('popstate', () => { if (!currentCode) return; history.pushState({ in: 1 }, ''); });
-try { const sc = localStorage.getItem('madad_code'); if (sc) login(sc); } catch (e) {}
+// معاينة الإدارة: الرمز يجي بعد # (ما يروح للسيرفر)، نمسحه من العنوان فورًا، وما نحفظه بالمتصفح
+const previewCode = (location.hash.match(/^#p=([A-Za-z0-9]+)$/) || [])[1];
+if (previewCode) { history.replaceState(null, '', location.pathname); login(previewCode.toUpperCase(), true); }
+else { try { const sc = localStorage.getItem('madad_code'); if (sc) login(sc); } catch (e) {} }
 // اللصق: نكتب الرمز نفسه فقط (حروف إنجليزية وأرقام وشرطة) ونتجاهل أي كلام يجي معه
 ['userInput', 'codeInput'].forEach(id => {
   $(id).addEventListener('keydown', e => { if (e.key === 'Enter') login(); });

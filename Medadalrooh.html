@@ -350,6 +350,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .sc-row.sc-flex { color: var(--wine); font-weight: 700; justify-content: center; text-align: center; }
   .sc-key.off { opacity: 0.45; cursor: default; }
   .sc-key.on { cursor: pointer; }
+  .sc-eye { display: inline-block; margin-right: 0.35rem; padding: 0 0.25rem; }
   .s-btn {
     background: transparent; border: none; border-radius: 0;
     padding: 0.1rem 0.2rem; font-size: 0.62rem; cursor: pointer; transition: all 0.15s;
@@ -3666,7 +3667,7 @@ function renderStudents() {
         ${(() => {
           const ageCell = computeAutoAge(s).value ? `<div class="sc-cell">🎂 ${computeAutoAge(s).value} سنة${computeAutoAge(s).warning ? ` <span title="ما قدرنا نحدّث عمرها تلقائيًا — تاريخ بداية دورة انضمامها ناقص بتبويب المواعيد" style="cursor:help;">⚠️</span>` : ''}</div>` : '';
           const keyOn = !!(portalCodes.map[s.id] && portalEligibleSet.has(s.id));
-          const keyCell = !s.withdrawn ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="إرسال رسالة الدخول بالواتساب"` : ''}>🔑 الرقم التعريفي</div>` : '';
+          const keyCell = !s.withdrawn ? `<div class="sc-cell sc-key ${keyOn ? 'on' : 'off'}" ${keyOn ? `onclick="event.stopPropagation();copyPortalMessage(${s.id})" title="إرسال رسالة الدخول بالواتساب"` : ''}>🔑 الرقم التعريفي <span class="sc-eye" ${keyOn ? `onclick="event.stopPropagation();openPortalPreview(${s.id})" title="معاينة ملف الطالبة"` : ''}>👁️</span></div>` : '';
           return (ageCell || keyCell) ? `<div class="sc-row sc-info">${ageCell}${keyCell}</div>` : '';
         })()}
         ${isFlexPath(s) ? '<div class="sc-row sc-flex"><div class="sc-cell">مسار مرن</div></div>' : ''}
@@ -6116,6 +6117,13 @@ function savePhonesModal() {
 // يفتح محادثة الطالبة في الواتساب بالرسالة جاهزة (واتساب نفسه يسأل: عادي أو بزنس)
 function openWhatsApp(phone, msg) {
   window.location.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+}
+
+// معاينة ملف الطالبة للإدارة: تفتح صفحتها بدخول تلقائي بدون كتابة اسم المستخدم وكلمة المرور
+function openPortalPreview(id) {
+  const e = portalCodes.map[id];
+  if (!e) return;
+  window.open(PORTAL_URL + 'student.html#p=' + e.code, '_blank');
 }
 
 function copyPortalMessage(id) {
