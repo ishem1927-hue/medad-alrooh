@@ -89,6 +89,9 @@
   .icbtn { display: flex; align-items: center; justify-content: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1.5px solid var(--deep); background: var(--surface); font-size: 1.5rem; text-decoration: none; cursor: pointer; font-family: 'Cairo'; }
   .icbtn.done { width: auto; padding: 0 1.3rem; border-radius: 999px; font-size: 0.92rem; font-weight: 600; color: var(--deep); cursor: default; }
   .phr { text-align: center; color: var(--wine); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
+  #tipCard { background: var(--surface); border: 1.5px solid var(--deep); }
+  .tip { padding: 0.45rem 0; font-size: 0.88rem; line-height: 1.7; color: var(--deep); }
+  .tip + .tip { border-top: 0.5px solid var(--tile-bd); }
   .scard { background: var(--surface); border: 1.5px solid var(--deep); }
   .cpanel { padding: 0.2rem 0 0.1rem; }
   .tile.on { background: var(--wine); border-color: var(--wine); color: #fff; }
@@ -377,6 +380,11 @@ function profileCard(pr) {
 let portalSurveyDone = false;
 function renderPortal(p, surveyDone) { portalSurveyDone = surveyDone; drawHome(p); }
 // فتح قسم يقفل الباقي
+const TIPS = ['الحضور اليومي وعدم الغياب', 'إنجاز بطاقة الحفظ اليومي كاملة', 'إنجاز بطاقة المراجعة يوم الخميس', 'إنجاز التحديات يوميًا'];
+function tipCard() {
+  return `<div class="card hidden" id="tipCard">${TIPS.map(t => `<div class="tip">🏷️ ${t}</div>`).join('')}</div>`;
+}
+const HOME_FOLD = [['profCard', 'profToggle'], ['tipCard', 'tipToggle']];
 function foldSections(list, open) {
   list.forEach(([card, btn]) => { const el = $(card); if (!el) return; el.classList.toggle('hidden', card !== open || !el.classList.contains('hidden')); $(btn).classList.toggle('open', !el.classList.contains('hidden')); });
 }
@@ -388,7 +396,7 @@ function drawHome(p) {
   const initial = String(p.name || p.display || '').trim().charAt(0);
   html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div></div>`;
 
-  html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile);
+  html += rect('profToggle', '🪪', 'بياناتي') + profileCard(myProfile) + rect('tipToggle', '🌟', 'كيف أكون متميزة؟') + tipCard();
   // الدورات: أزرار صغيرة خمسة بالسطر، ومحتوى الدورة المختارة تحتها
   // الدورات: مربعان في كل صف، وإذا العدد فردي تنفرد الأحدث في مستطيل كبير
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
@@ -426,7 +434,8 @@ function drawHome(p) {
     document.querySelectorAll('.opt[data-q="' + b.dataset.q + '"]').forEach(x => x.classList.toggle('on', !off && x === b));
   }));
   if (myProfile.photo) $('portal').querySelector('.av img').src = myProfile.photo;
-  $('profToggle').addEventListener('click', () => foldSections([['profCard', 'profToggle']], 'profCard'));
+  $('profToggle').addEventListener('click', () => foldSections(HOME_FOLD, 'profCard'));
+  $('tipToggle').addEventListener('click', () => foldSections(HOME_FOLD, 'tipCard'));
   $('pfPhotoBtn').addEventListener('click', () => $('pfPhotoFile').click());
   $('pfPhotoFile').addEventListener('change', e => { pickPhoto(e.target.files[0]); e.target.value = ''; });
   $('pfPhotoDel').addEventListener('click', confirmPhotoDelete);
