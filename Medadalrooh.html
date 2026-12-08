@@ -267,6 +267,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .cyd-lbl { font-size: 0.6rem; color: var(--muted); }
   .cyd-cell { border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 0; font-size: 1rem; background: var(--surface); min-height: 1.9rem; display: flex; align-items: center; justify-content: center; }
   .cyd-note { margin-top: 0.4rem; font-size: 0.68rem; color: var(--muted); }
+  .cyd-msg { margin-top: 0.6rem; }
   .archive-excl-btn { font-size: 0.85rem; cursor: pointer; filter: grayscale(1); opacity: 0.4; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
   .archive-excl-btn.on { filter: none; opacity: 1; }
 
@@ -5923,6 +5924,10 @@ function cycleDetailHTML(s, c) {
       <span class="cyd-star tap" onclick="cycleStarTap(${s.id},${c})">${escapeHTML(getCycleEmoji(c) || EMOJIS.star || '⭐')} ${starNow ? 'متميزة' : 'غير متميزة'}${ed && typeof ed.star === 'boolean' ? ' (معدّل)' : ''}</span>
     </div>
     ${weeks}
+    <div class="cyd-msg">
+      <div class="cyd-lbl" style="color:var(--wine);">📝 رسالة المعلمة</div>
+      <textarea class="maq-field-input" rows="4" style="resize:none;line-height:1.5;width:100%;box-sizing:border-box;" placeholder="رسالة المعلمة للطالبة في هذي الدورة" onblur="onTeacherNoteBlur(${s.id}, this.value, ${c})">${escapeHTML(getTeacherNote(s.id, c))}</textarea>
+    </div>
     <div class="cyd-note">اضغطي على الخانة لتغيير حالتها. أي تعديل يظهر في ملف الطالبة فقط.</div>
   </div>`;
 }
@@ -5958,10 +5963,10 @@ function loadTeacherNotes() {
     teacherNotes = n ? JSON.parse(n) : {};
   } catch(e) { teacherNotes = {}; }
 }
-function onTeacherNoteBlur(id, val) {
+function onTeacherNoteBlur(id, val, cycle) {
   const v = val.trim();
-  if (v === getTeacherNote(id, currentCycleNumber)) return;
-  teacherNotes[teacherNoteKey(id, currentCycleNumber)] = v; // الفاضي يبقى نص فاضي عشان الدمج بين الأجهزة يشيله صح
+  if (v === getTeacherNote(id, cycle)) return;
+  teacherNotes[teacherNoteKey(id, cycle)] = v; // الفاضي يبقى نص فاضي عشان الدمج بين الأجهزة يشيله صح
   saveTeacherNotes();
 }
 supabaseClient
@@ -7436,7 +7441,7 @@ function renderSatView() {
           ? '<div class="maq-field-group" style="margin-top:0.5rem;">'
             +'<div class="maq-field-label" style="color:var(--wine);">📝 رسالة المعلمة</div>'
             +'<textarea class="maq-field-input" rows="2" style="resize:none;line-height:1.4;" placeholder="رسالتك للطالبة في هذي الدورة"'
-            +' onblur="onTeacherNoteBlur('+s.id+', this.value)">'+escapeHTML(getTeacherNote(s.id, currentCycleNumber))+'</textarea>'
+            +' onblur="onTeacherNoteBlur('+s.id+', this.value, currentCycleNumber)">'+escapeHTML(getTeacherNote(s.id, currentCycleNumber))+'</textarea>'
             +'</div>'
           : '')
         +'</div>';
