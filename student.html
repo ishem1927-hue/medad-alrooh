@@ -87,7 +87,6 @@
   .grow { flex: 1; min-height: 1.2rem; }
   .icons { margin-top: 2.8rem; display: flex; justify-content: center; gap: 1.1rem; margin-bottom: 0.9rem; }
   .icbtn { display: flex; align-items: center; justify-content: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1.5px solid var(--deep); background: var(--box); font-size: 1.5rem; text-decoration: none; cursor: pointer; font-family: 'Cairo'; }
-  .icbtn.done { width: auto; padding: 0 1.3rem; border-radius: 999px; font-size: 0.92rem; font-weight: 600; color: var(--deep); cursor: default; }
   .phr { text-align: center; color: var(--wine); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
   #tipCard { background: var(--surface); border: 1.5px solid var(--deep); }
   .tip { padding: 0.45rem 0; font-size: 0.88rem; line-height: 1.7; color: var(--deep); }
@@ -379,6 +378,7 @@ function profileCard(pr) {
 }
 
 let portalSurveyDone = false;
+const SURVEY_THANKS = '<div class="thanks">وصل رأيك، جزاك الله خيرًا 🤍<br>ونسأل الله أن نكون دائمًا عند حسن ظنك</div>';
 function renderPortal(p, surveyDone) { portalSurveyDone = surveyDone; drawHome(p); }
 // فتح قسم يقفل الباقي
 const TIPS = ['الحضور اليومي وعدم الغياب', 'إنجاز بطاقة الحفظ اليومي كاملة', 'إنجاز بطاقة المراجعة يوم الخميس', 'إنجاز التحديات يوميًا'];
@@ -414,11 +414,11 @@ function drawHome(p) {
   }
 
   html += `<div class="grow"></div>` + rect('tipToggle', '🌟', 'كيف أكون متميزة؟') + tipCard() +
-    `<div class="icons">` + (portalSurveyDone ? `<span class="icbtn done">وصل رأيك ☑️</span>` : `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>`) +
+    `<div class="icons">` + `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>` +
     `<a class="icbtn" href="${STORE_URL}" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a>` +
     `<a class="icbtn" href="${WA_URL}" target="_blank" rel="noopener" aria-label="تواصل مع إدارة مداد الروح عبر واتساب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a></div>`;
-  if (!portalSurveyDone) html += `
-      <div class="card hidden" id="surveyCard">
+  html += `
+      <div class="card hidden" id="surveyCard">` + (portalSurveyDone ? SURVEY_THANKS : `
         ${SURVEY.map(q => `<div class="q"><div class="qt">${q.title}</div><div class="opts">${q.opts.map(o => `<button type="button" class="opt" data-q="${q.id}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div></div>`).join('')}
         <div class="q"><div class="qt">رأيك عن الدورة</div><textarea id="svComment" maxlength="1000"></textarea></div>
         <div class="row-sep"></div>
@@ -427,9 +427,8 @@ function drawHome(p) {
           <label class="chk"><input type="checkbox" id="svShowName"> اجعلي اسمي ظاهرًا مع اقتراحي</label>
         </div>
         <button class="btn" id="svBtn" type="button">إرسال</button>
-        <div class="msg" id="svMsg"></div>
-      </div>`;
-  html += `<div class="phr">سعدت بوجودك معنا يا ${esc(p.first || p.display || p.name)} 🤍✨</div>` + footer();
+        <div class="msg" id="svMsg"></div>`) + `</div>`;
+  html += `<div class="phr">يسعدنا وجودك بيننا يا ${esc(p.first || p.display || p.name)} 🤍✨</div>` + footer();
   $('portal').innerHTML = html;
 
   document.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
@@ -455,7 +454,7 @@ function drawHome(p) {
   if (tm) tm.addEventListener('click', () => { document.querySelectorAll('.xtra').forEach(x => x.classList.remove('hidden')); tm.remove(); });
   hist.forEach(c => wireCycle(p, c.cycle));
   const tg = $('svToggle');
-  if (tg) tg.addEventListener('click', () => { tg.classList.add('hidden'); const sc = $('surveyCard'); sc.classList.remove('hidden'); sc.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  if (tg) tg.addEventListener('click', () => { const sc = $('surveyCard'); sc.classList.toggle('hidden'); if (!sc.classList.contains('hidden')) sc.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   const sb = $('svBtn');
   if (sb) sb.addEventListener('click', submitSurvey);
 }
@@ -657,8 +656,7 @@ async function submitSurvey() {
       p_show_name: $('svShowName').checked,
     });
     if (r.status === 'ok' || r.status === 'already') {
-      portalSurveyDone = true;
-      $('surveyCard').innerHTML = '<div class="thanks">' + (r.status === 'ok' ? 'وصل رأيك، جزاك الله خيرًا 🤍' : 'وصلنا رأيك سابقًا، جزاك الله خيرًا 🤍') + '</div>';
+      $('surveyCard').innerHTML = SURVEY_THANKS;
       return;
     }
     msg.textContent = r.status === 'locked' ? 'محاولات كثيرة، جرّبي بعد عشر دقائق.' : 'تعذّر الإرسال، حاولي مرة ثانية.';
