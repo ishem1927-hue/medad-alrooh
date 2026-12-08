@@ -385,8 +385,14 @@ function tipCard() {
   return `<div class="card hidden" id="tipCard">${TIPS.map(t => `<div class="tip">🏷️ ${t}</div>`).join('')}</div>`;
 }
 const HOME_FOLD = [['profCard', 'profToggle'], ['tipCard', 'tipToggle']];
-function foldSections(list, open) {
-  list.forEach(([card, btn]) => { const el = $(card); if (!el) return; el.classList.toggle('hidden', card !== open || !el.classList.contains('hidden')); $(btn).classList.toggle('open', !el.classList.contains('hidden')); });
+// قسم واحد مفتوح بس في كل الصفحة: فتح أي قسم يقفل غيره، والضغط على المفتوح يقفله، وبدون وسيط يقفل الكل
+function foldSections(open) {
+  const was = open && !$(open).classList.contains('hidden');
+  [...HOME_FOLD, ...[...document.querySelectorAll('.scard')].map(c => [c.id, c.id + 'T'])].forEach(([card, btn]) => {
+    const el = $(card); if (!el) return;
+    el.classList.toggle('hidden', card !== open || was);
+    $(btn).classList.toggle('open', !el.classList.contains('hidden'));
+  });
 }
 const TOPBAR_OUT = `<button class="logout" onclick="confirmLogout()" title="خروج" aria-label="خروج">🚪</button>`;
 
@@ -430,13 +436,14 @@ function drawHome(p) {
     document.querySelectorAll('.opt[data-q="' + b.dataset.q + '"]').forEach(x => x.classList.toggle('on', !off && x === b));
   }));
   if (myProfile.photo) $('portal').querySelector('.av img').src = myProfile.photo;
-  $('profToggle').addEventListener('click', () => foldSections(HOME_FOLD, 'profCard'));
-  $('tipToggle').addEventListener('click', () => foldSections(HOME_FOLD, 'tipCard'));
+  $('profToggle').addEventListener('click', () => foldSections('profCard'));
+  $('tipToggle').addEventListener('click', () => foldSections('tipCard'));
   $('pfPhotoBtn').addEventListener('click', () => $('pfPhotoFile').click());
   $('pfPhotoFile').addEventListener('change', e => { pickPhoto(e.target.files[0]); e.target.value = ''; });
   $('pfPhotoDel').addEventListener('click', confirmPhotoDelete);
   $('pfSave').addEventListener('click', saveProfile);
   document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
+    foldSections();
     document.querySelectorAll('.cpanel').forEach(x => x.classList.add('hidden'));
     document.querySelectorAll('.tile').forEach(x => x.classList.remove('on'));
     $('cp' + t.dataset.c).classList.remove('hidden');
@@ -482,8 +489,7 @@ function cycleSections(p, c) {
 }
 function wireCycle(p, n) {
   const panel = $('cp' + n);
-  const pairs = [...panel.querySelectorAll('.scard')].map(c => [c.id, c.id + 'T']);
-  pairs.forEach(([card, btn]) => $(btn).addEventListener('click', () => foldSections(pairs, card)));
+  panel.querySelectorAll('.scard').forEach(c => $(c.id + 'T').addEventListener('click', () => foldSections(c.id)));
   panel.querySelectorAll('.drow').forEach(b => b.addEventListener('click', () => openDocModal(docItems[+b.dataset.i], p)));
 }
 
