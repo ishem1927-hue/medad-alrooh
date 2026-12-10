@@ -72,6 +72,22 @@
   .name { font-size: 1.05rem; font-weight: 600; color: #fff; }
   .hdr { display: flex; align-items: center; gap: 0.7rem; }
   .hdr .meta { color: #fff; }
+  .ring { flex: none; margin-inline-start: auto; width: 46px; height: 46px; padding: 0; border: none; border-radius: 50%; background: var(--cream); cursor: pointer; }
+  .ring.open { box-shadow: 0 0 0 2px #fff; }
+  .ring svg { display: block; }
+  .rg-t { fill: none; stroke: #EAD8E1; stroke-width: 4; }
+  .rg-p { fill: none; stroke: var(--wine); stroke-width: 4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 23px 23px; }
+  .rg-x { fill: var(--deep); font-family: 'Cairo'; font-size: 11px; font-weight: 600; }
+  #jrCard { background: var(--surface); border: 1.5px solid var(--deep); }
+  .jrt { text-align: center; font-weight: 600; font-size: 1rem; color: var(--deep); margin-bottom: 0.5rem; }
+  .jrs { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; color: var(--deep); margin-bottom: 0.4rem; }
+  .jrb { height: 0.65rem; border-radius: 999px; background: var(--box); border: 1px solid var(--deep); overflow: hidden; margin-bottom: 0.8rem; }
+  .jrb i { display: block; height: 100%; background: var(--wine); }
+  .jrl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.7rem; }
+  .jri { display: flex; align-items: center; gap: 0.5rem; border: none; background: transparent; padding: 0.2rem 0; font-family: 'Cairo'; font-size: 0.88rem; color: var(--ink); text-align: right; cursor: pointer; }
+  .jq { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 6px; border: 1.5px solid var(--deep); background: var(--box); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; line-height: 1; color: #fff; }
+  .jri.on .jq { background: var(--wine); border-color: var(--wine); }
+  .jri.on .jq::after { content: '✓'; }
   .av { flex: none; width: 52px; height: 52px; border-radius: 50%; background: #EAD8E1; color: var(--wine); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; }
     .ev-t { font-size: 0.88rem; font-weight: 600; color: var(--deep); margin-bottom: 0.4rem; }
     .ev-msg { background: var(--note); border: 0.5px solid var(--note-bd); border-radius: 12px; padding: 0.7rem 0.85rem; margin-top: 0.7rem; }
@@ -189,6 +205,8 @@ const SURVEY = [
 let currentCode = '';
 let answers = {};
 let myProfile = {};
+let myJourney = new Set();
+let isPreview = false;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toAr(n) { return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]); }
@@ -224,6 +242,8 @@ async function login(saved, preview) {
       history.replaceState({ in: 1 }, '');
       history.pushState({ in: 1 }, '');
       myProfile = r.profile || {};
+      myJourney = new Set(Array.isArray(r.journey) ? r.journey : []);
+      isPreview = !!preview;
       renderPortal(r.payload, !!r.survey_done);
       $('welcome').classList.add('hidden');
       $('portal').classList.remove('hidden');
@@ -377,6 +397,53 @@ function profileCard(pr) {
     </div>`;
 }
 
+// رحلتي في الحفظ: علامات الطالبة على السور (خاصة بها ولا تؤثر على سجلها)
+const SURAHS = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
+function jrPct() { return Math.round(myJourney.size * 100 / 114); }
+function jrRingSvg() {
+  const c = 2 * Math.PI * 19;
+  return `<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle class="rg-t" cx="23" cy="23" r="19"/><circle class="rg-p" cx="23" cy="23" r="19" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - jrPct() / 100)).toFixed(1)}"/><text class="rg-x" x="23" y="27" text-anchor="middle">${toAr(jrPct())}٪</text></svg>`;
+}
+function jrRing() { return `<button type="button" class="ring" id="jrToggle" aria-label="رحلتي في الحفظ">${jrRingSvg()}</button>`; }
+function journeyCard() {
+  return `<div class="card hidden" id="jrCard"><div class="jrt">رحلتي في الحفظ</div>
+      <div class="jrs"><span id="jrLeft"></span><span id="jrPct"></span></div>
+      <div class="jrb"><i id="jrFill"></i></div>
+      <div class="jrl">${SURAHS.map((n, i) => `<button type="button" class="jri${myJourney.has(i + 1) ? ' on' : ''}" data-s="${i + 1}"><span class="jq"></span><span>${toAr(i + 1)}. ${n}</span></button>`).join('')}</div>
+      <div class="msg" id="jrMsg"></div></div>`;
+}
+function paintJourney() {
+  const left = 114 - myJourney.size;
+  $('jrLeft').textContent = left === 0 ? 'ما شاء الله، ختمتِ القرآن 🤍' : `متبقي للختمة ${toAr(left)} سورة`;
+  $('jrPct').textContent = toAr(jrPct()) + '٪';
+  $('jrFill').style.width = jrPct() + '%';
+  $('jrToggle').innerHTML = jrRingSvg();
+}
+let jrTimer = null;
+async function saveJourney() {
+  clearTimeout(jrTimer); jrTimer = null;
+  if (isPreview) return;
+  const msg = $('jrMsg');
+  try {
+    const r = await rpc('save_hifz_journey', { p_code: currentCode, p_surahs: [...myJourney].sort((a, b) => a - b) });
+    if (msg) msg.textContent = r.status === 'ok' ? '' : r.status === 'locked' ? 'محاولات كثيرة، جرّبي بعد عشر دقائق.' : 'تعذّر الحفظ، حاولي مرة ثانية.';
+  } catch (e) {
+    if (msg) msg.textContent = 'تعذّر الاتصال، حاولي مرة ثانية.';
+  }
+}
+function wireJourney() {
+  paintJourney();
+  $('jrToggle').addEventListener('click', () => foldSections('jrCard'));
+  document.querySelectorAll('.jri').forEach(b => b.addEventListener('click', () => {
+    const n = +b.dataset.s;
+    if (myJourney.has(n)) myJourney.delete(n); else myJourney.add(n);
+    b.classList.toggle('on', myJourney.has(n));
+    paintJourney();
+    clearTimeout(jrTimer); jrTimer = setTimeout(saveJourney, 600);
+  }));
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && jrTimer) saveJourney(); });
+
 let portalSurveyDone = false;
 const SURVEY_THANKS = '<div class="thanks">وصل رأيك، جزاك الله خيرًا 🤍<br>ونسأل الله أن نكون دائمًا عند حسن ظنك</div>';
 function renderPortal(p, surveyDone) { portalSurveyDone = surveyDone; drawHome(p); }
@@ -385,7 +452,7 @@ const TIPS = ['الحضور اليومي وعدم الغياب', 'إنجاز ب�
 function tipCard() {
   return `<div class="card hidden" id="tipCard">${TIPS.map(t => `<div class="tip">🏷️ ${t}</div>`).join('')}</div>`;
 }
-const HOME_FOLD = [['profCard', 'profToggle'], ['tipCard', 'tipToggle']];
+const HOME_FOLD = [['profCard', 'profToggle'], ['jrCard', 'jrToggle'], ['tipCard', 'tipToggle']];
 // قسم واحد مفتوح بس في كل الصفحة: فتح أي قسم يقفل غيره، والضغط على المفتوح يقفله، وبدون وسيط يقفل الكل
 function foldSections(open) {
   const was = open && !$(open).classList.contains('hidden');
@@ -401,7 +468,7 @@ function drawHome(p) {
   let html = `<div class="ptop"><div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
-  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}`;
+  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div>${jrRing()}</div>${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}${journeyCard()}`;
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
     docItems = Array.isArray(p.docs) ? p.docs : [];
@@ -438,6 +505,7 @@ function drawHome(p) {
   }));
   if (myProfile.photo) $('portal').querySelector('.av img').src = myProfile.photo;
   $('profToggle').addEventListener('click', () => foldSections('profCard'));
+  wireJourney();
   $('tipToggle').addEventListener('click', () => foldSections('tipCard'));
   $('pfPhotoBtn').addEventListener('click', () => $('pfPhotoFile').click());
   $('pfPhotoFile').addEventListener('change', e => { pickPhoto(e.target.files[0]); e.target.value = ''; });
