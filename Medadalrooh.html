@@ -7259,6 +7259,9 @@ function liveAttendKey() {
 function renderLiveNav() {
   const tabsEl = document.getElementById('dayTabs');
   tabsEl.innerHTML = '';
+  // زر "🚫 التحدي" خاص بالمتابعة الأسبوعية — نمسح الشريط لما ننتقل للحلقة المباشرة عشان ما يبقى ظاهر
+  const ncBar = document.getElementById('noChallengeBar');
+  if (ncBar) ncBar.innerHTML = '';
   const secs = [];
   for (let i = 1; i <= HALQA_COUNT; i++) { if (TEACHER_HALQA ? String(i) === TEACHER_HALQA : (!liveOnlyMine || i === 1)) secs.push(String(i)); }
   if (!secs.length) { document.getElementById('maqStudentList').innerHTML = '<div class="empty-state"><div>حددي الحلقات المباشرة بالإعدادات ⚙️</div></div>'; return; }
