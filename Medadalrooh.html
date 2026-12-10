@@ -4640,6 +4640,29 @@ async function unpinBoth() {
   }
 }
 
+// بداية دورة جديدة: يلغي تثبيت الوضعين (المتابعة الأسبوعية والحلقة المباشرة بما فيها الختامية) مهما كان الوضع المفتوح، محليًا وبالسحابة
+const ALL_PIN_KEYS = ['madad_pinned_week', 'madad_pinned_week_live', 'madad_pinned_day', CLOSING_PIN_KEY];
+async function clearAllPins() {
+  pinnedWeek = null; pinnedDay = null;
+  weeklyPinnedWeek = null; livePinnedWeek = null;
+  livePinnedClosing = false; liveClosingActive = false;
+  ALL_PIN_KEYS.forEach(k => {
+    localStorage.removeItem(k);
+    _lastLocalPush[k] = Date.now();
+    _lastLocalPushValue[k] = 'null';
+  });
+  updatePinnedBadge();
+  try { renderWeekBar(); } catch(e) {}
+  try { renderDayTabsBar(); } catch(e) {}
+  try {
+    const res = await supabaseClient.from('madad_sync').delete().in('key', ALL_PIN_KEYS);
+    if (res && res.error) throw res.error;
+  } catch(e) {
+    console.warn('clearAllPins push failed', e);
+    showToast('⚠️ انلغى التثبيت هنا بس، لكن فشل الحذف من السحابة — يمكن يرجع بجهاز ثاني');
+  }
+}
+
 // يلغي تثبيت "الحلقة الختامية" محليًا فورًا ثم يمسح صفها من السحابة. يرجّع true لو نجح (أو ما كان مثبّت أصلاً)
 async function clearPinnedClosing() {
   if (!livePinnedClosing) return true;
@@ -5571,7 +5594,7 @@ function startNewCycle() {
       currentWeek = 0;
       currentDay = 0;
       openMaqCardId = null;
-      unpinBoth();
+      clearAllPins();
       renderCurriculumTab();
       renderStudents();
       showToast('تم إعادة ضبط الدورة ✅');
