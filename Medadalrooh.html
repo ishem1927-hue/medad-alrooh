@@ -5557,8 +5557,10 @@ function startNewCycle() {
       maqData = {};
       reviewHistory = {};
       attendAlerts = {};
+      noChallengeDays = {};
       saveAttendData();
       saveAttendAlerts();
+      saveNoChallengeDays();
       // 📌 الكبرى والتعاهد تُحسب تلقائيًا من الأرشيف — ما تحتاج مسح ولا إعادة حساب هنا
       saveMaqData();
       // سجل اعتمادات خطط الحلقة المباشرة خاص بالدورة الحالية بس — ينمسح مع بداية دورة جديدة
