@@ -4041,7 +4041,7 @@ function renderGroupDistTool() {
 function autoDistributeGroups() {
   const n = GROUP_COUNT;
   if (!n || n < 1) { showToast('حددي عدد المجموعات فوق أول'); return; }
-  const activeStudents = students.filter(s => s.active !== false);
+  const activeStudents = students.filter(s => s.active !== false && !isFlexPath(s));
   if (!activeStudents.length) { showToast('ما فيه طالبات نشيطات'); return; }
   activeStudents.sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
 
