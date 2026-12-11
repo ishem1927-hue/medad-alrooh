@@ -413,6 +413,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
+  /* تنبيه النسخ لما فيه نقص — يبقى لين تضغطين أي مكان بالصفحة */
+  .copy-notice {
+    position: fixed; bottom: 6rem; left: 50%; transform: translateX(-50%);
+    width: min(92vw, 28rem); box-sizing: border-box; max-height: 60vh; overflow-y: auto;
+    background: var(--surface); color: var(--ink); border: 2px solid var(--wine); border-radius: 16px;
+    padding: 0.8rem 1rem; z-index: 600; font-size: 0.85rem; line-height: 1.7;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  }
+  .copy-notice-title { font-weight: 700; color: var(--green); margin-bottom: 0.3rem; }
+  .copy-notice-group { margin-top: 0.35rem; }
+  .copy-notice-label { font-weight: 700; color: var(--wine); }
+
   /* Modals */
   .modal-overlay {
     position: fixed; inset: 0; background: rgba(40,25,35,0.5); display: none;
@@ -6875,6 +6887,9 @@ function renderMissingStats() {
         const missingPlans = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(s.group && s.group.trim() ? s.group.trim() : '', currentWeek, s.id); return !sd.hifz || !sd.hifz.trim(); })());
         cols += buildMissingStatsCol('📋 الخطط', missingPlans);
 
+        const missingTilawah = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && getAttendVal(currentWeek, dayKey, s.name) === 'attend' && (() => { const sd = getStudentData(s.group && s.group.trim() ? s.group.trim() : '', currentWeek, s.id); return !(sd.tilawah && sd.tilawah.trim()); })());
+        cols += buildMissingStatsCol('📖 مقرر التلاوة', missingTilawah);
+
         if (currentWeek === 0) {
           const hasKubraHere = maqAllStudents.some(s => inHalqaPeriod(s) && !isFlexPath(s) && getKubra(s.group && s.group.trim() ? s.group.trim() : '', s.id).hasKubra);
           if (hasKubraHere) {
@@ -7320,42 +7335,65 @@ function renderLiveNav() {
   renderSatView();
 }
 
+// تنبيه ما بعد النسخ لما فيه نقص: يبقى لين تضغطين أي مكان ثاني بالصفحة
+function showCopyNotice(groups) {
+  var old = document.getElementById('copyNotice');
+  if (old) old.remove();
+  var box = document.createElement('div');
+  box.id = 'copyNotice';
+  box.className = 'copy-notice';
+  box.innerHTML = '<div class="copy-notice-title">تم النسخ ✅</div>' + groups.map(function(g){
+    return '<div class="copy-notice-group"><span class="copy-notice-label">' + g.label + ':</span> ' + g.names.map(escapeHTML).join('، ') + '</div>';
+  }).join('');
+  document.body.appendChild(box);
+  var close = function() { box.remove(); document.removeEventListener('pointerdown', close, true); };
+  setTimeout(function(){ document.addEventListener('pointerdown', close, true); }, 300);
+}
 function copySatSection(halqaId, periodId, label) {
   var grp = maqAllStudents.filter(function(s){ return getStudentHalqaId(s.id) === halqaId && getStudentPeriod(s.id) === periodId; });
   if (!grp.length) { showToast('لا توجد طالبات بهذي الفترة'); return; }
-  var missing = [];
+  var missAttend = [], missRating = [], missTilawah = [], diffTilawah = [];
   var lines = ['*طالبات '+label+'*',''];
-  var num = 0;
-  grp.forEach(function(s){
+  grp.forEach(function(s, i){
     var att = getAttendVal(currentWeek, liveAttendKey(), s.name);
     var symbol = '';
+    var sg = s.group && s.group.trim() ? s.group.trim() : '';
+    var sd = getStudentData(sg, currentWeek, s.id);
     if (!att) {
-      missing.push(s.name + ' (بدون تحضير)');
+      missAttend.push(s.name);
     } else if (att === 'attend') {
       if (currentWeek === 0) {
         symbol = '✓';
       } else {
-        var sg = s.group && s.group.trim() ? s.group.trim() : '';
-        var sd = getStudentData(sg, currentWeek, s.id);
         var copySatRatingVal = sd[getRatingFieldName()];
         if (!copySatRatingVal) {
-          missing.push(s.name + ' (بدون تقييم)');
+          missRating.push(s.name);
         } else {
           symbol = '🌟'.repeat(parseInt(copySatRatingVal,10));
         }
+      }
+      // 📖 التلاوة: ناقصة، أو مكتوبة بس تختلف عن الخطة (ما تنطبق على الختامية ولا المسار المرن)
+      if (!liveClosingActive && !isFlexPath(s)) {
+        var tl = sd.tilawah ? sd.tilawah.trim() : '';
+        if (!tl) missTilawah.push(s.name);
+        else if (sd.hifz && sd.hifz.trim() && !sameQuranPlanText(tl, sd.hifz)) diffTilawah.push(s.name);
       }
     } else if (att === 'absent') {
       symbol = EMOJIS.absent;
     } else { // excused
       symbol = EMOJIS.excused;
     }
-    num++;
-    lines.push(num+'. '+firstTwoWords(s.name)+(symbol ? ' '+symbol : ''));
+    lines.push((i+1)+'. '+firstTwoWords(s.name)+(symbol ? ' '+symbol : ''));
   });
-  if (!num) { if (missing.length) showToast('⚠️ ناقص: ' + missing.join('، ')); return; }
   var txt = lines.join('\n');
-  var doneMsg = missing.length ? ('تم النسخ ✅ — ⚠️ ناقص: ' + missing.join('، ')) : 'تم النسخ ✅';
-  if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(function(){ showToast(doneMsg); }).catch(function(){ prompt('',txt); }); } else { prompt('',txt); }
+  var groups = [
+    { label: '☑️ ناقص تحضير', names: missAttend },
+    { label: '⭐ ناقص تقييم', names: missRating },
+    { label: '📖 ناقص مقرر التلاوة', names: missTilawah },
+    { label: '⚠️ التلاوة تختلف عن الخطة', names: diffTilawah }
+  ].filter(function(g){ return g.names.length; });
+  var onCopied = function(){ if (groups.length) showCopyNotice(groups); else showToast('تم النسخ ✅'); };
+  if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(onCopied).catch(function(){ prompt('',txt); }); } else { prompt('',txt); }
 }
 function renderSatView() {
   var el = document.getElementById('maqStudentList');
@@ -7716,6 +7754,15 @@ function arabicDigitsToInt(str) {
   for (const ch of str) { if (map[ch] === undefined) return NaN; n = n*10 + map[ch]; }
   return n;
 }
+// التلاوة الفاضية تتعبى من خطة نفس الأسبوع (ما نكتب فوق تلاوة مكتوبة)
+function autoFillTilawahFromHifz(sd) {
+  const h = sd.hifz ? sd.hifz.trim() : '';
+  if (h && !(sd.tilawah && sd.tilawah.trim())) sd.tilawah = h;
+}
+// مقارنة التلاوة بالخطة بدون اهتمام بالمسافات وأشكال الأرقام والفواصل
+function sameQuranPlanText(a, b) {
+  return squashForMatch2(toArabicDigits(a || '')) === squashForMatch2(toArabicDigits(b || ''));
+}
 function onTilawahBlur(id, val) {
   const sd = getStudentData(getStudentGroup(id), currentWeek, id);
   sd.tilawah = normalizeQuranText(val);
@@ -7727,6 +7774,7 @@ function onDailyFieldBlur(id, val) {
   const normalized = normalizeQuranText(val);
   if (currentDay === 5) {
     sd.hifz = normalized;
+    autoFillTilawahFromHifz(sd);
   } else {
     if (!sd.dayPlan) sd.dayPlan = ['','','',''];
     sd.dayPlan[currentDay - 1] = normalized;
@@ -8143,6 +8191,7 @@ function runWaPlanPasteApply() {
       return;
     }
     sd.hifz = newHifz;
+    autoFillTilawahFromHifz(sd);
     sd.dayPlan = newDays;
     if (!sd.type) sd.type = 'jadeed';
     applied.push(stu.name);
@@ -8294,6 +8343,7 @@ function resolveWaPlanPasteConflict(i, choice) {
   if (choice === 'new') {
     const sd = getStudentData(c.sg, currentWeek, c.stu.id);
     sd.hifz = c.newHifz;
+    autoFillTilawahFromHifz(sd);
     sd.dayPlan = c.newDays;
     if (!sd.type) sd.type = 'jadeed';
     saveMaqData();
