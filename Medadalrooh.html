@@ -7576,7 +7576,7 @@ function renderGroupTabs(groups, activeKey, onSelect, isPinned, onPin) {
     btn.textContent = g.label;
     var isActive = g.key === activeKey;
     var pinned = !!isPinned && isPinned(g.key);
-    btn.style.cssText = 'font-size:0.82rem;padding:0.5rem 1rem;border:none;border-bottom:3px solid ' + (isActive ? 'var(--wine)' : 'transparent') + ';color:' + (pinned ? '#fff' : isActive ? 'var(--wine)' : 'var(--muted)') + ';background:' + (pinned ? 'var(--wine)' : 'transparent') + ';border-radius:' + (pinned ? '8px 8px 0 0' : '0') + ';cursor:pointer;font-family:inherit;font-weight:' + (isActive ? '800' : '600') + ';white-space:nowrap;';
+    btn.style.cssText = 'font-size:0.82rem;padding:0.5rem 1rem;border:none;border-bottom:3px solid ' + (isActive ? 'var(--wine)' : 'transparent') + ';color:' + (pinned ? '#fff' : isActive ? 'var(--wine)' : 'var(--muted)') + ';background:' + (pinned ? 'var(--wine)' : 'transparent') + ';border-radius:' + (pinned ? '8px 8px 0 0' : '0') + ';cursor:pointer;font-family:inherit;font-weight:' + (isActive ? '800' : '600') + ';white-space:nowrap;touch-action:manipulation;';
     (function(key) {
       btn.onclick = function() {
         onSelect(key);
