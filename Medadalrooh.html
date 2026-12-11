@@ -7353,7 +7353,7 @@ function copySatSection(halqaId, periodId, label) {
   var grp = maqAllStudents.filter(function(s){ return getStudentHalqaId(s.id) === halqaId && getStudentPeriod(s.id) === periodId; });
   if (!grp.length) { showToast('لا توجد طالبات بهذي الفترة'); return; }
   var missAttend = [], missRating = [], missTilawah = [], diffTilawah = [];
-  var lines = ['*طالبات '+label+'*',''];
+  var lines = ['*'+label+'*',''];
   grp.forEach(function(s, i){
     var att = getAttendVal(currentWeek, liveAttendKey(), s.name);
     var symbol = '';
@@ -7413,7 +7413,8 @@ function renderSatView() {
     function(key){ toggleLivePeriodPin(key); }
   );
 
-  var haqLabel = getHalqaLabel(currentLiveHalqa) + ' — الفترة ' + toAr(currentLivePeriod);
+  var periodWords = ['الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة'];
+  var haqLabel = getHalqaLabel(currentLiveHalqa) + ' — الفترة ' + (periodWords[parseInt(currentLivePeriod, 10) - 1] || toAr(currentLivePeriod));
 
   // زر نسخ الحاضرات
   var copyRow = document.createElement('div');
