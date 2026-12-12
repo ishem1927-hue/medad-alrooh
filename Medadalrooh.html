@@ -6655,6 +6655,30 @@ function fixStaleMaryamEntryOnce() {
   localStorage.setItem('madad_fix_maryam_w0_done', '1');
 }
 
+// تنظيف لمرة واحدة (دورة ٩): خطط وتقييمات دورة ٨ لطالبات ما كنّ مسجلات وقت "🔄 بداية دورة جديدة" وبقيت عالقة بنفس المفاتيح
+// ما يمسح إلا طالبة (من القائمة المحددة) عندها تقييمات أسابيع منتهية، وما يشتغل إلا والدورة ٩ لسه بأسبوعها الأول
+function clearCycle8ResidueOnce() {
+  if (localStorage.getItem('madad_clear_c8_residue_done')) return;
+  try {
+    const firstWeekOnly = Object.keys(attendData).every(k => /^w0_/.test(k));
+    if (currentCycleNumber === 9 && firstWeekOnly) {
+      const ids = ['2', '4', '7', '1777179922147', '1777188832627', '1780591309930', '1780591320174', '1780591329038', '1780666844221', '1780666965535', '1784246773686', '1784448697928', '1784825728551', '1785166643875', '1788326911607', '1788524569385', '1788622440601', '1788635224011', '1792758249022', '1793509790336', '1793597255158', '1777179872203', '1777181417504', '1780591216382', '1780591229861', '1780591266275', '1780666819076', '1780666834745', '1781514670020', '1784246807818', '1784833803596', '1787940406235', '1788147852354', '1792074830641', '1793128089273', '1793211543016', '1793574740541'];
+      const stale = new Set();
+      Object.keys(maqData).forEach(key => {
+        const m = key.match(/^g(.*)_w(\d+)_(.+)$/);
+        if (m && ids.includes(m[3]) && parseInt(m[2], 10) >= 1 && maqData[key] && maqData[key].rating) stale.add(m[3]);
+      });
+      let changed = false;
+      Object.keys(maqData).forEach(key => {
+        const m = key.match(/^g(.*)_w(\d+)_(.+)$/);
+        if (m && stale.has(m[3])) { delete maqData[key]; changed = true; }
+      });
+      if (changed) saveMaqData();
+    }
+  } catch(e) {}
+  localStorage.setItem('madad_clear_c8_residue_done', '1');
+}
+
 function clearGroupsForInactiveStudentsOnce() {
   if (localStorage.getItem('madad_clear_inactive_groups_done')) return;
   try {
@@ -6756,7 +6780,7 @@ function dk(group, week, id) { return `g${group}_w${week}_${id}`; }
 // من دورة سابقة (نفس رقم الأسبوع + رقم الطالبة = نفس المفتاح بدون تمييز دورة)
 // يمسح بأي مجموعة كانت (مو بس مجموعتها الحالية وقت الضغط) — عشان يشتغل صح بغض النظر عن ترتيب
 // تفعيلها وتحديد مجموعتها
-// يمسح فقط: حفظ + نوع + تلاوة + تقسيم الأيام (dayPlan) لكل أسابيع الدورة الحالية
+// يمسح: حفظ + نوع + تلاوة + تقسيم الأيام (dayPlan) + التقييم لأسابيع الطالبة الأربعة كلها (بغض النظر عن الأسبوع المفتوح بالشاشة)
 // لا يمسح: الكبرى والتعاهد (تُحسب تلقائيًا من الأرشيف، غير مرتبطة بالأسبوع)
 function clearStaleWeeklyPlan(s) {
   let changed = false;
@@ -6764,7 +6788,6 @@ function clearStaleWeeklyPlan(s) {
     const m = key.match(/^g(.*)_w(\d+)_(.+)$/);
     if (!m) return;
     if (m[3] !== String(s.id)) return;
-    if (parseInt(m[2], 10) > currentWeek) return;
     delete maqData[key];
     changed = true;
   });
@@ -11087,6 +11110,7 @@ async function initAppData() {
 
   await loadMaqData();
   fixStaleMaryamEntryOnce();
+  clearCycle8ResidueOnce();
   loadPinnedWeek();
   loadPinnedDay();
   loadMaqStudents();
