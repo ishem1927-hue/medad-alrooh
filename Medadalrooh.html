@@ -3220,9 +3220,9 @@ function getLastSegmentText(text) {
 }
 // يحلل حقل من/إلى: إما رقم صفحة عادي، أو "نص حر [رقم الصفحة]" للحالات الخاصة (طالبات معطّلات، بدون بيانات متابعة)
 // يرجع {page, displayText} — displayText تكون null لو الحقل رقم عادي (يُحسب عرضه تلقائيًا من الصفحة)
-function getSimpleCurrentSurah(studentId, group) {
+function getSimpleCurrentSurah(studentId) {
   for (let w = 3; w >= 0; w--) {
-    const sd = getStudentData(group, w, studentId);
+    const sd = getStudentData(w, studentId);
     if (sd && sd.hifz && sd.hifz.trim() && sd.type !== 'kharji') {
       const seg = getLastSegmentText(sd.hifz).trim();
       const m = seg.match(/^(.+?)\s+([\d٠-٩]+)\s*[-–—]\s*([\d٠-٩]+)\s*$/);
@@ -3322,7 +3322,7 @@ function getStudentProgress(s) {
   const completedJuz = Array.isArray(s.manualJuz) ? s.manualJuz.length : 0;
   const prog = { completedJuz };
   prog.startSurah = (s.startPage && s.startPage.trim()) ? s.startPage.trim() : null;
-  const currentSurah = getSimpleCurrentSurah(s.id, s.group || '');
+  const currentSurah = getSimpleCurrentSurah(s.id);
   prog.currentSurah = currentSurah || s.savedCurrentSurahText || ((s.lastPage && s.lastPage.trim()) ? s.lastPage.trim() : null);
   const manualSurahs = Array.isArray(s.manualSurahs) ? s.manualSurahs : [];
   prog.completedPages = computeSurahsPageCount(manualSurahs) + (parseInt(toEnDigits(s.partialSurahPages), 10) || 0);
@@ -5064,8 +5064,7 @@ function toggleAbsentComp(s, dayIdx, weekOverride) {
   // تعويض الغياب يعتبر كبرى نفس اليوم منجزة تلقائيًا، للطالبات اللي عندها كبرى بذاك اليوم
   const stu = maqAllStudents.find(x => x.name === s);
   if (stu) {
-    const sg = stu.group && stu.group.trim() ? stu.group.trim() : '';
-    const kb = getKubra(sg, stu.id);
+    const kb = getKubra(stu.id);
     const hasSplit = getKubraSplit(stu.id).some(d => d && d.trim());
     const dayHasKubra = (hasSplit && dayIdx >= 1 && dayIdx <= 4) || (!hasSplit && kb.hasKubra && dayIdx === 5);
     if (dayHasKubra) {
@@ -5079,7 +5078,7 @@ function toggleAbsentComp(s, dayIdx, weekOverride) {
 function studentHasKubraByName(name) {
   const st = maqAllStudents.find(x => x.name === name);
   if (!st) return false;
-  return getKubra(st.group || '', st.id).hasKubra;
+  return getKubra(st.id).hasKubra;
 }
 function studentHasTaahudByName(name) {
   const st = maqAllStudents.find(x => x.name === name);
@@ -5313,27 +5312,11 @@ function setRegType(id, val) {
   if (typeof renderHasib === 'function') { try { renderHasib(); } catch(e) {} }
 }
 
-// المسار: أساسي (الافتراضي) أو مرن. المرن = تظهر بالحلقة المباشرة فقط؛ تنشال من مجموعتها وبياناتها تنتقل لـ"بدون مجموعة" عشان ما تختفي من الحلقة المباشرة
+// المسار: أساسي (الافتراضي) أو مرن. المرن = تظهر بالحلقة المباشرة فقط؛ تنشال من مجموعتها (بياناتها ما تتأثر لأنها مو مرتبطة بالمجموعة) عشان ما تختفي من الحلقة المباشرة
 function setStudentPath(id, flex) {
   const s = students.find(x => x.id === id);
   if (!s || isFlexPath(s) === flex) return;
   if (flex) {
-    const oldGroup = s.group && s.group.trim() ? s.group.trim() : '';
-    if (oldGroup) {
-      let moved = false;
-      Object.keys(maqData).forEach(key => {
-        const m = key.match(/^g(.*)_w(\d+)_(.+)$/);
-        if (!m || m[3] !== String(s.id) || m[1] !== oldGroup) return;
-        const target = dk('', parseInt(m[2], 10), s.id);
-        const t = maqData[target];
-        const targetEmpty = !t || (!(t.hifz || '').trim() && !(t.type || '').trim() && !(t.tilawah || '').trim() && !(t.dayPlan || []).some(d => d && d.trim()));
-        if (!targetEmpty) return;
-        maqData[target] = maqData[key];
-        delete maqData[key];
-        moved = true;
-      });
-      if (moved) saveMaqData();
-    }
     s.group = '';
     s.flexPath = true;
   } else {
@@ -5536,7 +5519,7 @@ function startNewCycle() {
     () => {
       // نحفظ آخر سورة وصلتها كل طالبة قبل ما نمسح بيانات المتابعة، عشان تفضل ثابتة لين تسجّل خطة جديدة فعليًا
       students.forEach(s => {
-        const info = getSimpleCurrentSurah(s.id, s.group || '');
+        const info = getSimpleCurrentSurah(s.id);
         if (info) { s.savedCurrentSurahText = info; return; }
         // ما فيه مقرر حفظ مكتوب بالمتابعة: نأخذ نقطة النهاية من مقرر هذي الدورة بالأرشيف، عشان ما تبقى نقطة قديمة من دورة سابقة
         const arch = getArchive(s.id, currentCycleNumber);
@@ -5547,8 +5530,7 @@ function startNewCycle() {
       });
       // نحفظ تقييم الحلقات المباشرة للدورة المنتهية بالأرشيف قبل ما تنمسح بيانات المتابعة (الحلقة ٢ و٣ و٤ ثم الختامية)
       students.forEach(s => {
-        const sg = s.group && s.group.trim() ? s.group.trim() : '';
-        const at = w => getMaqEntryAnyGroup(sg, w, s.id);
+        const at = w => maqData[dk(w, s.id)] || {};
         const r = [at(1).rating, at(2).rating, at(3).rating, at(3).ratingClosing].map(v => v || '');
         // اسم معلمة حلقتها وقت انتهاء الدورة (من اسم الحلقة المباشرة) يتحفظ مع التقييم عشان يظهر للطالبة بالبوابة
         const teacher = getStudentTeacherName(s.id);
@@ -6642,17 +6624,61 @@ function renderArchiveTab() {
     : '<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:0.8rem;">ما فيه دورات مسجّلة لهذي الطالبة</div>';
 }
 
-// تصحيح لمرة واحدة: مسح قيد قديم راجع بالخطأ من جهاز غير محدَّث (بيانات "الطلاق ١-٥" لمريم سالم من دورة سابقة)
-function fixStaleMaryamEntryOnce() {
-  if (localStorage.getItem('madad_fix_maryam_w0_done')) return;
+// تنظيف لمرة واحدة (دورة ٩): خطط وتقييمات دورة ٨ لطالبات ما كنّ مسجلات وقت "🔄 بداية دورة جديدة" وبقيت عالقة بجوال المستخدمة
+// الطالبة اللي عندها تقييم بأسبوع ٢ أو ٣ أو ٤ = بياناتها من دورة ٨ (الدورة ٩ لسه بأسبوعها الأول): النشيطة نمسح لها أسابيعها ٢ إلى ٤ بس (خطة أسبوعها الأول تبقى)، وغير النشيطة نمسح كل بياناتها
+// ما يشتغل إلا والدورة ٩ بأسبوعها الأول (ما فيه حضور بغيره)
+function clearCycle8ResidueOnce() {
+  if (localStorage.getItem('madad_clear_c8_residue_done_v2')) return;
   try {
-    const staleKey = 'g٢_w0_1777181417504';
-    if (maqData[staleKey]) {
-      delete maqData[staleKey];
-      saveMaqData();
+    const firstWeekOnly = Object.keys(attendData).every(k => /^w0_/.test(k));
+    if (currentCycleNumber === 9 && firstWeekOnly) {
+      const parse = key => { const m = key.match(/^g(.*)_w(\d+)_(.+)$/); return m ? { week: parseInt(m[2], 10), id: m[3] } : null; };
+      const stale = new Set();
+      Object.keys(maqData).forEach(key => {
+        const k = parse(key);
+        if (k && k.week >= 1 && maqData[key] && (maqData[key].rating || maqData[key].ratingClosing)) stale.add(k.id);
+      });
+      let changed = false;
+      Object.keys(maqData).forEach(key => {
+        const k = parse(key);
+        if (!k || !stale.has(k.id)) return;
+        const stu = students.find(x => String(x.id) === k.id);
+        const isActive = !!stu && stu.active !== false;
+        if (isActive && k.week === 0) return;
+        delete maqData[key];
+        changed = true;
+      });
+      if (changed) saveMaqData();
     }
   } catch(e) {}
-  localStorage.setItem('madad_fix_maryam_w0_done', '1');
+  localStorage.setItem('madad_clear_c8_residue_done_v2', '1');
+}
+
+// توحيد مفاتيح بيانات الأسبوع: الخطة مرتبطة بالطالبة والأسبوع بس (بدون المجموعة)، فتغيير المجموعة ما يأثر عليها
+// أي بيانات محفوظة بالمفتاح القديم (فيه رقم مجموعة) تنتقل للمفتاح الموحّد: نتجاهل الفاضي، وبين المعبّأ نفضّل المفتاح الموحّد ثم مجموعتها الحالية ثم الأكثر تعبئة
+function normalizeMaqKeys() {
+  const filledCount = e => !e ? 0 : Object.values(e).filter(v => Array.isArray(v) ? v.some(x => x && String(x).trim()) : (typeof v === 'string' ? v.trim() : v)).length;
+  const variants = {};
+  Object.keys(maqData).forEach(key => {
+    const m = key.match(/^g(.+)_w(\d+)_(.+)$/);
+    if (!m) return;
+    const target = dk(parseInt(m[2], 10), m[3]);
+    (variants[target] = variants[target] || []).push({ key, group: m[1] });
+  });
+  const targets = Object.keys(variants);
+  if (!targets.length) return;
+  targets.forEach(target => {
+    const id = target.replace(/^g_w\d+_/, '');
+    const stu = students.find(x => String(x.id) === id);
+    const curGroup = stu && stu.group ? stu.group.trim() : '';
+    const cands = [];
+    if (maqData[target]) cands.push({ key: target, rank: 2, entry: maqData[target] });
+    variants[target].forEach(v => cands.push({ key: v.key, rank: v.group === curGroup ? 1 : 0, entry: maqData[v.key] }));
+    cands.sort((a, b) => ((filledCount(b.entry) > 0) - (filledCount(a.entry) > 0)) || (b.rank - a.rank) || (filledCount(b.entry) - filledCount(a.entry)));
+    maqData[target] = cands[0].entry;
+    variants[target].forEach(v => { delete maqData[v.key]; });
+  });
+  saveMaqData();
 }
 
 function clearGroupsForInactiveStudentsOnce() {
@@ -6683,7 +6709,7 @@ async function loadMaqData() {
       // للتخزين الجديد الثابت لكل الدورة، من أحدث أسبوع فيه تقسيم فعلي لكل طالبة
       kubraSplits = {};
       Object.keys(maqData).sort().forEach(key => {
-        const m = key.match(/^g(.+)_w(\d+)_(.+)$/);
+        const m = key.match(/^g(.*)_w(\d+)_(.+)$/);
         if (!m) return;
         const entry = maqData[key];
         if (entry && entry.kubraDayPlan && entry.kubraDayPlan.some(d => d && d.trim())) {
@@ -6714,7 +6740,7 @@ async function loadMaqData() {
         const existing = JSON.parse(localStorage.getItem(k) || '{}');
         const merged = Object.assign({}, existing, newVal);
         localStorage.setItem(k, JSON.stringify(merged));
-        if (k === 'maqarrar_data') maqData = merged;
+        if (k === 'maqarrar_data') { maqData = merged; normalizeMaqKeys(); }
         if (k === 'maqarrar_history') reviewHistory = merged;
         if (k === 'madad_event_participants') eventParticipants = merged;
         if (k === 'madad_kubra_splits') kubraSplits = merged;
@@ -6745,17 +6771,10 @@ function loadMaqStudents() {
   } catch(e) { maqAllStudents = []; maqStudents = []; }
 }
 
-function getStudentGroup(id) {
-  const st = maqAllStudents.find(x => x.id === id);
-  return st && st.group ? st.group.trim() : '';
-}
-
-function dk(group, week, id) { return `g${group}_w${week}_${id}`; }
+function dk(week, id) { return `g_w${week}_${id}`; }
 
 // عند تفعيل طالبة (من غير نشيطة إلى نشيطة): مسح أي بيانات خطة/مقرر قديمة عالقة
 // من دورة سابقة (نفس رقم الأسبوع + رقم الطالبة = نفس المفتاح بدون تمييز دورة)
-// يمسح بأي مجموعة كانت (مو بس مجموعتها الحالية وقت الضغط) — عشان يشتغل صح بغض النظر عن ترتيب
-// تفعيلها وتحديد مجموعتها
 // يمسح: حفظ + نوع + تلاوة + تقسيم الأيام (dayPlan) + التقييم لأسابيع الطالبة الأربعة كلها (بغض النظر عن الأسبوع المفتوح بالشاشة)
 // لا يمسح: الكبرى والتعاهد (تُحسب تلقائيًا من الأرشيف، غير مرتبطة بالأسبوع)
 function clearStaleWeeklyPlan(s) {
@@ -6769,16 +6788,6 @@ function clearStaleWeeklyPlan(s) {
   });
   if (changed) saveMaqData();
 }
-// بيانات طالبة لأسبوع معيّن: مجموعتها الحالية أولًا، وإذا ما لقينا نبحث بأي مجموعة كانت فيها.
-// عشان تقييم اللي تعطّلت بنص الدورة (ومجموعتها انمسحت) ما يضيع وقت الحفظ بالأرشيف
-function getMaqEntryAnyGroup(group, week, id) {
-  const direct = maqData[dk(group, week, id)];
-  if (direct) return direct;
-  const suffix = `_w${week}_${id}`;
-  const key = Object.keys(maqData).find(k => k.charAt(0) === 'g' && k.endsWith(suffix) && maqData[k] && (maqData[k].rating || maqData[k].ratingClosing));
-  return key ? maqData[key] : {};
-}
-function hk(group, id) { return `k${id}`; }
 
 function buildGroupedHtml(title, students, groupKeyFn, groupLabelFn, excludedFn) {
   // تجميع الطالبات حسب المفتاح
@@ -6883,18 +6892,17 @@ function renderMissingStats() {
       let cols = buildMissingStatsCol('☑️ التحضير', missingAttend);
 
       if (!liveClosingActive) {
-        const missingPlans = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(s.group && s.group.trim() ? s.group.trim() : '', currentWeek, s.id); return !sd.hifz || !sd.hifz.trim(); })());
+        const missingPlans = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(currentWeek, s.id); return !sd.hifz || !sd.hifz.trim(); })());
         cols += buildMissingStatsCol('📋 الخطط', missingPlans);
 
-        const missingTilawah = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && getAttendVal(currentWeek, dayKey, s.name) === 'attend' && (() => { const sd = getStudentData(s.group && s.group.trim() ? s.group.trim() : '', currentWeek, s.id); return !(sd.tilawah && sd.tilawah.trim()); })());
+        const missingTilawah = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && getAttendVal(currentWeek, dayKey, s.name) === 'attend' && (() => { const sd = getStudentData(currentWeek, s.id); return !(sd.tilawah && sd.tilawah.trim()); })());
         cols += buildMissingStatsCol('📖 مقرر التلاوة', missingTilawah);
 
         if (currentWeek === 0) {
-          const hasKubraHere = maqAllStudents.some(s => inHalqaPeriod(s) && !isFlexPath(s) && getKubra(s.group && s.group.trim() ? s.group.trim() : '', s.id).hasKubra);
+          const hasKubraHere = maqAllStudents.some(s => inHalqaPeriod(s) && !isFlexPath(s) && getKubra(s.id).hasKubra);
           if (hasKubraHere) {
             const missingKubra = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => {
-              const g = s.group && s.group.trim() ? s.group.trim() : '';
-              if (!getKubra(g, s.id).hasKubra) return false;
+              if (!getKubra(s.id).hasKubra) return false;
               const split = kubraSplits['k' + s.id] || [];
               return !split.some(d => d && d.trim());
             })());
@@ -6925,8 +6933,8 @@ function renderMissingStats() {
   el.innerHTML = html || '<div style="color:var(--green);font-size:0.82rem;">✅ كل شي مكتمل</div>';
 }
 
-function getStudentData(group, week, id) {
-  const key = dk(group, week, id);
+function getStudentData(week, id) {
+  const key = dk(week, id);
   if (!maqData[key]) maqData[key] = { hifz: '', type: '', tilawah: '', dayPlan: ['','','',''] };
   if (!maqData[key].dayPlan) maqData[key].dayPlan = ['','','',''];
   return maqData[key];
@@ -6946,8 +6954,7 @@ function toggleEadaWeek(id) {
   if (currentWeek === 0) return;
   const s = maqAllStudents.find(x => x.id === id);
   if (!s) return;
-  const sg = s.group && s.group.trim() ? s.group.trim() : '';
-  const sd = getStudentData(sg, currentWeek, id);
+  const sd = getStudentData(currentWeek, id);
   if (sd.type === 'eada') {
     sd.type = '';
     sd.hifz = '';
@@ -6959,8 +6966,8 @@ function toggleEadaWeek(id) {
   }
   if (sd.type === 'kharji') { showToast('⚠️ ' + s.name + ' معلّمة مقرر خارجي 🔀 — ألغي العلامة أول'); return; }
   let srcWeek = currentWeek - 1;
-  while (srcWeek >= 0 && maqData[dk(sg, srcWeek, id)] && maqData[dk(sg, srcWeek, id)].type === 'eada') srcWeek--;
-  const srcSd = srcWeek >= 0 ? maqData[dk(sg, srcWeek, id)] : null;
+  while (srcWeek >= 0 && maqData[dk(srcWeek, id)] && maqData[dk(srcWeek, id)].type === 'eada') srcWeek--;
+  const srcSd = srcWeek >= 0 ? maqData[dk(srcWeek, id)] : null;
   const srcHifz = srcSd && srcSd.hifz ? srcSd.hifz.trim() : '';
   if (!srcHifz) { showToast('⚠️ ما فيه خطة سابقة أنسخها لـ ' + s.name); return; }
   const apply = () => {
@@ -6986,8 +6993,7 @@ function toggleEadaWeek(id) {
 function setRating(id, val) {
   const s = maqAllStudents.find(x => x.id === id);
   if (!s) return;
-  const sg = s.group && s.group.trim() ? s.group.trim() : '';
-  const sd = getStudentData(sg, currentWeek, id);
+  const sd = getStudentData(currentWeek, id);
   const ratingField = getRatingFieldName();
   sd[ratingField] = (sd[ratingField] === val) ? '' : val;
   saveMaqData();
@@ -6998,9 +7004,8 @@ function setRating(id, val) {
 function eventConditionsPass(id) {
   const s = maqAllStudents.find(x => x.id === id);
   if (!s) return false;
-  const sg = s.group && s.group.trim() ? s.group.trim() : '';
-  const sd = getStudentData(sg, currentWeek, id);
-  const kb = getKubra(sg, id);
+  const sd = getStudentData(currentWeek, id);
+  const kb = getKubra(id);
 
   // تقييم التسميع 🌟🌟🌟 — شرط أساسي بكل الأحوال (من الأسبوع الثاني فقط، الأسبوع الأول ما فيه تقييم أصلًا)
   if (currentWeek > 0 && (sd.rating === '1' || sd.rating === '2')) return false;
@@ -7065,21 +7070,21 @@ function recomputeEventStatus() {
   if (changed) saveEventParticipants();
 }
 
-function getKubra(group, id) {
+function getKubra(id) {
   const s = students.find(x => x.id === id);
   const auto = computeArchiveKubraTaahud(id, currentCycleNumber, s ? s.joinCycle : null);
   return { hasKubra: !!auto.kubra, kubra: auto.kubra };
 }
 
-function buildCumulativeReview(group, id, upToWeek) {
+function buildCumulativeReview(id, upToWeek) {
   if (upToWeek <= 0) return [];
-  const firstD = maqData[dk(group, 0, id)];
+  const firstD = maqData[dk(0, id)];
   const firstTilawah = firstD && firstD.tilawah ? firstD.tilawah.trim() : '';
   if (!firstTilawah) return [];
   let lastTilawah = '';
   let lastWeekIdx = -1;
   for (let w = upToWeek - 1; w >= 0; w--) {
-    const d = maqData[dk(group, w, id)];
+    const d = maqData[dk(w, id)];
     if (d && d.tilawah && d.tilawah.trim() && d.type !== 'eada') { lastTilawah = d.tilawah.trim(); lastWeekIdx = w; break; }
   }
   if (!lastTilawah) return [];
@@ -7094,9 +7099,9 @@ function buildCumulativeReview(group, id, upToWeek) {
   return [compactRangeText(`${startText} - ${endText}`)];
 }
 
-function getReviewText(group, id, week) {
+function getReviewText(id, week) {
   if (week === 0) return [];
-  return buildCumulativeReview(group, id, week);
+  return buildCumulativeReview(id, week);
 }
 
 function renderWeekBar() {
@@ -7356,8 +7361,7 @@ function copySatSection(halqaId, periodId, label) {
   grp.forEach(function(s, i){
     var att = getAttendVal(currentWeek, liveAttendKey(), s.name);
     var symbol = '';
-    var sg = s.group && s.group.trim() ? s.group.trim() : '';
-    var sd = getStudentData(sg, currentWeek, s.id);
+    var sd = getStudentData(currentWeek, s.id);
     if (!att) {
       missAttend.push(s.name);
     } else if (att === 'attend') {
@@ -7430,9 +7434,8 @@ function renderSatView() {
   var grp = maqAllStudents.filter(function(s){ return getStudentHalqaId(s.id) === currentLiveHalqa && getStudentPeriod(s.id) === currentLivePeriod; });
   if (!grp.length) { el.innerHTML += '<div class="empty-state"><div>ما فيه طالبات موزّعات على هذي الفترة بعد</div></div>'; return; }
   grp.forEach(function(s,idx) {
-    var sg = s.group && s.group.trim() ? s.group.trim() : '';
-    var sd = getStudentData(sg, currentWeek, s.id);
-    var kb = getKubra(sg, s.id);
+    var sd = getStudentData(currentWeek, s.id);
+    var kb = getKubra(s.id);
     var th = getTaahud(s.id);
     var val = getAttendVal(currentWeek, liveAttendKey(), s.name);
     var isOpen = openMaqCardId === s.id;
@@ -7467,7 +7470,7 @@ function renderSatView() {
 
           // 📖 تلاوة: حقل مستقل تمامًا (tilawah) يُكتب يدويًا هنا بس — الحلقات ١-٤ (مو الختامية)
           if (!isClosing) {
-            var curSd = getStudentData(sg, currentWeek, s.id);
+            var curSd = getStudentData(currentWeek, s.id);
             var curTilawah = curSd && curSd.tilawah ? curSd.tilawah : '';
             out += '<div class="maq-field-group" style="margin-bottom:0.5rem;">'
               +'<div class="maq-field-label" style="color:var(--wine);">📖 تلاوة (الأسبوع '+toAr(currentWeek+1)+')</div>'
@@ -7478,11 +7481,11 @@ function renderSatView() {
 
           // 🎙️ تسميع: نفس نص "تلاوة" اللي كُتب بالأسبوع السابق (الحلقات ٢-٤)، أو بالأسبوع الحالي نفسه (الختامية)
           if (isClosing) {
-            var curSd2 = getStudentData(sg, currentWeek, s.id);
+            var curSd2 = getStudentData(currentWeek, s.id);
             var curTilawah2 = curSd2 && curSd2.tilawah ? curSd2.tilawah.trim() : '';
             if (curTilawah2) out += box('🎙️ تسميع (الأسبوع '+toAr(currentWeek+1)+')', curTilawah2);
           } else if (currentWeek > 0) {
-            var prevSd = getStudentData(sg, currentWeek - 1, s.id);
+            var prevSd = getStudentData(currentWeek - 1, s.id);
             var prevTilawah = prevSd && prevSd.tilawah ? prevSd.tilawah.trim() : '';
             if (prevTilawah) {
               var isExcluded = prevSd && prevSd.type === 'eada';
@@ -7499,7 +7502,7 @@ function renderSatView() {
 
           // 🔁 المراجعة التراكمية: نص خام مجمّع بدون أي دمج (getReviewText البسيطة الموجودة فعلاً)
           var traakumWeek = isClosing ? currentWeek : currentWeek - 1;
-          var traakumParts = getReviewText(sg, s.id, traakumWeek);
+          var traakumParts = getReviewText(s.id, traakumWeek);
           if (traakumParts.length) out += box('🔁 المراجعة التراكمية', traakumParts.join(' + '));
 
           // ⭐ المراجعة الكبرى: تظهر بس بالحلقات ٢-٤ (مو الختامية ومو الأسبوع الأول)
@@ -7635,9 +7638,8 @@ function renderMaqStudents() {
   let globalIdx = 0;
   groupStudents.forEach((s) => {
       const idx = globalIdx++;
-      const sg = s.group && s.group.trim() ? s.group.trim() : '';
-    const sd = getStudentData(sg, currentWeek, s.id);
-    const kb = getKubra(sg, s.id);
+    const sd = getStudentData(currentWeek, s.id);
+    const kb = getKubra(s.id);
     const th = getTaahud(s.id);
 
     const card = document.createElement('div');
@@ -7764,13 +7766,13 @@ function sameQuranPlanText(a, b) {
   return squashForMatch2(toArabicDigits(a || '')) === squashForMatch2(toArabicDigits(b || ''));
 }
 function onTilawahBlur(id, val) {
-  const sd = getStudentData(getStudentGroup(id), currentWeek, id);
+  const sd = getStudentData(currentWeek, id);
   sd.tilawah = normalizeQuranText(val);
   saveMaqData();
 }
 
 function onDailyFieldBlur(id, val) {
-  const sd = getStudentData(getStudentGroup(id), currentWeek, id);
+  const sd = getStudentData(currentWeek, id);
   const normalized = normalizeQuranText(val);
   if (currentDay === 5) {
     sd.hifz = normalized;
@@ -8181,13 +8183,12 @@ function runWaPlanPasteApply() {
   blocks.forEach(block => {
     const stu = findInHalqa(block.rawName);
     if (!stu) { unmatched.push(block.rawName); return; }
-    const sg = stu.group && stu.group.trim() ? stu.group.trim() : '';
-    const sd = getStudentData(sg, currentWeek, stu.id);
+    const sd = getStudentData(currentWeek, stu.id);
     const hasExisting = (sd.hifz && sd.hifz.trim()) || (sd.dayPlan || []).some(d => d && d.trim());
     const newHifz = normalizePasteValue2(block.hifz);
     const newDays = block.days.map(normalizePasteValue2);
     if (hasExisting) {
-      conflicts.push({ stu, sg, oldHifz: sd.hifz || '', oldDays: (sd.dayPlan || ['','','','']).slice(), newHifz, newDays });
+      conflicts.push({ stu, oldHifz: sd.hifz || '', oldDays: (sd.dayPlan || ['','','','']).slice(), newHifz, newDays });
       return;
     }
     sd.hifz = newHifz;
@@ -8206,8 +8207,7 @@ function runWaPlanPasteApply() {
     const stu = findInHalqa(block.rawName);
     if (!stu) { kubraUnmatched.push(block.rawName); return; }
     if (currentWeek !== 0) { kubraLate.push(stu.name); return; }
-    const sg = stu.group && stu.group.trim() ? stu.group.trim() : '';
-    const archiveKubra = getKubra(sg, stu.id);
+    const archiveKubra = getKubra(stu.id);
     if (!archiveKubra.hasKubra || !sameKubraText2(block.mainText, archiveKubra.kubra)) {
       kubraMismatch.push({ stu, name: stu.name, msg: block.mainText, archive: archiveKubra.hasKubra ? archiveKubra.kubra : '', newDays: block.days.map(normalizePasteValue2) });
       return;
@@ -8341,7 +8341,7 @@ function resolveWaPlanPasteConflict(i, choice) {
   if (!c) return;
   const box = document.getElementById('waPlanPasteConflict_' + i);
   if (choice === 'new') {
-    const sd = getStudentData(c.sg, currentWeek, c.stu.id);
+    const sd = getStudentData(currentWeek, c.stu.id);
     sd.hifz = c.newHifz;
     autoFillTilawahFromHifz(sd);
     sd.dayPlan = c.newDays;
@@ -8378,8 +8378,7 @@ function parseWaStarsMessage(body) {
 function waSetRatingIfChanged(id, val) {
   const stu = maqAllStudents.find(x => x.id === id);
   if (!stu) return;
-  const sg = stu.group && stu.group.trim() ? stu.group.trim() : '';
-  const sd = getStudentData(sg, currentWeek, id);
+  const sd = getStudentData(currentWeek, id);
   if (sd[getRatingFieldName()] === val) return;
   setRating(id, val);
 }
@@ -8844,8 +8843,7 @@ function renderWaPlanReviewQueue() {
             <input id="waPlanEditKubraDay_${i}_${idx}" value="${escapeHTML(item.kubraPlan.days[idx] || '')}" style="width:100%;font-family:'Cairo';font-size:0.72rem;border:1px solid var(--border);border-radius:8px;padding:0.3rem 0.5rem;background:#fff;box-sizing:border-box;margin-bottom:0.25rem;">`).join('')}
         </div>`
       : `<div style="color:var(--muted);font-size:0.75rem;">— ما فيه تقسيم مراجعة كبرى مستلم —</div>`;
-    const itemGroup = item.stu.group && item.stu.group.trim() ? item.stu.group.trim() : '';
-    const showKubraTab = (item.week === 0) && (!!item.kubraPlan || getKubra(itemGroup, item.stu.id).hasKubra); // تقسيم الكبرى بس بالأسبوع الأول — يطلع لو فيه بيانات كبرى فعلية متطابقة، أو لو الطالبة تنطبق عليها حسب الأرشيف
+    const showKubraTab = (item.week === 0) && (!!item.kubraPlan || getKubra(item.stu.id).hasKubra); // تقسيم الكبرى بس بالأسبوع الأول — يطلع لو فيه بيانات كبرى فعلية متطابقة، أو لو الطالبة تنطبق عليها حسب الأرشيف
     const defaultTab = (item.plan || !showKubraTab) ? 'plan' : 'kubra';
     const tabsBarHtml = showKubraTab ? `
       <div style="display:flex;gap:0.9rem;margin-bottom:0.5rem;">
@@ -8911,11 +8909,10 @@ function openWaPlanManualAdd() {
   const options = [];
   ctx.students.forEach(s => {
     const existing = queue.find(it => it.stu.id === s.id && !it.committed);
-    const group = s.group && s.group.trim() ? s.group.trim() : '';
-    const hasKubra = ctx.week === 0 && getKubra(group, s.id).hasKubra;
+    const hasKubra = ctx.week === 0 && getKubra(s.id).hasKubra;
     if (!existing) {
       const attendMarked = !!ctx.dayKey && getAttendVal(ctx.week, ctx.dayKey, s.name) === 'attend';
-      const sd = getStudentData(group, ctx.week, s.id);
+      const sd = getStudentData(ctx.week, s.id);
       const hasPlanData = !!(sd.hifz && sd.hifz.trim());
       const hasKubraData = (kubraSplits['k' + s.id] || []).some(d => d && d.trim());
       const alreadyApproved = attendMarked && (hasPlanData || hasKubraData); // حضور بدون أي بيانات حقيقية = بصمة قديمة، مو اعتماد فعلي
@@ -8958,12 +8955,11 @@ function addWaPlanManualCard(id) {
   const ctx = window._waPlanImportCtx;
   const stu = ctx.students.find(s => s.id === id);
   if (!stu) return;
-  const group = stu.group && stu.group.trim() ? stu.group.trim() : '';
-  const hasKubra = ctx.week === 0 && getKubra(group, id).hasKubra;
+  const hasKubra = ctx.week === 0 && getKubra(id).hasKubra;
   window._waPlanPendingReview = window._waPlanPendingReview || [];
   const existing = window._waPlanPendingReview.find(it => it.stu.id === id && !it.committed);
   const attendMarked = !!ctx.dayKey && getAttendVal(ctx.week, ctx.dayKey, stu.name) === 'attend';
-  const sd0 = getStudentData(group, ctx.week, id);
+  const sd0 = getStudentData(ctx.week, id);
   const hasPlanData = !!(sd0.hifz && sd0.hifz.trim());
   const hasKubraData0 = (kubraSplits['k' + id] || []).some(d => d && d.trim());
   const alreadyApproved = attendMarked && (hasPlanData || hasKubraData0); // حضور بدون بيانات حقيقية = بصمة قديمة، مو اعتماد فعلي
@@ -9000,7 +8996,7 @@ function commitWaPlanReviewCard(i) {
   const sgSnap = item.stu.group && item.stu.group.trim() ? item.stu.group.trim() : '';
   const dayKeySnap = item.dayKey || liveAttendKey();
   const prevAttendSnap = getAttendVal(currentWeek, dayKeySnap, item.stu.name);
-  const sdKeySnap = dk(sgSnap, currentWeek, item.stu.id);
+  const sdKeySnap = dk(currentWeek, item.stu.id);
   const prevSdSnap = maqData[sdKeySnap] ? JSON.parse(JSON.stringify(maqData[sdKeySnap])) : null;
   const prevKubraSnap = kubraSplits['k' + item.stu.id] ? kubraSplits['k' + item.stu.id].slice() : null;
   // ملاحظة: استيراد الحلقة المباشرة يلمس بس "تقسيم الأيام" و"المراجعة الكبرى" — ما يسجل حضور، ولا مقرر (hifz)، ولا تلاوة، ولا نجوم (هذي كلها تبقى يدوية بيد المعلمة)
@@ -9012,8 +9008,7 @@ function commitWaPlanReviewCard(i) {
         return dayInput ? dayInput.value.trim() : d;
       }),
     });
-    const sg = item.stu.group && item.stu.group.trim() ? item.stu.group.trim() : '';
-    const sd = getStudentData(sg, currentWeek, item.stu.id);
+    const sd = getStudentData(currentWeek, item.stu.id);
     sd.dayPlan = editedPlan.days.map(normalizePasteValue2);
     saveMaqData();
   }
@@ -9095,7 +9090,7 @@ function undoWaPlanApproval(logId) {
   const entry = waPlanApprovalLog[idx];
 
   // استرجاع بيانات المقرر/التلاوة/التقييم لنفس الأسبوع والمجموعة
-  const key = dk(entry.group, entry.week, entry.studentId);
+  const key = dk(entry.week, entry.studentId);
   if (entry.prevSd) maqData[key] = entry.prevSd; else delete maqData[key];
   saveMaqData();
 
@@ -9454,9 +9449,7 @@ function applyKubra2ToStudent(student, plan) {
 }
 
 function toggleKharji(id) {
-  const s = students.find(x => x.id === id);
-  const sg = s ? (s.group || '').trim() : getStudentGroup(id);
-  const sd = getStudentData(sg, currentWeek, id);
+  const sd = getStudentData(currentWeek, id);
   sd.type = sd.type === 'kharji' ? '' : 'kharji';
   saveMaqData();
   renderSatView();
@@ -9466,8 +9459,7 @@ function togglePrevMaqExclude(id) {
   if (currentWeek === 0) return;
   const s = maqAllStudents.find(x => x.id === id);
   if (!s) return;
-  const sg = s.group && s.group.trim() ? s.group.trim() : '';
-  const prevSd = getStudentData(sg, currentWeek - 1, id);
+  const prevSd = getStudentData(currentWeek - 1, id);
   prevSd.type = prevSd.type === 'eada' ? '' : 'eada';
   saveMaqData();
   renderSatView();
@@ -10206,13 +10198,12 @@ function closeDoneModal() {
 // مقرر الحفظ التلقائي لطالبة بالدورة الحالية: بداية أول أسبوع + نهاية آخر أسبوع حفظ فيه (نفس مبدأ المراجعة التراكمية)
 // يرجع { text } لو انحسب، أو { reason } (بالعربي) لو ما انحسب — نفس الدالة تستخدمها التعبئة والفحص عشان ما يختلفون أبدًا
 function computeCycleHifzSummary(s) {
-  if (!s.group) return { reason: 'ما عندها مجموعة' };
-  const firstD = maqData[dk(s.group, 0, s.id)];
+  const firstD = maqData[dk(0, s.id)];
   const firstTilawah = firstD && firstD.tilawah ? firstD.tilawah.trim() : '';
   if (!firstTilawah) return { reason: 'ما انكتب لها تلاوة بالأسبوع الأول' };
   let lastTilawah = '', lastWeekIdx = -1;
   for (let w = 3; w >= 0; w--) {
-    const d = maqData[dk(s.group, w, s.id)];
+    const d = maqData[dk(w, s.id)];
     if (d && d.tilawah && d.tilawah.trim() && d.type !== 'eada') { lastTilawah = d.tilawah.trim(); lastWeekIdx = w; break; }
   }
   if (!lastTilawah) return { reason: 'ما فيه تلاوة مكتوبة بأي أسبوع (أو كلها إعادة)' };
@@ -11085,7 +11076,8 @@ async function initAppData() {
   loadAttendStudentsList();
 
   await loadMaqData();
-  fixStaleMaryamEntryOnce();
+  clearCycle8ResidueOnce();
+  normalizeMaqKeys();
   loadPinnedWeek();
   loadPinnedDay();
   loadMaqStudents();
@@ -13616,8 +13608,7 @@ const WA_DAY_TO_INDEX = { sun: 1, mon: 2, tue: 3, wed: 4, thu: 5 };
 
 // يجيب مقرر ذاك اليوم بالتحديد للطالبة (مو الأسبوع كامل) — للعرض جنب رسالتها بشاشة المراجعة، بدون أي مقارنة تلقائية
 function getWaDayPlanText(stu, dayKey) {
-  const sg = stu.group && stu.group.trim() ? stu.group.trim() : '';
-  const sd = getStudentData(sg, currentWeek, stu.id);
+  const sd = getStudentData(currentWeek, stu.id);
   if (dayKey === 'thu') return (sd.hifz || '').trim();
   const dayIdx = WA_DAY_TO_INDEX[dayKey];
   return (sd.dayPlan && sd.dayPlan[dayIdx - 1] ? sd.dayPlan[dayIdx - 1] : '').trim();
