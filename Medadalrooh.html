@@ -215,6 +215,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   body.supervisor-mode #talqeen #startNewCycleTopBtn,
   body.supervisor-mode #curSeg { display: none !important; }
   #supLogoutBtn, #switchAccountBtn { display: none; }
+  body:not(.admin-mode) .event-admin-only { display: none !important; }
   body.supervisor-mode #supLogoutBtn, body.admin-mode #switchAccountBtn { display: inline-block; }
   .cur-seg { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; margin-bottom: 0.9rem; }
   .cur-seg button { flex: 1; padding: 0.55rem 0.3rem; border: none; background: transparent; border-radius: 10px; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: var(--muted); cursor: pointer; }
@@ -1025,6 +1026,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <button class="icon-btn-sm accent" id="supLogoutBtn" onclick="supervisorExit()" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="تسجيل الخروج">🚪</button>
     </span>
     <span id="curriculumBarGroup" style="display:none;gap:0.3rem;margin-inline-start:auto;">
+      <button class="icon-btn-sm accent event-admin-only" id="eventTopBtn" onclick="openEventScreen()" style="position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;" title="المسابقة">🏆<span id="eventTopCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;"></span></button>
       <button class="icon-btn-sm accent" id="attendAlertsTopBtn" onclick="openAlertsPanel()" style="display:none;position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;">🔔<span id="attendAlertsCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 3px;"></span></button>
       <button class="icon-btn-sm accent" id="attendAlertsExpandedBtn" onclick="openExpandedAlertsPanel()" style="display:none;padding:0.3rem 0.55rem;font-size:0.72rem;" title="التنبيهات الموسّعة">🛎️</button>
       <button class="icon-btn-sm accent" id="attendSettingsTopBtn" onclick="openContextualSettings()" style="display:none;padding:0.3rem 0.55rem;font-size:0.72rem;">⚙️</button>
@@ -1138,13 +1140,6 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
             <div class="emoji-row"><input id="e_cycle_emoji" onchange="saveCycleEmoji()"><select id="e_cycle_sel" onchange="loadCycleEmojiField()" style="font-family:inherit;padding:0.3rem;border-radius:8px;border:1px solid var(--border);"></select></div>
             <div class="stitle" style="margin-top:1rem;">🎉 المسابقة (اختياري)</div>
             <div class="emoji-row"><input id="e_event" onchange="saveEmojiEdit()"><input id="e_event_lbl" placeholder="اسم المسابقة" onchange="saveEmojiEdit()"></div>
-            <div style="margin-bottom:0.7rem;">
-              <div style="font-size:0.78rem;color:var(--muted);margin-bottom:0.3rem;">شرط المسابقة</div>
-              <div style="display:flex;gap:0.5rem;">
-                <button type="button" id="eventCondBtnExcellence" onclick="setEventCondition('excellence')" style="flex:1;padding:0.5rem;border-radius:10px;border:1px solid var(--border);font-family:inherit;font-weight:700;font-size:0.78rem;cursor:pointer;">🌟 التميز</button>
-                <button type="button" id="eventCondBtnNoError" onclick="setEventCondition('no_error')" style="flex:1;padding:0.5rem;border-radius:10px;border:1px solid var(--border);font-family:inherit;font-weight:700;font-size:0.78rem;cursor:pointer;">✅ بدون خطأ</button>
-              </div>
-            </div>
             <div class="stitle" style="margin-top:1rem;">📋 رموز التقرير اليومي</div>
             <div class="emoji-row"><input id="e_rep_title" onchange="saveEmojiEdit()"><span style="font-size:0.75rem;color:var(--muted);align-self:center;">أيقونة العنوان</span></div>
             <div class="emoji-row"><input id="e_rep_total" onchange="saveEmojiEdit()"><span style="font-size:0.75rem;color:var(--muted);align-self:center;">العدد الكلي</span></div>
@@ -2207,6 +2202,16 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
         <table id="studentsTableContent" style="border-collapse:collapse;width:100%;font-size:0.72rem;"></table>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="result-overlay" id="eventModal" onclick="if(event.target===this)closeEventScreen()">
+  <div class="result-sheet">
+    <div class="result-head">
+      <span class="result-title" id="eventModalTitle">🏆 المسابقة</span>
+      <button class="result-close" onclick="closeEventScreen()">✕</button>
+    </div>
+    <div class="result-body" id="eventModalBody"></div>
   </div>
 </div>
 
@@ -4383,7 +4388,6 @@ function openAttendSettings(subTab) {
     document.getElementById('e_star_lbl').value = EMOJIS.star_lbl || 'متميزة';
     document.getElementById('e_event').value = EMOJIS.event || '';
     document.getElementById('e_event_lbl').value = EMOJIS.event_lbl || '';
-    updateEventConditionButtons();
     document.getElementById('e_rep_title').value = EMOJIS.report_title;
     document.getElementById('e_rep_total').value = EMOJIS.report_total;
     document.getElementById('e_rep_attend').value = EMOJIS.report_attend;
@@ -4393,22 +4397,6 @@ function openAttendSettings(subTab) {
   }
 }
 
-function updateEventConditionButtons() {
-  const cur = EMOJIS.event_condition || 'excellence';
-  const bE = document.getElementById('eventCondBtnExcellence');
-  const bN = document.getElementById('eventCondBtnNoError');
-  if (!bE || !bN) return;
-  const onStyle = 'background:var(--wine);color:#fff;border-color:var(--wine);';
-  const offStyle = 'background:transparent;color:var(--ink);';
-  bE.style.cssText += (cur === 'excellence' ? onStyle : offStyle);
-  bN.style.cssText += (cur === 'no_error' ? onStyle : offStyle);
-}
-function setEventCondition(val) {
-  EMOJIS.event_condition = val;
-  updateEventConditionButtons();
-  saveEmojis();
-  showToast('✅ تم الحفظ');
-}
 function loadCycleEmojiField() {
   const n = parseInt(document.getElementById('e_cycle_sel').value, 10);
   document.getElementById('e_cycle_emoji').value = getCycleEmoji(n) || '';
@@ -5221,22 +5209,13 @@ function generateAttendReport() {
 
   document.getElementById('wrText3').textContent = report3;
 
-  // القسم الرابع: المشاركات في الفعالية (لو فيه اسم فعالية محدد بالإعدادات)
+  // القسم الرابع: حالة المسابقة (مستمرات + منسحبات بأسبابها) — لحسابك أنتِ بس ولو فيه اسم مسابقة بالإعدادات
   const sec4 = document.getElementById('wrSection4');
-  if (EMOJIS.event_lbl && EMOJIS.event_lbl.trim()) {
-    const participants = maqAllStudents
-      .filter(s => eventParticipants[s.id] && !isFlexPath(s))
-      .map(s => firstTwoWords(s.name))
-      .sort((a, b) => a.trim().localeCompare(b.trim(), 'ar'));
-    if (participants.length > 0) {
-      sec4.style.display = '';
-      document.getElementById('wrTitle4').textContent = `${EMOJIS.event || '🔐'} المشاركات في مسابقة ${EMOJIS.event_lbl}`;
-      let report4 = `> المشاركات في مسابقة ${EMOJIS.event_lbl} ${EMOJIS.event || ''}\n\n`;
-      participants.forEach((name, i) => { report4 += `${toArabicNum(i + 1)}. ${name}\n`; });
-      document.getElementById('wrText4').textContent = report4;
-    } else {
-      sec4.style.display = 'none';
-    }
+  const eventList = (isEventAdmin() && eventEnabled()) ? buildEventListText() : null;
+  if (eventList && (eventList.active.length || eventList.out.length)) {
+    sec4.style.display = '';
+    document.getElementById('wrTitle4').textContent = `🏆 مسابقة ${EMOJIS.event_lbl} ${EMOJIS.event || ''}`;
+    document.getElementById('wrText4').textContent = eventList.text;
   } else {
     sec4.style.display = 'none';
   }
@@ -5564,6 +5543,9 @@ function startNewCycle() {
       saveKubraSplits();
       eventParticipants = {};
       saveEventParticipants();
+      EMOJIS.event = '';
+      EMOJIS.event_lbl = '';
+      saveEmojis();
       saveCycleNumber();
       resetCycleStarData();
       // لقطة تلقائية لعدد الطالبات النشيطات الآن (بعد تفعيل/تعطيل الدورة الجديدة) — تُستخدم كعدد بداية تلقائي وقت إنهاء هذي الدورة لاحقًا
@@ -7000,74 +6982,181 @@ function setRating(id, val) {
   renderSatView();
 }
 
-// شروط تفعيل زر الفعالية للأسبوع الحالي — الأيام اللي لسا ما انسجّلت (فاضية) تُتجاهل ولا تؤثر
-function eventConditionsPass(id) {
-  const s = maqAllStudents.find(x => x.id === id);
-  if (!s) return false;
-  const sd = getStudentData(currentWeek, id);
-  const kb = getKubra(id);
+// ===================== المسابقة =====================
+// حالة كل طالبة بمفتاح eventParticipants (محفوظ بالسحابة، ويتصفّر مع بداية دورة جديدة):
+//   true = مشاركة مستمرة
+//   { out:true, auto, reason, week, day, ts, fixed } = منسحبة (auto = انسحبت تلقائيًا من الفحص، وإلا سحبتِها بيدك، fixed = سبب انسحابها زال)
+function isEventAdmin() { return document.body.classList.contains('admin-mode'); }
+function eventEnabled() { return !!(EMOJIS.event_lbl && EMOJIS.event_lbl.trim()); }
+function eventIsOn(id) { return eventParticipants[id] === true; }
+function eventOutInfo(id) { const v = eventParticipants[id]; return (v && v.out) ? v : null; }
 
-  // تقييم التسميع 🌟🌟🌟 — شرط أساسي بكل الأحوال (من الأسبوع الثاني فقط، الأسبوع الأول ما فيه تقييم أصلًا)
-  if (currentWeek > 0 && (sd.rating === '1' || sd.rating === '2')) return false;
-
-  const conditionType = EMOJIS.event_condition || 'excellence';
-  if (conditionType === 'no_error') return true; // "بدون خطأ" = بس شرط التقييم فوق، ما فيه شروط زيادة
-
-  // من هنا فما تحت: شرط "التميز" (تجميع كل النقاط، لازم كلها تتحقق مع بعض)
-
-  // غياب (بعذر أو بدون) بالحلقة المباشرة هذا الأسبوع (حلقة وفترة الطالبة) + الأحد للأربعاء وللخميس
-  const liveVal = getAttendVal(currentWeek, liveKeyFor(getStudentHalqaId(id) || '0', getStudentPeriod(id) || '1', false), s.name);
-  if (liveVal === 'absent' || liveVal === 'excused') return false;
-  for (let d = 1; d <= 5; d++) {
-    const v = getAttendVal(currentWeek, d, s.name);
-    if (v === 'absent' || v === 'excused') return false;
-  }
-  // نقص أو إنجاز بدون تحدي — الأحد للأربعاء (إلا لو اليوم أصلًا معلّم "ما فيه تحدي")
-  for (let d = 1; d <= 4; d++) {
-    const v = getAttendVal(currentWeek, d, s.name);
-    if (v === 'miss') return false;
-    if (v === 'full' && !isNoChallengeDay(currentWeek, d)) return false;
-  }
-  // نقص أو إنجاز بدون تحدي — الخميس
-  const thuVal = getAttendVal(currentWeek, 5, s.name);
-  if (thuVal === 'miss') return false;
-  if (thuVal === 'full' && !isNoChallengeDay(currentWeek, 5)) return false;
-
-  // المراجعة الكبرى للطالبات السابقات (اللي عندها كبرى) — لازم تكون مقسّمة فعليًا، وإلا فشلت (بشرط التميز بس)
-  if (kb.hasKubra) {
-    const hasSplit = getKubraSplit(id).some(d => d && d.trim());
-    if (!hasSplit) return false; // عندها كبرى بس ما سوّت تقسيم لها = فشل شرط التميز
-    for (let d = 1; d <= 4; d++) {
-      if (getAttendVal(currentWeek, d, s.name + '_kubra') === 'miss') return false;
+// فحص طالبة على كل أسابيع الدورة: التميز كامل + ٣ نجوم بكل تقييمات الحلقة المباشرة (الختامية معها)
+// + الكبرى كل يوم (لو عندها) + التعاهد كل خميس (لو عندها). الأيام اللي لسا ما انسجّلت تُتجاهل.
+// يرجع null لو ما فيه أي كسر، وإلا أول كسر بالترتيب الزمني: { text, week, day }
+function eventFailure(s) {
+  const id = s.id, name = s.name;
+  const h = getStudentHalqaId(id), p = getStudentPeriod(id);
+  const hasKubra = getKubra(id).hasKubra;
+  const hasTaahud = getTaahud(id).hasTaahud && !isTaahudExcused(s);
+  const lastWeek = WEEK_NAMES.length - 1;
+  for (let w = 0; w <= lastWeek; w++) {
+    const wn = 'الأسبوع ' + WEEK_NAMES[w];
+    const sd = maqData[dk(w, id)] || {};
+    if (h && p) {
+      const liveKey = liveKeyFor(h, p, false);
+      const lv = getAttendVal(w, liveKey, name);
+      if (lv === 'absent' || lv === 'excused') return { text: 'غياب بالحلقة المباشرة — ' + wn, week: w, day: liveKey };
+      if (w > 0 && sd.rating && sd.rating !== '3') return { text: 'تقييم ' + (sd.rating === '1' ? 'نجمة' : 'نجمتين') + ' بالحلقة المباشرة — ' + wn, week: w, day: liveKey };
+    }
+    for (let d = 1; d <= 5; d++) {
+      const dl = ATTEND_DAYS[d].label;
+      const v = getAttendVal(w, d, name);
+      if (v === 'absent' || v === 'excused') return { text: 'غياب يوم ' + dl + ' — ' + wn, week: w, day: d };
+      if (v === 'miss') return { text: 'نقص يوم ' + dl + ' — ' + wn, week: w, day: d };
+      if (v === 'full' && !isNoChallengeDay(w, d)) return { text: 'إنجاز بدون تحدي يوم ' + dl + ' — ' + wn, week: w, day: d };
+      if (d <= 4 && hasKubra && getAttendVal(w, d, name + '_kubra') === 'miss') return { text: 'الكبرى ناقصة يوم ' + dl + ' — ' + wn, week: w, day: d };
+      if (d === 5 && hasTaahud && getAttendVal(w, 5, name + '_taahud') === 'miss') return { text: 'التعاهد ناقص يوم الخميس — ' + wn, week: w, day: d };
+    }
+    if (w === lastWeek && h && p) {
+      const closeKey = liveKeyFor(h, p, true);
+      const cv = getAttendVal(w, closeKey, name);
+      if (cv === 'absent' || cv === 'excused') return { text: 'غياب بالحلقة الختامية', week: w, day: closeKey };
+      if (sd.ratingClosing && sd.ratingClosing !== '3') return { text: 'تقييم ' + (sd.ratingClosing === '1' ? 'نجمة' : 'نجمتين') + ' بالحلقة الختامية', week: w, day: closeKey };
     }
   }
+  return null;
+}
 
-  // ♾️ مراجعة التعاهد — تُشترط كل أسبوع (خميس)
-  if (getTaahud(id).hasTaahud) {
-    if (getAttendVal(currentWeek, 5, s.name + '_taahud') === 'miss') return false;
+// تفعيل/إيقاف مشاركة طالبة (من زر البطاقة أو شاشة 🏆). التفعيل يرفض لو عندها كسر سابق. يرجع true لو تم
+function setEventParticipant(id, on) {
+  const stu = maqAllStudents.find(x => x.id === id);
+  if (!stu) return false;
+  const old = eventOutInfo(id);
+  if (on) {
+    const f = eventFailure(stu);
+    if (f) { showToast('ما تنطبق عليها شروط المسابقة: ' + f.text); return false; }
+    if (old && old.auto) setSecondaryAttendAlert(old.week, old.day, id, stu.name, 'event_removed', false);
+    eventParticipants[id] = true;
+  } else {
+    eventParticipants[id] = { out: true, auto: false, reason: 'سحبتِها بيدك', ts: Date.now() };
   }
-
+  saveEventParticipants();
+  updateEventBadge();
   return true;
 }
 
 function toggleEventParticipant(id) {
-  eventParticipants[id] = !eventParticipants[id];
-  saveEventParticipants();
+  setEventParticipant(id, !eventIsOn(id));
   renderCurriculumTab();
+  renderEventScreenIfOpen();
 }
 
-// تفحص كل الطالبات المفعّل عندهن زر الفعالية حاليًا، وتوقفه تلقائيًا لو فشلت الشروط هذا الأسبوع
-// (ما يعيد التفعيل تلقائيًا أبدًا — لازم تفعيل يدوي من جديد)
+// تفحص كل المشاركات المستمرة وتسحب اللي انكسر لها شرط (مع السبب والتاريخ)، وتعلّم المنسحبات تلقائيًا اللي زال سبب انسحابها
+// (ما ترجّع أي طالبة تلقائيًا أبدًا — الرجوع بيدك من شاشة 🏆)
 function recomputeEventStatus() {
+  if (!isEventAdmin() || !eventEnabled()) return;
   let changed = false;
   maqAllStudents.forEach(s => {
-    if (eventParticipants[s.id] && !eventConditionsPass(s.id)) {
-      eventParticipants[s.id] = false;
+    if (isFlexPath(s)) return;
+    const v = eventParticipants[s.id];
+    if (v === true) {
+      const f = eventFailure(s);
+      if (!f) return;
+      eventParticipants[s.id] = { out: true, auto: true, reason: f.text, week: f.week, day: f.day, ts: Date.now() };
+      setSecondaryAttendAlert(f.week, f.day, s.id, s.name, 'event_removed', true);
       changed = true;
-      setSecondaryAttendAlert(currentWeek, currentDay, s.id, s.name, 'event_removed', true);
+    } else if (v && v.out && v.auto) {
+      const fixed = !eventFailure(s);
+      if (!!v.fixed !== fixed) {
+        if (fixed) v.fixed = true; else delete v.fixed;
+        changed = true;
+      }
     }
   });
   if (changed) saveEventParticipants();
+  updateEventBadge();
+}
+
+function eventDateText(ts) {
+  const d = new Date(ts);
+  return toAr(d.getDate()) + '/' + toAr(d.getMonth() + 1);
+}
+
+// نقطة حمرا على 🏆 = عدد المنسحبات اللي زال سبب انسحابهن (تقدرين ترجّعينهن)
+function updateEventBadge() {
+  const dot = document.getElementById('eventTopCount');
+  if (!dot) return;
+  const n = maqAllStudents.filter(s => { const o = eventOutInfo(s.id); return o && o.auto && o.fixed; }).length;
+  if (n > 0) { dot.textContent = toAr(n); dot.style.display = 'inline-flex'; } else { dot.style.display = 'none'; }
+}
+
+// قائمة المسابقة (مستمرات + منسحبات بأسبابها وتواريخها) — للتقرير الأسبوعي وزر النسخ بالشاشة
+function buildEventListText() {
+  const byName = (a, b) => firstTwoWords(a.s.name).trim().localeCompare(firstTwoWords(b.s.name).trim(), 'ar');
+  const active = [], out = [];
+  maqAllStudents.forEach(s => {
+    if (isFlexPath(s) || s.active === false || s.withdrawn) return;
+    if (eventIsOn(s.id)) active.push({ s });
+    else { const o = eventOutInfo(s.id); if (o) out.push({ s, o }); }
+  });
+  active.sort(byName); out.sort(byName);
+  let t = `> مسابقة ${EMOJIS.event_lbl} ${EMOJIS.event || ''}\n\n✅ المستمرات (${toAr(active.length)})\n`;
+  active.forEach((x, i) => { t += `${toArabicNum(i + 1)}. ${firstTwoWords(x.s.name)}\n`; });
+  t += `\n❌ المنسحبات (${toAr(out.length)})\n`;
+  out.forEach((x, i) => { t += `${toArabicNum(i + 1)}. ${firstTwoWords(x.s.name)} — ${x.o.reason}${x.o.auto ? '' : ' (' + eventDateText(x.o.ts) + ')'}\n`; });
+  return { text: t, active, out };
+}
+
+function openEventScreen() {
+  document.getElementById('eventModal').classList.add('open');
+  renderEventScreen();
+}
+function closeEventScreen() { document.getElementById('eventModal').classList.remove('open'); }
+function renderEventScreenIfOpen() {
+  const m = document.getElementById('eventModal');
+  if (m && m.classList.contains('open')) renderEventScreen();
+}
+function eventScreenToggle(id, on) {
+  setEventParticipant(id, on);
+  renderCurriculumTab();
+  renderEventScreen();
+}
+function copyEventList() {
+  navigator.clipboard.writeText(buildEventListText().text).then(() => showToast('تم النسخ ✅'));
+}
+
+function renderEventScreen() {
+  const body = document.getElementById('eventModalBody');
+  const title = document.getElementById('eventModalTitle');
+  if (!eventEnabled()) {
+    title.textContent = '🏆 المسابقة';
+    body.innerHTML = '<div style="color:var(--muted);font-size:0.88rem;">اكتبي اسم المسابقة أول من ⚙️ الإعدادات (قسم المسابقة) وبعدها ترجعين هنا.</div>';
+    return;
+  }
+  title.textContent = `🏆 ${EMOJIS.event_lbl} ${EMOJIS.event || ''}`;
+  const list = buildEventListText();
+  const row = 'display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.84rem;';
+  const head = 'font-weight:800;color:var(--wine);font-size:0.9rem;margin:1rem 0 0.3rem;';
+  let html = '<button class="copy-btn" onclick="copyEventList()">نسخ القائمة 📋</button>';
+  html += `<div style="${head}">✅ المستمرات (${toAr(list.active.length)})</div>`;
+  html += list.active.map(x => `<div style="${row}"><span>${firstTwoWords(x.s.name)}</span></div>`).join('') || '<div style="color:var(--muted);font-size:0.82rem;">ما فيه مستمرات بعد</div>';
+  html += `<div style="${head}">❌ المنسحبات (${toAr(list.out.length)})</div>`;
+  html += list.out.map(x => `<div style="${row}">
+      <span><b>${firstTwoWords(x.s.name)}</b><br><span style="font-size:0.76rem;color:var(--muted);">${x.o.reason}${x.o.auto ? '' : ' — ' + eventDateText(x.o.ts)}</span>${x.o.fixed ? '<br><span style="font-size:0.76rem;color:#b3691f;font-weight:700;">🔔 سبب انسحابها تغيّر — تقدرين ترجّعينها</span>' : ''}</span>
+      <button class="copy-btn" onclick="eventScreenToggle(${x.s.id}, true)">رجّعيها</button>
+    </div>`).join('') || '<div style="color:var(--muted);font-size:0.82rem;">ما فيه منسحبات ✅</div>';
+  html += `<div style="${head}">👩‍🎓 اختيار المشاركات</div>`;
+  html += maqAllStudents
+    .filter(s => !isFlexPath(s) && s.active !== false && !s.withdrawn)
+    .sort((a, b) => firstTwoWords(a.name).trim().localeCompare(firstTwoWords(b.name).trim(), 'ar'))
+    .map(s => `<label style="${row}justify-content:flex-start;cursor:pointer;"><input type="checkbox" ${eventIsOn(s.id) ? 'checked' : ''} onchange="eventScreenToggle(${s.id}, this.checked)"><span>${firstTwoWords(s.name)}</span>${eventOutInfo(s.id) ? '<span style="font-size:0.72rem;color:var(--muted);">منسحبة</span>' : ''}</label>`).join('');
+  body.innerHTML = html;
+}
+
+// زر المسابقة ببطاقة الطالبة (حسابك أنتِ بس — الإخفاء عن غيرك بتنسيق event-admin-only)
+function eventCardButtonHTML(id) {
+  return '<div class="event-admin-only" style="text-align:left;margin-bottom:0.6rem;"><button class="toggle-kubra ' + (eventIsOn(id) ? 'on' : '') + '" onclick="event.stopPropagation();toggleEventParticipant(' + id + ')" id="evbtn_' + id + '">' + escapeHTML(EMOJIS.event_lbl) + '</button></div>';
 }
 
 function getKubra(id) {
@@ -7446,12 +7535,12 @@ function renderSatView() {
       +'<span class="maq-student-num">'+toAr(idx+1)+'</span>'
       +'<span class="maq-student-name">'+firstTwoWords(s.name)+'</span>'
         +(kb.hasKubra?'<span style="margin-right:auto;margin-left:0.3rem;">⭐</span>':'')
-        +((EMOJIS.event_lbl && EMOJIS.event_lbl.trim() && eventParticipants[s.id]) ? '<span style="margin-right:0.3rem;">'+(EMOJIS.event||'🔐')+'</span>' : '')
+        +((eventEnabled() && eventIsOn(s.id) && isEventAdmin()) ? '<span style="margin-right:0.3rem;">'+(EMOJIS.event||'🔐')+'</span>' : '')
         +'<span class="maq-card-chevron">'+(isOpen?'▲':'▼')+'</span>'
         +'</div>'
         +'<div class="maq-card-body" style="'+(isOpen?'':'display:none;')+'">'  
         +(function(){
-          var out = '';
+          var out = eventEnabled() ? eventCardButtonHTML(s.id) : '';
           var isClosing = liveClosingActive;
           function box(label, content) {
             return '<div class="maq-field-group" style="margin-bottom:0.5rem;">'
@@ -7648,8 +7737,6 @@ function renderMaqStudents() {
 
     const evalHTML  = buildDayEvalHTML(s.name, th.hasTaahud && !isTaahudExcused(s));
     const isOpen    = openMaqCardId === s.id;
-    const eventOn   = !!eventParticipants[s.id];
-    const showEventBtn = EMOJIS.event_lbl && EMOJIS.event_lbl.trim();
 
     card.innerHTML = `
       <div class="maq-student-head" onclick="toggleMaqCard(${s.id})" style="cursor:pointer;">
@@ -7657,16 +7744,12 @@ function renderMaqStudents() {
         <span class="maq-student-name">${firstTwoWords(s.name)}</span>
         ${kb.hasKubra ? `<span class="toggle-kubra on" style="pointer-events:none;">⭐</span>` : ''}
         ${th.hasTaahud ? `<span class="toggle-kubra on" style="pointer-events:none;">♾️</span>` : ''}
-        ${(showEventBtn && eventOn) ? `<span class="toggle-kubra on" style="pointer-events:none;">${EMOJIS.event || '🔐'}</span>` : ''}
+        ${(eventEnabled() && eventIsOn(s.id) && isEventAdmin()) ? `<span class="toggle-kubra on" style="pointer-events:none;">${EMOJIS.event || '🔐'}</span>` : ''}
         <span class="maq-card-chevron">${isOpen ? '▲' : '▼'}</span>
       </div>
 
       <div class="maq-card-body" style="${isOpen ? '' : 'display:none;'}">
-        <div style="text-align:left;margin-bottom:0.6rem;display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;">
-          ${showEventBtn ? `<button class="toggle-kubra ${eventOn ? 'on' : ''}" onclick="event.stopPropagation();toggleEventParticipant(${s.id})" id="evbtn_${s.id}">
-            ${EMOJIS.event_lbl}
-          </button>` : ''}
-        </div>
+        ${eventEnabled() ? eventCardButtonHTML(s.id) : ''}
 
         <div class="maq-field-group">
           <div class="maq-field-label" style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
@@ -13915,7 +13998,7 @@ async function runWaTaahudImportAnalysis() {
       return;
     }
 
-    const candidate = { stu, numbers: parsed.numbers, body: msg.body, sender: msg.sender, msgDate: msg.date };
+    const candidate = { stu, numbers: parsed.numbers, body: msg.body, sender: msg.sender };
     const prev = studentCandidates.get(stu.id);
     const existingDup = duplicateGroups.get(stu.id);
     if (existingDup) { existingDup.cards.push(candidate); return; }
@@ -14129,11 +14212,6 @@ function waCheckImportScope(rangeStart, dayKey) {
   return { computedWeek };
 }
 
-// شرط وقت المسابقة: المشاركات بالمسابقة عندهم 12 ساعة بس من بداية النطاق (بدل 24 ساعة للباقي) — الخميس مستثنى
-function waIsEventLate(stu, dayKey, rangeStart, msgDate) {
-  return dayKey !== 'thu' && !!eventParticipants[stu.id] && msgDate instanceof Date && msgDate > new Date(rangeStart.getTime() + 12 * 60 * 60 * 1000);
-}
-
 // قسم آخر الصفحة (إعلامي بس): معتمدة سابقًا + غايبات
 function waRenderImportFooter(alreadyCommitted, absentees) {
   const footerEl = document.getElementById('waImportFooterResults');
@@ -14312,7 +14390,7 @@ async function runWaImportAnalysis() {
     if (parsed.missingItems.length > 0) status = 'miss';
     else status = parsed.challengeDone ? 'challenge' : 'full';
 
-    const candidate = { stu, parsed, status, dayMatches, actualDayLabel, body: msg.body, sender: msg.sender, msgDate: msg.date };
+    const candidate = { stu, parsed, status, dayMatches, actualDayLabel, body: msg.body, sender: msg.sender };
 
     // ===== تعارض أسماء: نفس الطالبة انطابقت من مرسلين مختلفين — هذا مو تكرار، يحتاج قرارك اليدوي =====
     if (conflictedStudentIds.has(stu.id)) {
@@ -14374,7 +14452,7 @@ async function runWaImportAnalysis() {
   const alreadyCommitted = [];
   // نتحقق من البيانات الفعلية المحفوظة (مو ذاكرة مؤقتة) — لو الطالبة عندها تقييم مسجّل أصلاً بهذا اليوم/الأسبوع، معناته اعتُمدت قبل (يدوم حتى بعد إغلاق الصفحة)
   const checkDayIdx = WA_DAY_TO_INDEX[dayKey];
-  studentCandidates.forEach(({ stu, parsed, status, dayMatches, actualDayLabel, body, msgDate }) => {
+  studentCandidates.forEach(({ stu, parsed, status, dayMatches, actualDayLabel, body }) => {
     seenSet.add('s:' + stu.id);
     if (!dayMatches) {
       // عنوان البطاقة ما يطابق اليوم المطلوب — لو سبق اعتمدتيها (بيانات فعلية محفوظة)، نتخطاها بصمت بدل ما نسألك عليها من جديد
@@ -14391,13 +14469,11 @@ async function runWaImportAnalysis() {
       return;
     }
     const studentIsSplitKubra = studentHasKubraByName(stu.name);
-    const eventLate = waIsEventLate(stu, dayKey, rangeStart, msgDate);
     pendingReview.push({
       stu, status, parsed, body, dayKey,
       kubraApplicable: !!(studentIsSplitKubra && parsed.kubraLine),
       kubraDone: !!parsed.kubraDone,
       sourceTag: waSourceTag,
-      eventLate,
     });
     matched.push({ student: stu, missingItems: parsed.missingItems, kubraMissing: studentIsSplitKubra && parsed.kubraLine && !parsed.kubraDone, rawName: parsed.name });
   });
@@ -14521,7 +14597,7 @@ async function runWaImportAnalysis() {
 // ===== تبويب "لصق" بنافذة استيراد البطاقات اليومية =====
 // بدل رفع ملف المحادثة: تلصقين قائمة جاهزة (سطر لكل طالبة) وتدخل نفس قائمة المراجعة والاعتماد (نفس أزرار الاعتماد والتراجع وسجل الاعتمادات).
 // السطر الأول: اليوم | بداية النطاق (تاريخ ووقت)       مثال:  الأحد | 2026-11-08 20:00
-// باقي الأسطر: الاسم | الحالة | [كبرى: منجزة أو ناقصة] | [وقت إرسال البطاقة — للمشاركات بالمسابقة بس]
+// باقي الأسطر: الاسم | الحالة | [كبرى: منجزة أو ناقصة]
 // الحالة: كاملة — كاملة + تحدي — ناقصة: بند، بند — غايبة — راجعيها: ملاحظة
 
 // تبديل بين تبويب "استيراد" (ملف المحادثة) وتبويب "لصق" داخل نافذة استيراد البطاقات اليومية
@@ -14562,7 +14638,7 @@ function waParsePasteRow(line) {
   const afterColon = stateTxt.replace(/^[^:：]*[:：]?/, '').trim();
   const tail = parts.slice(2).join(' | ');
   const kubraMatch = normalizeForMatch2(tail).match(/كبري\s+(منجز|ناقص|غير)/);
-  const base = { name, kubra: kubraMatch ? (kubraMatch[1] === 'منجز' ? 'done' : 'miss') : null, time: waParsePasteDate(tail) };
+  const base = { name, kubra: kubraMatch ? (kubraMatch[1] === 'منجز' ? 'done' : 'miss') : null };
   if (/^غ[ايئ]+ب/.test(state)) return { ...base, kind: 'absent' };
   if (/^راجع/.test(state)) return { ...base, kind: 'review', note: afterColon };
   if (/^ناقص/.test(state)) return { ...base, kind: 'card', status: 'miss', items: afterColon.split(/[،,]/).map(x => x.trim()).filter(Boolean) };
@@ -14577,13 +14653,12 @@ function waPasteBody(row) {
 }
 
 // بطاقة مراجعة جاهزة من سطر ملصوق (نفس شكل بطاقات الاستيراد القديم)
-function waPasteReviewItem(stu, row, body, dayKey, rangeStart, sourceTag) {
+function waPasteReviewItem(stu, row, body, dayKey, sourceTag) {
   return {
     stu, status: row.status, body, dayKey,
     kubraApplicable: !!(row.kubra && studentHasKubraByName(stu.name)),
     kubraDone: row.kubra === 'done',
     sourceTag,
-    eventLate: waIsEventLate(stu, dayKey, rangeStart, row.time),
   };
 }
 
@@ -14617,7 +14692,7 @@ function runWaImportPasteApply() {
   const seenSet = waGetSeenSet(scopeKey);
 
   const pending = [], absentees = [], alreadyCommitted = [];
-  const needLook = [], unreadable = [], unmatched = [], duplicates = [], alreadyInQueue = [], noTime = [];
+  const needLook = [], unreadable = [], unmatched = [], duplicates = [], alreadyInQueue = [];
   const mentioned = new Set();
   let unknownCards = 0;
 
@@ -14630,7 +14705,7 @@ function runWaImportPasteApply() {
         // بطاقة باسم ما انربط بطالبة: تروح لقسم "أسماء غير معروفة" الموجود أصلًا، تختارين الطالبة وتنضاف للمراجعة
         window._waUnknownCache = (window._waUnknownCache || []).concat([{
           rawName: row.name, body: waPasteBody(row), sender: 'قائمة اللصق', dayKey, groupVal,
-          pasted: { status: row.status, kubra: row.kubra, timeMs: row.time ? row.time.getTime() : null, rangeStartMs: rangeStart.getTime(), sourceTag },
+          pasted: { status: row.status, kubra: row.kubra, sourceTag },
         }]);
         unknownCards++;
       } else {
@@ -14646,8 +14721,7 @@ function runWaImportPasteApply() {
     if (waIsAlreadyCommitted(stu.name, computedWeek, checkDayIdx)) { alreadyCommitted.push(stu); return; }
     if ((window._waPendingReview || []).some(it => it && !it.committed && it.stu.id === stu.id && it.dayKey === dayKey)) { alreadyInQueue.push(stu.name); return; }
     seenSet.add('s:' + stu.id);
-    pending.push(waPasteReviewItem(stu, row, waPasteBody(row), dayKey, rangeStart, sourceTag));
-    if (dayKey !== 'thu' && eventParticipants[stu.id] && !row.time) noTime.push(stu.name);
+    pending.push(waPasteReviewItem(stu, row, waPasteBody(row), dayKey, sourceTag));
   });
 
   // ===== الملخص: يتأكد إن كل طالبات المجموعة انحسبن، وينبّه على أي شي ما انقرا =====
@@ -14666,7 +14740,6 @@ function runWaImportPasteApply() {
     + listHtml('❓ أسطر ما فهمتها', '#c0392b', unreadable)
     + listHtml('❓ أسماء (غايبة/تحتاج نظرك) ما عرفت أي طالبة هي', '#c0392b', unmatched)
     + listHtml('👀 تحتاج نظرك', '#b3691f', needLook)
-    + listHtml('⏰ مشاركات بالمسابقة بدون وقت إرسال بالقائمة (ما انفحصت مهلتها)', '#b3691f', noTime)
     + listHtml('↩️ بطاقتها بقائمة المراجعة أصلًا وما أضفتها مرة ثانية', 'var(--muted)', alreadyInQueue)
     + listHtml('🔁 مكررة بالقائمة (أخذت أول سطر بس)', 'var(--muted)', duplicates);
 
@@ -14798,7 +14871,6 @@ function renderWaReviewQueue() {
     html += `<div id="waReviewCard_${i}" style="border:1px solid var(--border);border-radius:10px;padding:0.6rem;margin-bottom:0.6rem;background:var(--surface2);">
       <div style="font-size:0.68rem;color:var(--accent);font-weight:700;margin-bottom:0.2rem;">📍 ${item.sourceTag || ''}</div>
       <div style="font-weight:700;color:var(--wine);margin-bottom:0.3rem;">${item.stu.name}</div>
-      ${item.eventLate ? `<div style="font-size:0.72rem;color:#c0392b;font-weight:700;margin-bottom:0.3rem;">⏰ وصلت بعد مهلة المسابقة (12 ساعة) — راح تنسحب من المسابقة تلقائيًا بعد الاعتماد، وبطاقتها تُحفظ عادي</div>` : ''}
       <div style="font-size:0.72rem;color:var(--muted);margin-bottom:0.2rem;">📋 مقرر اليوم:</div>
       <div style="background:#fff7e6;border-radius:8px;padding:0.5rem;font-size:0.75rem;color:var(--ink);margin-bottom:0.4rem;">${planText || '— ما فيه مقرر مسجّل لهذا اليوم —'}</div>
       <div style="font-size:0.72rem;color:var(--muted);margin-bottom:0.2rem;">💬 رسالتها:</div>
@@ -14872,12 +14944,6 @@ function commitWaReviewCard(i) {
   item.committed = true;
   showToast('تم اعتماد ' + item.stu.name + ' ✅');
   waSaveCaches();
-  // انسحاب تلقائي من المسابقة لو البطاقة وصلت بعد مهلة الـ12 ساعة الخاصة بالمشاركات
-  if (item.eventLate && eventParticipants[item.stu.id]) {
-    eventParticipants[item.stu.id] = false;
-    saveEventParticipants();
-    setSecondaryAttendAlert(currentWeek, currentDay, item.stu.id, item.stu.name, 'event_removed', true);
-  }
   // ===== تسجيل العملية بسجل الاعتمادات (للتراجع الحقيقي لاحقًا) =====
   waDailyApprovalLog.push({
     id: 'wdl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
@@ -14909,10 +14975,8 @@ function commitAllWaReviewCards() {
   const queue = window._waPendingReview || [];
   const indexes = queue.map((it, i) => (it && !it.committed) ? i : -1).filter(i => i !== -1);
   if (!indexes.length) return;
-  const lateCount = indexes.filter(i => queue[i].eventLate).length;
   showConfirmModal('اعتمدي الكل',
-    `<div>راح تنعتمد ${toAr(indexes.length)} بطاقة بحالاتها الظاهرة قدامك.</div>`
-    + (lateCount ? `<div style="margin-top:0.5rem;color:#c0392b;font-weight:700;">⏰ ${toAr(lateCount)} منهن وصلت بعد مهلة المسابقة، وراح تنسحب من المسابقة تلقائيًا.</div>` : ''),
+    `<div>راح تنعتمد ${toAr(indexes.length)} بطاقة بحالاتها الظاهرة قدامك.</div>`,
     () => indexes.forEach(i => commitWaReviewCard(i)));
 }
 
@@ -15006,7 +15070,7 @@ function resolveWaUnknown(idx, dayKey) {
   if (item.pasted) {
     // بطاقة جاية من تبويب اللصق: حالتها محفوظة جاهزة (ما فيه نص رسالة ينقرا)
     const p = item.pasted;
-    reviewItem = waPasteReviewItem(stu, { status: p.status, kubra: p.kubra, time: p.timeMs ? new Date(p.timeMs) : null }, item.body, dayKey, new Date(p.rangeStartMs), p.sourceTag);
+    reviewItem = waPasteReviewItem(stu, { status: p.status, kubra: p.kubra }, item.body, dayKey, p.sourceTag);
   } else {
     const parsed = parseWaDailyCard(item.body, dayKey);
     if (!parsed) return;
