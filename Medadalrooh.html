@@ -162,6 +162,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjr-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
   .tjr-top .tjm-h { margin-bottom: 0; }
   .tjr-copy { width: 34px; height: 34px; border-radius: 50%; border: none; background: #FBEBB5; font-size: 1rem; cursor: pointer; padding: 0; }
+  .tj-nm { display: flex; align-items: center; gap: 0.5rem; }
+  .tj-nm span { font-size: 0.72rem; color: var(--muted); }
+  .tj-nm button { font-size: 0.75rem; padding: 0.3rem 0.7rem; border-radius: 16px; border: 1.5px solid #E8CD7A; background: transparent; color: var(--ink); cursor: pointer; font-family: inherit; }
+  .tj-nm button.on { background: #FBEBB5; color: #4A3F1E; font-weight: 800; }
   .tj-wkrow { display: flex; gap: 0.25rem; margin-bottom: 0.8rem; }
   .tj-wkrow button { flex: 1; min-width: 0; padding: 0.25rem 0; border: 1px solid #F5EAC0; background: #FFF8E1; border-radius: 9px; font-family: inherit; font-size: 0.7rem; color: #8F8157; cursor: pointer; white-space: nowrap; }
   .tj-wkrow button.on { background: #FBEBB5; border-color: #E8CD7A; color: #4A3F1E; font-weight: 800; }
@@ -2606,6 +2610,15 @@ function tjRegOf(s) {
 function tjSortStudents() {
   tjStudents.sort((a, b) => tjRegOf(a).localeCompare(tjRegOf(b)) || a.id - b.id);
 }
+// الاسم الثنائي الظاهر: اسم + أب (أول اسمين، الافتراضي) أو اسم + لقب (الأول مع الأخير)
+function tjDisplayName(s) {
+  const parts = String(s.name || '').trim().split(/\s+/);
+  if (s.nameStyle === 'laqab' && parts.length >= 2) return parts[0] + ' ' + parts[parts.length - 1];
+  return parts.slice(0, 2).join(' ');
+}
+function tjPickStyle(btn) {
+  btn.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+}
 function tjRegSelects(prefix, iso) {
   const p = getDateParts(iso);
   const y0 = new Date().getFullYear();
@@ -2731,7 +2744,7 @@ function tjRepGroups() {
     const code = tjCodes.map[s.id] && tjCodes.map[s.id].code;
     if (!code) return;
     const sub = TJ_REP_SUBS[code];
-    const name = firstTwoWords(s.name);
+    const name = tjDisplayName(s);
     if (!sub || sub.status !== 'submitted') { wait.push(name); return; }
     const graded = sub.graded_at && (!sub.edited_at || sub.graded_at >= sub.edited_at);
     if (!graded) { review.push(name); return; }
@@ -2817,6 +2830,7 @@ function tjSaveEdit(id) {
   s.age = document.getElementById('tjEditAge').value.trim();
   s.level = document.getElementById('tjEditLevel').value;
   s.reg = tjRegRead('tjEditReg');
+  s.nameStyle = document.querySelector('#tjEditStyle .on').dataset.style;
   tjSortStudents();
   tjEditId = null;
   tjSave();
@@ -2849,6 +2863,10 @@ function renderTajweedStudents() {
         <input class="form-input" id="tjEditAge" value="${tjEsc(s.age)}" placeholder="العمر (بالسنوات)" inputmode="numeric">
         <select class="form-input" id="tjEditLevel">${tjLevelOptions(s.level)}</select>
         <div>${tjRegSelects('tjEditReg', tjRegOf(s))}</div>
+        <div class="tj-nm" id="tjEditStyle"><span>تظهر باسم:</span>
+          <button type="button" data-style="ab" class="${s.nameStyle === 'laqab' ? '' : 'on'}" onclick="tjPickStyle(this)">اسم + أب</button>
+          <button type="button" data-style="laqab" class="${s.nameStyle === 'laqab' ? 'on' : ''}" onclick="tjPickStyle(this)">اسم + لقب</button>
+        </div>
         <div class="tj-form-btns">
           <button class="add-btn" onclick="tjSaveEdit(${s.id})">حفظ</button>
           <button class="add-btn tj-cancel" onclick="tjCancelEdit()">إلغاء</button>
@@ -11779,7 +11797,7 @@ function tjcRender() {
   if (tjcFilter === 'paid') list = paid;
   if (tjcFilter === 'pending') list = unpaid;
   if (tjcFilter === 'kafala') list = free;
-  list = list.map(c => ({ ...c, name: firstTwoWords(byId.get(c.id).name) }))
+  list = list.map(c => ({ ...c, name: tjDisplayName(byId.get(c.id)) }))
              .sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
 
   const el = tjc('hasibStudentList');
@@ -12171,7 +12189,7 @@ function tjBuildPages() {
   tjStudents.forEach(s => {
     const e = tjCodes.map[s.id];
     if (!e || !s.name) return;
-    const payload = { v: 1, ready: true, name: s.name, display: firstTwoWords(s.name), first: tjFirstName(s.name), level: s.level || '', start: tjStartFor(s.level) };
+    const payload = { v: 1, ready: true, name: s.name, display: tjDisplayName(s), first: tjFirstName(s.name), level: s.level || '', start: tjStartFor(s.level) };
     for (let w = 1; w <= TJF_ORD.length; w++) {
       const g = tjGradesFor(s.id, w);
       if (g) (payload.grades = payload.grades || {})[w] = g;
@@ -12210,7 +12228,7 @@ function tjCopyMessage(id) {
   const parts = tjCodeParts(e);
   const msg = `السلام عليكم ورحمة الله وبركاته 🤍\n\nأهلًا ${tjFirstName(s.name)}، صفحتكِ في بوابة طالبات مداد التجويد أصبحت جاهزة 🌿\n\n🔗 رابط البوابة: ${PORTAL_URL}\n\nطريقة الدخول:\nاختاري (بوابة الطالبات) ثم (مداد التجويد).\n\n👤 اسم المستخدم: ${parts.user}\n🔑 كلمة المرور: ${parts.pass}\n\nاحتفظي ببيانات الدخول، واحتفظي برابط البوابة للرجوع إليه خلال الدورة 🤍`;
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(msg).then(() => showToast('✅ تم نسخ رسالة ' + firstTwoWords(s.name))).catch(() => { prompt('انسخي الرسالة:', msg); });
+    navigator.clipboard.writeText(msg).then(() => showToast('✅ تم نسخ رسالة ' + tjDisplayName(s))).catch(() => { prompt('انسخي الرسالة:', msg); });
   } else {
     prompt('انسخي الرسالة:', msg);
   }
@@ -12372,7 +12390,7 @@ function tjfRender() {
     const done = sub && sub.status === 'submitted';
     const open = tjfOpenId === s.id && done;
     const [cls, label] = tjfStatus(sub);
-    let c = `<div class="tjf-card"><div class="tjf-top${done ? ' tjf-tap' : ''}"${done ? ` onclick="tjfToggle(${s.id})"` : ''}><span>${tjEsc(s.name)}</span><span class="tjf-chip${cls ? ' ' + cls : ''}">${label}</span></div>`;
+    let c = `<div class="tjf-card"><div class="tjf-top${done ? ' tjf-tap' : ''}"${done ? ` onclick="tjfToggle(${s.id})"` : ''}><span>${tjEsc(tjDisplayName(s))}</span><span class="tjf-chip${cls ? ' ' + cls : ''}">${label}</span></div>`;
     c += '<div class="tjf-row">' + TJF_ATT.map(([k, l]) => `<button class="tjf-b${r.att === k ? ' on' : ''}" onclick="tjfSetAtt(${s.id},'${k}')">${l}</button>`).join('') + (r.att === 'live' ? `<button class="tjf-b${r.part ? ' on' : ''}" onclick="tjfTogglePart(${s.id})">✋</button>` : '') + '</div>';
     if (done) {
       if (open) {
