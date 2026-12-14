@@ -160,6 +160,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjm-in input { display: block; width: 100%; box-sizing: border-box; padding: 0.45rem 2.4rem 0.45rem 0.7rem; border: 1px solid #F5EAC0; border-radius: 12px; background: #FFF8E1; color: var(--ink); font-family: inherit; font-size: 0.8rem; direction: rtl; text-align: right; }
   .tjm-in input.bad { border-color: #D9534F; }
   .tjm-in input.saved { border-color: #5CB85C; }
+  .tjr-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
+  .tjr-top .tjm-h { margin-bottom: 0; }
+  .tjr-copy { width: 34px; height: 34px; border-radius: 50%; border: none; background: #FBEBB5; font-size: 1rem; cursor: pointer; padding: 0; }
+  .tjr-wk { display: flex; gap: 0.25rem; margin-bottom: 0.8rem; }
+  .tjr-wk button { flex: 1; min-width: 0; padding: 0.25rem 0; border: 1px solid #F5EAC0; background: #FFF8E1; border-radius: 9px; font-family: inherit; font-size: 0.7rem; color: #8F8157; cursor: pointer; white-space: nowrap; }
+  .tjr-wk button.on { background: #FBEBB5; border-color: #E8CD7A; color: #4A3F1E; font-weight: 800; }
+  .tjr-alert { background: #FDE8CC; color: #B5651D; border-radius: 10px; padding: 0.4rem 0.65rem; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.6rem; }
+  .tjr-sec { font-weight: 800; font-size: 0.8rem; color: #4A3F1E; margin: 0.6rem 0 0.35rem; }
+  .tjr-row { display: flex; gap: 0.4rem; font-size: 0.8rem; color: var(--ink); padding: 0.15rem 0; }
+  .tjr-row span:first-child { color: #8F8157; min-width: 1.3rem; }
   #tajweed .tjf-wk.on { background: #FBEBB5; border-color: #E8CD7A; color: #4A3F1E; font-weight: 800; }
   #tajweed .tjf-chip { font-size: 0.72rem; font-weight: 800; padding: 0.1rem 0.65rem; border-radius: 9px; background: #F5EAC0; color: #8F8157; }
   #tajweed .tjf-chip.red { background: #FBE0DC; color: #B3402F; }
@@ -1511,6 +1521,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <div class="tj-count-ic">👥</div>
     </div>
     <div class="tjm-card" id="tjMeetCard"></div>
+    <div class="tjm-card" id="tjRepCard"></div>
   </div>
 
   <div class="tj-panel" id="tjPanel_students">
@@ -1520,6 +1531,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
         <input class="form-input" id="tjNewName" placeholder="الاسم *" onkeydown="if(event.key==='Enter') tjAddStudent()">
         <input class="form-input" id="tjNewAge" placeholder="العمر (بالسنوات)" inputmode="numeric">
         <select class="form-input" id="tjNewLevel"></select>
+        <div id="tjNewRegBox"></div>
         <div class="tj-form-btns">
           <button class="add-btn" onclick="tjAddStudent()">حفظ</button>
           <button class="add-btn tj-cancel" onclick="tjToggleAdd()">إلغاء</button>
@@ -2583,6 +2595,32 @@ function tjLoad() {
     const l = JSON.parse(localStorage.getItem(TJ_KEY));
     tjStudents = Array.isArray(l) ? l : [];
   } catch (e) { tjStudents = []; }
+  tjSortStudents();
+}
+// تاريخ التسجيل يحدد ترتيب الطالبات؛ والطالبة القديمة بدون تاريخ يؤخذ تاريخها من وقت إضافتها
+function tjIsoOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function tjRegOf(s) {
+  if (s.reg) return s.reg;
+  const d = new Date(Number(s.id));
+  return isNaN(d.getTime()) ? '' : tjIsoOf(d);
+}
+function tjSortStudents() {
+  tjStudents.sort((a, b) => tjRegOf(a).localeCompare(tjRegOf(b)) || a.id - b.id);
+}
+function tjRegSelects(prefix, iso) {
+  const p = getDateParts(iso);
+  const y0 = new Date().getFullYear();
+  let d = '', m = '', y = '';
+  for (let i = 1; i <= 31; i++) d += `<option value="${i}"${p.d === i ? ' selected' : ''}>${toAr(i)}</option>`;
+  TJS_MONTHS.forEach((n, i) => { m += `<option value="${i + 1}"${p.m === i + 1 ? ' selected' : ''}>${n}</option>`; });
+  for (let i = y0 - 1; i <= y0 + 1; i++) y += `<option value="${i}"${p.y === String(i) ? ' selected' : ''}>${toAr(i)}</option>`;
+  return `<span class="sched-date-label" style="padding:0 0 0.2rem">تاريخ التسجيل</span><div class="sched-date-selects" style="padding:0"><select id="${prefix}_d" class="sched-date-select">${d}</select><select id="${prefix}_m" class="sched-date-select sched-month-select">${m}</select><select id="${prefix}_y" class="sched-date-select sched-year-select">${y}</select></div>`;
+}
+function tjRegRead(prefix) {
+  const g = k => parseInt(document.getElementById(prefix + '_' + k).value, 10);
+  const y = g('y'), m = g('m');
+  const d = Math.min(g('d'), new Date(y, m, 0).getDate());
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
 }
 function tjSave() {
   localStorage.setItem(TJ_KEY, JSON.stringify(tjStudents));
@@ -2619,6 +2657,8 @@ function renderTajweedHome() {
   document.getElementById('tjStudentCount').textContent = toAr(tjStudents.length);
   tjMeetRender();
   tjMeetLoad();
+  tjRepRender();
+  tjRepLoad();
 }
 
 // تسجيل اللقاء: رابط درايف لكل أسبوع (١–٥)، يتحفظ تلقائيًا، والقاعدة تسلّمه للطالبة داخل مدته فقط
@@ -2655,12 +2695,86 @@ function tjMeetInput(el, wk) {
   }, 800);
 }
 
+// تقرير الواجب: أسماء من سلّمن واعتُمد رصدهن، وأسماء من بانتظار التسليم أو التعديل (للنسخ في المجموعة)
+let TJ_REP_WEEK = 0;     // 0 = تلقائي: آخر أسبوع انفتح واجبه
+let TJ_REP_SUBS = {};    // الرمز -> التسليم للأسبوع المعروض
+let TJ_REP_OK = false;   // وصلت التسليمات للأسبوع المعروض
+function tjRepWeek() { return TJ_REP_WEEK || tjRepDefaultWeek(); }
+function tjRepDefaultWeek() {
+  const st = tjStartFor((tjStudents[0] && tjStudents[0].level) || TJ_LEVELS[0]);
+  if (!st) return 1;
+  const [y, m, d] = st.split('-').map(Number);
+  const n = new Date();
+  const days = Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(y, m - 1, d)) / 86400000);
+  return Math.min(5, Math.max(1, Math.floor((days - 1) / 7) + 1));
+}
+function tjRepSetWeek(n) { TJ_REP_WEEK = n; TJ_REP_SUBS = {}; TJ_REP_OK = false; tjRepRender(); tjRepLoad(); }
+async function tjRepLoad() {
+  const wk = tjRepWeek();
+  try {
+    const { data, error } = await supabaseClient.from('tajweed_submissions').select('code,status,edit_used,edited_at,graded_at,graded').eq('week', wk);
+    if (error || wk !== tjRepWeek()) return;
+    TJ_REP_SUBS = {}; (data || []).forEach(x => { TJ_REP_SUBS[x.code] = x; });
+    TJ_REP_OK = true;
+  } catch (e) { return; }
+  if (tajweedView === 'home') tjRepRender();
+}
+// done: سلّمت واعتُمد رصدها | wait: ما سلّمت أو رصدتيها وطلبتي تعديل ولسه | review: سلّمت وما رصدتيها بعد (تنبيه فقط)
+function tjRepGroups() {
+  tjLoadCodes();
+  const done = [], wait = [], review = [];
+  tjStudents.forEach(s => {
+    const code = tjCodes.map[s.id] && tjCodes.map[s.id].code;
+    if (!code) return;
+    const sub = TJ_REP_SUBS[code];
+    const name = firstTwoWords(s.name);
+    if (!sub || sub.status !== 'submitted') { wait.push(name); return; }
+    const graded = sub.graded_at && (!sub.edited_at || sub.graded_at >= sub.edited_at);
+    if (!graded) { review.push(name); return; }
+    const marks = (sub.graded && sub.graded.marks) || {};
+    (!sub.edit_used && Object.values(marks).some(v => v !== 'ok') ? wait : done).push(name);
+  });
+  const ar = (a, b) => a.localeCompare(b, 'ar');
+  return { done: done.sort(ar), wait: wait.sort(ar), review: review.sort(ar) };
+}
+function tjRepList(title, names) {
+  if (!names.length) return '';
+  return `<div class="tjr-sec">${title}</div>` + names.map((n, i) => `<div class="tjr-row"><span>${toAr(i + 1)}.</span><span>${tjEsc(n)}</span></div>`).join('');
+}
+function tjRepRender() {
+  const el = document.getElementById('tjRepCard');
+  if (!el) return;
+  const wk = tjRepWeek();
+  let h = '<div class="tjr-top"><div class="tjm-h">تقرير الواجب 📝</div><button class="tjr-copy" onclick="tjRepCopy()" aria-label="نسخ التقرير">📋</button></div>';
+  h += '<div class="tjr-wk">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjRepSetWeek(${i + 1})">${l}</button>`).join('') + '</div>';
+  if (TJ_REP_OK) {
+    const g = tjRepGroups();
+    if (g.review.length) h += `<div class="tjr-alert">🔔 لم تُرصد بعد (${toAr(g.review.length)}): ${g.review.map(tjEsc).join('، ')}</div>`;
+    h += tjRepList('✅ تم التسليم والاعتماد', g.done) + tjRepList('⚠️ بانتظار التسليم أو التعديل', g.wait);
+  }
+  el.innerHTML = h;
+}
+function tjRepCopy() {
+  if (!TJ_REP_OK) return;
+  const g = tjRepGroups();
+  const sec = (t, a) => a.length ? `*${t}*\n` + a.map((n, i) => `${toAr(i + 1)}. ${n}`).join('\n') : '';
+  const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [sec('✅ تم التسليم والاعتماد', g.done), sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast('✅ تم نسخ التقرير')).catch(() => { prompt('انسخي التقرير:', text); });
+  } else {
+    prompt('انسخي التقرير:', text);
+  }
+}
+setInterval(() => { if (tajweedView === 'home' && !document.hidden) tjRepLoad(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && tajweedView === 'home') tjRepLoad(); });
+
 function tjToggleAdd() {
   const form = document.getElementById('tjAddForm');
   const open = form.style.display !== 'none';
   form.style.display = open ? 'none' : 'block';
   if (!open) {
     document.getElementById('tjNewLevel').innerHTML = tjLevelOptions(TJ_LEVELS[0]);
+    document.getElementById('tjNewRegBox').innerHTML = tjRegSelects('tjNewReg', tjIsoOf(new Date()));
     document.getElementById('tjNewName').focus();
   }
 }
@@ -2672,13 +2786,14 @@ function tjAddStudent() {
   const newId = Date.now();
   tjCalc.push({ id: newId, pay: 'pending' });
   tjcSave();
-  tjMakeCode(newId, nameEl.value.trim());
   tjStudents.push({
     id: newId,
     name,
     age: document.getElementById('tjNewAge').value.trim(),
-    level: document.getElementById('tjNewLevel').value || TJ_LEVELS[0]
+    level: document.getElementById('tjNewLevel').value || TJ_LEVELS[0],
+    reg: tjRegRead('tjNewReg')
   });
+  tjSortStudents();
   nameEl.value = '';
   document.getElementById('tjNewAge').value = '';
   document.getElementById('tjAddForm').style.display = 'none';
@@ -2697,6 +2812,8 @@ function tjSaveEdit(id) {
   s.name = name;
   s.age = document.getElementById('tjEditAge').value.trim();
   s.level = document.getElementById('tjEditLevel').value;
+  s.reg = tjRegRead('tjEditReg');
+  tjSortStudents();
   tjEditId = null;
   tjSave();
   tjSchedulePublish();
@@ -2727,6 +2844,7 @@ function renderTajweedStudents() {
         <input class="form-input" id="tjEditName" value="${tjEsc(s.name)}" onkeydown="if(event.key==='Enter') tjSaveEdit(${s.id})">
         <input class="form-input" id="tjEditAge" value="${tjEsc(s.age)}" placeholder="العمر (بالسنوات)" inputmode="numeric">
         <select class="form-input" id="tjEditLevel">${tjLevelOptions(s.level)}</select>
+        <div>${tjRegSelects('tjEditReg', tjRegOf(s))}</div>
         <div class="tj-form-btns">
           <button class="add-btn" onclick="tjSaveEdit(${s.id})">حفظ</button>
           <button class="add-btn tj-cancel" onclick="tjCancelEdit()">إلغاء</button>
@@ -11575,7 +11693,12 @@ function tjcObligTotalOMR() {
 function tjcTogglePaySel(id) { tjc('paysel_' + id).classList.toggle('open'); }
 function tjcChangePay(id, val) {
   const c = tjCalc.find(x => x.id === id);
-  if (c && val) { c.pay = val; tjcSave(); tjcRender(); showToast('تم التحديث ✅'); }
+  if (c && val) {
+    c.pay = val; tjcSave();
+    const s = tjStudents.find(x => x.id === id);
+    if (val !== 'pending' && s && !tjCodes.map[id]) { tjMakeCode(id, s.name); tjSchedulePublish(); renderTajweedStudents(); }
+    tjcRender(); showToast('تم التحديث ✅');
+  }
 }
 function tjcAddStudent(id) {
   if (!tjStudents.some(s => s.id === id) || tjCalc.some(c => c.id === id)) return;
@@ -12024,10 +12147,11 @@ function tjMakeCode(id, name) {
   tjCodes.map[id] = { seq, ini, code };
   tjSaveCodes();
 }
-// طالبات سبق إضافتهن بدون رمز
+// الرمز ينصدر للطالبة لما تُضبط في الحاسبة مدفوعة أو مجانية؛ هنا نكمل اللي ضُبطت قبل ما ينصدر لها
 function tjEnsureCodes() {
   tjLoadCodes();
-  const missing = tjStudents.filter(s => !tjCodes.map[s.id]);
+  const settled = new Set(tjCalc.filter(c => c.pay !== 'pending').map(c => c.id));
+  const missing = tjStudents.filter(s => settled.has(s.id) && !tjCodes.map[s.id]);
   missing.forEach(s => tjMakeCode(s.id, s.name));
   return missing.length > 0;
 }
