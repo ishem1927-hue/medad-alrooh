@@ -162,6 +162,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjr-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
   .tjr-top .tjm-h { margin-bottom: 0; }
   .tjr-copy { width: 34px; height: 34px; border-radius: 50%; border: none; background: #FBEBB5; font-size: 1rem; cursor: pointer; padding: 0; }
+  .tj-edit-on { background: #FBEBB5; }
   .tj-nm { display: flex; align-items: center; gap: 0.5rem; }
   .tj-nm span { font-size: 0.72rem; color: var(--muted); }
   .tj-nm button { font-size: 0.75rem; padding: 0.3rem 0.7rem; border-radius: 16px; border: 1.5px solid #E8CD7A; background: transparent; color: var(--ink); cursor: pointer; font-family: inherit; }
@@ -2616,8 +2617,9 @@ function tjDisplayName(s) {
   if (s.nameStyle === 'laqab' && parts.length >= 2) return parts[0] + ' ' + parts[parts.length - 1];
   return parts.slice(0, 2).join(' ');
 }
-function tjPickStyle(btn) {
+function tjPickStyle(btn, id) {
   btn.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+  tjAutoSave(id);
 }
 function tjRegSelects(prefix, iso) {
   const p = getDateParts(iso);
@@ -2820,22 +2822,26 @@ function tjAddStudent() {
 }
 
 function tjStartEdit(id) { tjEditId = id; renderTajweedStudents(); }
-function tjCancelEdit() { tjEditId = null; renderTajweedStudents(); }
-function tjSaveEdit(id) {
+function tjCloseEdit(id) {
+  tjAutoSave(id);
+  tjSortStudents();
+  tjEditId = null;
+  tjSave();
+  renderTajweedStudents();
+}
+// حفظ تلقائي: أي تغيير بالنموذج ينحفظ فورًا (الاسم الفاضي ما ينحفظ)
+function tjAutoSave(id) {
   const s = tjStudents.find(x => x.id === id);
-  if (!s) return;
-  const name = document.getElementById('tjEditName').value.trim();
-  if (!name) { document.getElementById('tjEditName').focus(); return; }
-  s.name = name;
+  const nm = document.getElementById('tjEditName');
+  if (!s || !nm) return;
+  const name = nm.value.trim();
+  if (name) s.name = name;
   s.age = document.getElementById('tjEditAge').value.trim();
   s.level = document.getElementById('tjEditLevel').value;
   s.reg = tjRegRead('tjEditReg');
   s.nameStyle = document.querySelector('#tjEditStyle .on').dataset.style;
-  tjSortStudents();
-  tjEditId = null;
   tjSave();
   tjSchedulePublish();
-  renderTajweedStudents();
 }
 function tjDeleteStudent(id) {
   const s = tjStudents.find(x => x.id === id);
@@ -2858,18 +2864,20 @@ function renderTajweedStudents() {
   if (!tjStudents.length) { el.innerHTML = '<div class="tj-empty">ما فيه طالبات بعد</div>'; return; }
   el.innerHTML = tjStudents.map((s, i) => {
     if (s.id === tjEditId) {
-      return `<div class="student-card"><div class="tj-card-form">
-        <input class="form-input" id="tjEditName" value="${tjEsc(s.name)}" onkeydown="if(event.key==='Enter') tjSaveEdit(${s.id})">
+      return `<div class="student-card">
+      <div class="sc-head">
+        <span class="sc-num">${toAr(i + 1)}</span>
+        <div class="sc-name">${tjEsc(s.name)}</div>
+        <div class="sc-acts"><button class="sc-act tj-edit-on" onclick="tjCloseEdit(${s.id})">✏️</button></div>
+      </div>
+      <div class="tj-card-form" onchange="tjAutoSave(${s.id})">
+        <input class="form-input" id="tjEditName" value="${tjEsc(s.name)}" onkeydown="if(event.key==='Enter') this.blur()">
         <input class="form-input" id="tjEditAge" value="${tjEsc(s.age)}" placeholder="العمر (بالسنوات)" inputmode="numeric">
         <select class="form-input" id="tjEditLevel">${tjLevelOptions(s.level)}</select>
         <div>${tjRegSelects('tjEditReg', tjRegOf(s))}</div>
         <div class="tj-nm" id="tjEditStyle"><span>تظهر باسم:</span>
-          <button type="button" data-style="ab" class="${s.nameStyle === 'laqab' ? '' : 'on'}" onclick="tjPickStyle(this)">اسم + أب</button>
-          <button type="button" data-style="laqab" class="${s.nameStyle === 'laqab' ? 'on' : ''}" onclick="tjPickStyle(this)">اسم + لقب</button>
-        </div>
-        <div class="tj-form-btns">
-          <button class="add-btn" onclick="tjSaveEdit(${s.id})">حفظ</button>
-          <button class="add-btn tj-cancel" onclick="tjCancelEdit()">إلغاء</button>
+          <button type="button" data-style="ab" class="${s.nameStyle === 'laqab' ? '' : 'on'}" onclick="tjPickStyle(this, ${s.id})">اسم + أب</button>
+          <button type="button" data-style="laqab" class="${s.nameStyle === 'laqab' ? 'on' : ''}" onclick="tjPickStyle(this, ${s.id})">اسم + لقب</button>
         </div></div></div>`;
     }
     return `<div class="student-card">
