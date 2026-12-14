@@ -154,7 +154,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjm-h { font-weight: 800; font-size: 0.95rem; color: var(--ink); margin-bottom: 0.7rem; }
   .tjm-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
   .tjm-row:last-child { margin-bottom: 0; }
-  .tjm-lb { flex: 0 0 3.6rem; text-align: center; padding: 0.3rem 0; border-radius: 9px; background: #FBEBB5; border: 1px solid #E8CD7A; font-weight: 800; font-size: 0.75rem; color: var(--ink); }
   .tjm-in { position: relative; flex: 1; }
   .tjm-in i { position: absolute; right: 0.8rem; top: 50%; transform: translateY(-50%); font-style: normal; pointer-events: none; }
   .tjm-in input { display: block; width: 100%; box-sizing: border-box; padding: 0.45rem 2.4rem 0.45rem 0.7rem; border: 1px solid #F5EAC0; border-radius: 12px; background: #FFF8E1; color: var(--ink); font-family: inherit; font-size: 0.8rem; direction: rtl; text-align: right; }
@@ -163,9 +162,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjr-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
   .tjr-top .tjm-h { margin-bottom: 0; }
   .tjr-copy { width: 34px; height: 34px; border-radius: 50%; border: none; background: #FBEBB5; font-size: 1rem; cursor: pointer; padding: 0; }
-  .tjr-wk { display: flex; gap: 0.25rem; margin-bottom: 0.8rem; }
-  .tjr-wk button { flex: 1; min-width: 0; padding: 0.25rem 0; border: 1px solid #F5EAC0; background: #FFF8E1; border-radius: 9px; font-family: inherit; font-size: 0.7rem; color: #8F8157; cursor: pointer; white-space: nowrap; }
-  .tjr-wk button.on { background: #FBEBB5; border-color: #E8CD7A; color: #4A3F1E; font-weight: 800; }
+  .tj-wkrow { display: flex; gap: 0.25rem; margin-bottom: 0.8rem; }
+  .tj-wkrow button { flex: 1; min-width: 0; padding: 0.25rem 0; border: 1px solid #F5EAC0; background: #FFF8E1; border-radius: 9px; font-family: inherit; font-size: 0.7rem; color: #8F8157; cursor: pointer; white-space: nowrap; }
+  .tj-wkrow button.on { background: #FBEBB5; border-color: #E8CD7A; color: #4A3F1E; font-weight: 800; }
   .tjr-alert { background: #FDE8CC; color: #B5651D; border-radius: 10px; padding: 0.4rem 0.65rem; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.6rem; }
   .tjr-sec { font-weight: 800; font-size: 0.8rem; color: #4A3F1E; margin: 0.6rem 0 0.35rem; }
   .tjr-row { display: flex; gap: 0.4rem; font-size: 0.8rem; color: var(--ink); padding: 0.15rem 0; }
@@ -2664,11 +2663,16 @@ function renderTajweedHome() {
 // تسجيل اللقاء: رابط درايف لكل أسبوع (١–٥)، يتحفظ تلقائيًا، والقاعدة تسلّمه للطالبة داخل مدته فقط
 let TJ_MEET = {};
 const tjMeetT = {};
+let TJ_MEET_WEEK = 0;   // 0 = تلقائي: آخر أسبوع انفتح واجبه
+function tjMeetWeek() { return TJ_MEET_WEEK || tjRepDefaultWeek(); }
+function tjMeetSetWeek(n) { TJ_MEET_WEEK = n; tjMeetRender(); }
 function tjMeetRender() {
   const el = document.getElementById('tjMeetCard');
   if (!el) return;
-  el.innerHTML = '<div class="tjm-h">تسجيل اللقاء 🎥</div>' + TJF_ORD.slice(0, 5).map((l, i) =>
-    `<div class="tjm-row"><div class="tjm-lb">${l}</div><div class="tjm-in"><i>🎥</i><input type="url" placeholder="رابط تسجيل اللقاء" value="${tjEsc(TJ_MEET[i + 1] || '')}" oninput="tjMeetInput(this, ${i + 1})"></div></div>`).join('');
+  const wk = tjMeetWeek();
+  el.innerHTML = '<div class="tjm-h">تسجيل اللقاء 🎥</div>'
+    + '<div class="tj-wkrow">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjMeetSetWeek(${i + 1})">${l}</button>`).join('') + '</div>'
+    + `<div class="tjm-row"><div class="tjm-in"><i>🎥</i><input type="url" placeholder="رابط تسجيل اللقاء" value="${tjEsc(TJ_MEET[wk] || '')}" oninput="tjMeetInput(this, ${wk})"></div></div>`;
 }
 async function tjMeetLoad() {
   try {
@@ -2746,7 +2750,7 @@ function tjRepRender() {
   if (!el) return;
   const wk = tjRepWeek();
   let h = '<div class="tjr-top"><div class="tjm-h">تقرير الواجب 📝</div><button class="tjr-copy" onclick="tjRepCopy()" aria-label="نسخ التقرير">📋</button></div>';
-  h += '<div class="tjr-wk">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjRepSetWeek(${i + 1})">${l}</button>`).join('') + '</div>';
+  h += '<div class="tj-wkrow">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjRepSetWeek(${i + 1})">${l}</button>`).join('') + '</div>';
   if (TJ_REP_OK) {
     const g = tjRepGroups();
     if (g.review.length) h += `<div class="tjr-alert">🔔 لم تُرصد بعد (${toAr(g.review.length)}): ${g.review.map(tjEsc).join('، ')}</div>`;
