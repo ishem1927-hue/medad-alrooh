@@ -2857,6 +2857,7 @@ function renderTajweedStudents() {
         <div class="sc-acts">
           ${tjCalc.some(c => c.id === s.id) ? '' : `<button class="sc-act" onclick="tjcAddStudent(${s.id})">🧮</button>`}
           <button class="sc-act${tjCodes.map[s.id] ? '' : ' tj-key-off'}" onclick="tjCopyMessage(${s.id})">🔑</button>
+          <button class="sc-act${tjCodes.map[s.id] ? '' : ' tj-key-off'}" onclick="tjOpenPreview(${s.id})">👁️</button>
           <button class="sc-act" onclick="tjStartEdit(${s.id})">✏️</button>
           <button class="sc-act" onclick="tjDeleteStudent(${s.id})">🗑</button>
         </div>
@@ -12191,6 +12192,12 @@ async function tjPublishNow(allowEmpty) {
     const { error } = await supabaseClient.rpc('publish_tajweed_pages', { p_pages: pages });
     if (!error) tjLastPushed = sig;
   } catch (e) {}
+}
+// معاينة ملف الطالبة للإدارة: تفتح صفحتها بدخول تلقائي بدون كتابة اسم المستخدم وكلمة المرور (قراءة فقط)
+function tjOpenPreview(id) {
+  const e = tjCodes.map[id];
+  if (!e) return;
+  window.open(PORTAL_URL + 'student-tajweed.html#p=' + e.code, '_blank');
 }
 function tjCopyMessage(id) {
   const e = tjCodes.map[id];

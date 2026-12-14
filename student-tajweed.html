@@ -194,7 +194,10 @@ const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MARK = { ok: 'إجابة صحيحة', half: 'إجابة ناقصة', bad: 'إجابة خاطئة' };
 
+// معاينة الإدارة: قراءة فقط، وأي حفظ أو تسليم يُمنع عشان ما يتكتب شي في ملف الطالبة
+const WRITE_FNS = ['tajweed_save_draft', 'tajweed_submit', 'tajweed_put_recording', 'tajweed_delete_recording'];
 async function rpc(fn, args) {
+  if (S.preview && WRITE_FNS.includes(fn)) return { status: 'preview' };
   const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
     method: 'POST',
     headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
@@ -205,7 +208,7 @@ async function rpc(fn, args) {
 }
 
 /* ============ حالة الصفحة ============ */
-const S = { code: '', payload: null, week: 1, wk: null, off: 0, answers: {}, editing: false, local: {}, rec: null, up: null, stream: null, open: null, timer: null, saveT: null, page: 0, busy: false, note: '' };
+const S = { preview: false, code: '', payload: null, week: 1, wk: null, off: 0, answers: {}, editing: false, local: {}, rec: null, up: null, stream: null, open: null, timer: null, saveT: null, page: 0, busy: false, note: '' };
 
 function fmt(sec) {
   const t = Math.max(0, Math.round(sec || 0));
@@ -257,7 +260,7 @@ async function loadWeek(keep) {
   if (!keep) S.answers = r.sub.status === 'submitted' ? clone(r.sub.final) : clone(r.sub.draft);
 }
 
-async function login(saved) {
+async function login(saved, preview) {
   const user = $('userInput').value.trim();
   const pass = $('codeInput').value.trim();
   const raw = saved || (user + pass);
@@ -269,8 +272,8 @@ async function login(saved) {
   try {
     const r = await rpc('get_tajweed_page', { p_code: raw });
     if (r.status === 'ok') {
-      S.code = raw; S.payload = r.payload || {}; S.week = 1; S.editing = false; S.local = {}; S.open = null; S.page = 0;
-      try { localStorage.setItem(SAVED_KEY, raw); } catch (e) {}
+      S.code = raw; S.payload = r.payload || {}; S.week = 1; S.editing = false; S.local = {}; S.open = null; S.page = 0; S.preview = !!preview;
+      if (!preview) { try { localStorage.setItem(SAVED_KEY, raw); } catch (e) {} }
       await loadWeek();
       showPortal();
       renderAll();
@@ -279,7 +282,7 @@ async function login(saved) {
     } else if (r.status === 'locked') {
       msg.textContent = 'محاولات كثيرة، جرّبي بعد عشر دقائق.';
     } else {
-      if (saved) { try { localStorage.removeItem(SAVED_KEY); } catch (e) {} }
+      if (saved && !preview) { try { localStorage.removeItem(SAVED_KEY); } catch (e) {} }
       msg.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة، تأكدي منهما وحاولي مرة ثانية.';
     }
   } catch (e) {
@@ -303,7 +306,7 @@ function askConfirm(text, onYes, sub) {
 function logout() {
   try { localStorage.removeItem(SAVED_KEY); } catch (e) {}
   stopMic();
-  S.code = ''; S.payload = null; S.wk = null; S.local = {};
+  S.code = ''; S.payload = null; S.wk = null; S.local = {}; S.preview = false;
   $('pName').textContent = ''; $('pLevel').textContent = ''; $('pAv').textContent = '';
   $('tabs').innerHTML = ''; $('weekBody').innerHTML = '';
   $('portal').classList.add('hidden');
@@ -742,7 +745,10 @@ $('logoutBtn').addEventListener('click', () => askConfirm('تسجيل الخرو
   });
 });
 
-try { const sc = localStorage.getItem(SAVED_KEY); if (sc) login(sc); } catch (e) {}
+// معاينة الإدارة: الرمز يجي بعد # (ما يروح للسيرفر)، نمسحه من العنوان فورًا، وما نحفظه بالمتصفح
+const previewCode = (location.hash.match(/^#p=([A-Za-z0-9]+)$/) || [])[1];
+if (previewCode) { history.replaceState(null, '', location.pathname); login(previewCode.toUpperCase(), true); }
+else { try { const sc = localStorage.getItem(SAVED_KEY); if (sc) login(sc); } catch (e) {} }
 </script>
 </body>
 </html>
