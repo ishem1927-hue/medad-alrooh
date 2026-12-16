@@ -4342,10 +4342,6 @@ function runSelfCheck() {
   // ٨) تطبيع نص القرآن الملصوق (حذف "سورة"/"الآية" وتوحيد الفواصل)
   check('تطبيع نص القرآن الملصوق', normalizeQuranText('سورة البقرة من الاية 5 الى 10'), 'البقرة من ٥-١٠');
 
-  // ٩) نقاط الحضور المستخدمة بحساب "متميزة"
-  check('نقاط الحضور — تحدي', pointsForAttendVal('challenge'), 1);
-  check('نقاط الحضور — غياب', pointsForAttendVal('absent'), -1);
-
   // ١٠) تحويل الأرقام عربي↔إنجليزي (يُستخدم في كل مكان تقريبًا)
   check('تحويل رقم لعربي (toAr)', toAr(123), '١٢٣');
   check('تحويل رقم عربي لعدد (arabicDigitsToInt)', arabicDigitsToInt('١٢٣'), 123);
@@ -10216,14 +10212,6 @@ function setDailyReportDay(idx) {
   renderDailyReportPanel();
 }
 
-function pointsForAttendVal(val) {
-  if (val === 'absent') return -1;
-  if (val === 'excused') return -0.5;
-  if (val === 'miss') return -0.25;
-  if (val === 'challenge' || val === 'full' || val === 'done') return 1;
-  return 0;
-}
-
 // يحسب هل الطالبة مستبعدة من حساب اليوم المطلوب (٣ أيام غياب تراكمية عبر أسابيع الدورة، متتالية أو لا — بدون رجوع، حتى لو عوّضت)
 function computeStudentDailyStatus(name, week, uptoDay) {
   let absences = 0;
@@ -10240,7 +10228,7 @@ function computeStudentDailyStatus(name, week, uptoDay) {
 }
 
 function buildDailyReportForGroup(groupStudents, week, day) {
-  let attended = 0, absent = 0, incomplete = 0, totalPoints = 0, counted = 0;
+  let attended = 0, absent = 0, incomplete = 0, counted = 0;
 
   groupStudents.forEach(s => {
     const { excluded, todayVal } = computeStudentDailyStatus(s.name, week, day);
@@ -10249,10 +10237,9 @@ function buildDailyReportForGroup(groupStudents, week, day) {
     if (todayVal === 'absent' || todayVal === 'excused') absent++;
     else if (todayVal === 'miss') incomplete++;
     else if (todayVal === 'challenge' || todayVal === 'full' || todayVal === 'done') attended++;
-    totalPoints += pointsForAttendVal(todayVal);
   });
 
-  const pct = counted > 0 ? Math.round((totalPoints / counted) * 100) : 0;
+  const pct = counted > 0 ? Math.round((attended / counted) * 100) : 0;
   return { total: counted, attended, absent, incomplete, pct };
 }
 
