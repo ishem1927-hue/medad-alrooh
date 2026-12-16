@@ -165,6 +165,13 @@
   .icbtn svg { width: 1.6rem; height: 1.6rem; fill: var(--deep); }
   /* ===== الشاشات الكبيرة (آيباد / لابتوب) — الجوال ما يتأثر ===== */
   @media (min-width: 768px) { .wrap { max-width: 620px; } }
+  @media (min-width: 1024px) {
+    .wrap { max-width: 1040px; }
+    .welcome { max-width: 460px; margin: 0 auto; }
+    #portal { display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 1.6rem; align-items: start; }
+    #portal > * { grid-column: 2; }
+    #portal > .ptop { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 1rem; margin: 0; border-radius: 24px; }
+  }
 </style>
 </head>
 <body>
