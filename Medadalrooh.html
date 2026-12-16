@@ -912,6 +912,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   /* منع تكبير الصفحة تلقائياً عند الضغط على أي خانة كتابة (مشكلة آيفون/آيباد المعروفة) */
   input, select, textarea { font-size: 16px !important; }
+
+  /* ===== الشاشات الكبيرة (آيباد / لابتوب) — الجوال ما يتأثر ===== */
+  @media (min-width: 768px) {
+    .screen:not(#home):not(#entry) { max-width: 900px; margin-inline: auto; border-inline: 1px solid var(--border); }
+    .tabbar { left: 50%; right: auto; width: min(900px, 100%); transform: translateX(-50%); }
+    .result-sheet { max-width: 900px; }
+    .entry-body { max-width: 560px; }
+    #studentList { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.8rem; align-items: start; }
+    #studentList > .empty-state { grid-column: 1 / -1; }
+    #studentList .student-card:has(.edit-row.open) { grid-column: 1 / -1; }
+  }
+  @media (min-width: 1100px) {
+    #entry .entry-body { max-width: 840px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.9rem; align-content: center; }
+    #entry .logo-img, #entry .entry-title { grid-column: 1 / -1; justify-self: center; }
+  }
 </style>
 <script>
 /*!
