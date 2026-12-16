@@ -118,6 +118,8 @@
   .dbtns { display: flex; gap: 0.6rem; }
   .go { flex: 1; padding: 0.6rem; border: none; border-radius: 12px; background: var(--bar); color: var(--gold); font-family: 'Cairo'; font-weight: 800; cursor: pointer; }
   .go.alt { background: var(--cream); color: var(--muted); }
+  /* ===== الشاشات الكبيرة (آيباد / لابتوب) — الجوال ما يتأثر ===== */
+  @media (min-width: 768px) { .wrap { max-width: 620px; } }
 </style>
 </head>
 <body>
