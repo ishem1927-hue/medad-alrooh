@@ -914,6 +914,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   input, select, textarea { font-size: 16px !important; }
 
   /* ===== الشاشات الكبيرة (آيباد / لابتوب) — الجوال ما يتأثر ===== */
+  .entry-brand { display: contents; }
   @media (min-width: 768px) {
     .screen:not(#home):not(#entry) { max-width: 900px; margin-inline: auto; border-inline: 1px solid var(--border); }
     .tabbar { left: 50%; right: auto; width: min(900px, 100%); transform: translateX(-50%); }
@@ -924,20 +925,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     #studentList .student-card:has(.edit-row.open) { grid-column: 1 / -1; }
   }
   @media (min-width: 900px) {
-    #home .container { max-width: 960px; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 0.9rem; align-content: center; }
+    #home.active { display: grid; grid-template-columns: 38% 1fr; }
+    #home .home-header { grid-column: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #EEE0E6; padding: 2rem; }
+    #home .logo-img { height: 150px; }
+    #home .container { grid-column: 2; max-width: 460px; margin: 0 auto; padding: 0 2rem; }
+    #entry { background: linear-gradient(to left, #EEE0E6 38%, #F8F9F6 38%); }
+    #entry .entry-body { max-width: none; padding: 0; display: grid; grid-template-columns: 38% 1fr; align-content: center; }
+    #entry .entry-brand { grid-column: 1; grid-row: 1 / span 10; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #entry .course-card { grid-column: 2; justify-self: center; box-sizing: border-box; width: min(460px, calc(100% - 5rem)); }
   }
   @media (min-width: 1024px) {
     #talqeen:not(#home):not(#entry), #tajweed:not(#home):not(#entry) { max-width: none; margin-inline: 0; border-inline: none; padding-inline-start: 200px; }
-    #talqeen > :not(.tabbar), #tajweed > :not(.tabbar) { max-width: 1200px; margin-inline: auto; }
+    #talqeen > :not(.tabbar), #tajweed > :not(.tabbar) { width: 100%; box-sizing: border-box; max-width: 1200px; margin-inline: auto; }
+    .screen:not(#home):not(#entry):not(#talqeen):not(#tajweed) { max-width: 1100px; }
     .tabbar { left: auto; right: 0; top: 0; bottom: 0; width: 200px; transform: none; flex-direction: column; justify-content: flex-start; gap: 0.3rem; padding: 1.2rem 0.7rem; border-top: none; border-inline-start: 1px solid var(--border); box-shadow: -4px 0 16px rgba(134,81,109,0.06); overflow-y: auto; }
     .tabbar .tab { flex: none; flex-direction: row; justify-content: flex-start; gap: 0.7rem; padding: 0.7rem 0.9rem; font-size: 0.9rem; }
     .tabbar .tab-icon { font-size: 1.3rem; }
     .result-sheet { max-width: 1100px; }
     #studentList { grid-template-columns: repeat(3, 1fr); }
-  }
-  @media (min-width: 1100px) {
-    #entry .entry-body { max-width: 840px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.9rem; align-content: center; }
-    #entry .logo-img, #entry .entry-title { grid-column: 1 / -1; justify-self: center; }
   }
 </style>
 <script>
@@ -1006,8 +1011,10 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
 <div class="screen" id="entry">
   <button class="entry-back" onclick="showScreen('home')" aria-label="رجوع">‹</button>
   <div class="entry-body">
-    <img id="entryLogo" class="logo-img" alt="مداد الروح">
-    <h2 class="entry-title" id="entryTitle"></h2>
+    <div class="entry-brand">
+      <img id="entryLogo" class="logo-img" alt="مداد الروح">
+      <h2 class="entry-title" id="entryTitle"></h2>
+    </div>
     <div class="course-card cc-talqeen" data-prog="talqeen" onclick="pickProgram('talqeen')">
       <div class="course-icon">🎙️</div>
       <div class="course-info">
