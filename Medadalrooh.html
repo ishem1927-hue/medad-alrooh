@@ -7169,6 +7169,9 @@ function setRating(id, val) {
 //   { out:true, reason, week, day, fixed } = انسحبت تلقائيًا من الفحص (fixed = سبب انسحابها زال)
 // EMOJIS.event_start = { week, day } اختياري: لو موجود الفحص يبدأ من هذا اليوم، وحلقات أسبوع البداية ما تنحسب
 function isEventAdmin() { return document.body.classList.contains('admin-mode'); }
+// الإدارة والمشرفة يشوفون شارة المسابقة (الرمز + الاسم)، والتعديل عليها للإدارة بس
+function isEventViewer() { return isEventAdmin() || document.body.classList.contains('supervisor-mode'); }
+function eventBadgeText() { return ((EMOJIS.event || '🔐') + ' ' + (EMOJIS.event_lbl || '')).trim(); }
 function eventEnabled() { return !!(EMOJIS.event_lbl && EMOJIS.event_lbl.trim()); }
 function eventIsOn(id) { return eventParticipants[id] === true; }
 function eventOutInfo(id) { const v = eventParticipants[id]; return (v && v.out) ? v : null; }
@@ -7334,9 +7337,16 @@ function renderEventScreen() {
   body.innerHTML = html;
 }
 
-// زر المسابقة ببطاقة الطالبة (حسابك أنتِ بس — الإخفاء عن غيرك بتنسيق event-admin-only)
+// شارة المسابقة (الرمز + الاسم) بعنوان البطاقة — للمشاركات المستمرات، للإدارة والمشرفة
+function eventBadgeHTML(id) {
+  if (!eventEnabled() || !eventIsOn(id) || !isEventViewer()) return '';
+  return '<span class="toggle-kubra on" style="pointer-events:none;">' + escapeHTML(eventBadgeText()) + '</span>';
+}
+
+// زر المسابقة داخل بطاقة الطالبة المفتوحة — للإدارة بس (إضافة الطالبة للمسابقة أو إزالتها)
 function eventCardButtonHTML(id) {
-  return '<div class="event-admin-only" style="text-align:left;margin-bottom:0.6rem;"><button class="toggle-kubra ' + (eventIsOn(id) ? 'on' : '') + '" onclick="event.stopPropagation();toggleEventParticipant(' + id + ')" id="evbtn_' + id + '">' + escapeHTML(EMOJIS.event_lbl) + '</button></div>';
+  if (!isEventAdmin()) return '';
+  return '<div style="text-align:left;margin-bottom:0.6rem;"><button class="toggle-kubra ' + (eventIsOn(id) ? 'on' : '') + '" onclick="event.stopPropagation();toggleEventParticipant(' + id + ')" id="evbtn_' + id + '">' + escapeHTML(eventBadgeText()) + '</button></div>';
 }
 
 function getKubra(id) {
@@ -7715,7 +7725,7 @@ function renderSatView() {
       +'<span class="maq-student-num">'+toAr(idx+1)+'</span>'
       +'<span class="maq-student-name">'+firstTwoWords(s.name)+'</span>'
         +(kb.hasKubra?'<span style="margin-right:auto;margin-left:0.3rem;">⭐</span>':'')
-        +((eventEnabled() && eventIsOn(s.id) && isEventAdmin()) ? '<span style="margin-right:0.3rem;">'+(EMOJIS.event||'🔐')+'</span>' : '')
+        +eventBadgeHTML(s.id)
         +'<span class="maq-card-chevron">'+(isOpen?'▲':'▼')+'</span>'
         +'</div>'
         +'<div class="maq-card-body" style="'+(isOpen?'':'display:none;')+'">'  
@@ -7924,7 +7934,7 @@ function renderMaqStudents() {
         <span class="maq-student-name">${firstTwoWords(s.name)}</span>
         ${kb.hasKubra ? `<span class="toggle-kubra on" style="pointer-events:none;">⭐</span>` : ''}
         ${th.hasTaahud ? `<span class="toggle-kubra on" style="pointer-events:none;">♾️</span>` : ''}
-        ${(eventEnabled() && eventIsOn(s.id) && isEventAdmin()) ? `<span class="toggle-kubra on" style="pointer-events:none;">${EMOJIS.event || '🔐'}</span>` : ''}
+        ${eventBadgeHTML(s.id)}
         <span class="maq-card-chevron">${isOpen ? '▲' : '▼'}</span>
       </div>
 
