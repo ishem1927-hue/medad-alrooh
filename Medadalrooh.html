@@ -4099,7 +4099,7 @@ let EMOJIS = {
   absent_comp: '🟡',
   report_title: '📋', report_total: '✈️', report_attend: '🛫',
   report_absent: '🛬', report_incomplete: '🛩️', report_pct: '🧳',
-  event: '', event_lbl: '',
+  event: '', event_lbl: '', event_start: null,
 };
 
 async function loadEmojis() {
@@ -5724,6 +5724,7 @@ function startNewCycle() {
       saveEventParticipants();
       EMOJIS.event = '';
       EMOJIS.event_lbl = '';
+      EMOJIS.event_start = null;
       saveEmojis();
       saveCycleNumber();
       resetCycleStarData();
@@ -7164,7 +7165,9 @@ function setRating(id, val) {
 // ===================== المسابقة =====================
 // حالة كل طالبة بمفتاح eventParticipants (محفوظ بالسحابة، ويتصفّر مع بداية دورة جديدة):
 //   true = مشاركة مستمرة
-//   { out:true, auto, reason, week, day, ts, fixed } = منسحبة (auto = انسحبت تلقائيًا من الفحص، وإلا سحبتِها بيدك، fixed = سبب انسحابها زال)
+//   false = ما اشتركت (أو شلتِها بالغلط — لازم تنكتب false وما تنحذف عشان الحذف ينتقل بين الأجهزة)
+//   { out:true, reason, week, day, fixed } = انسحبت تلقائيًا من الفحص (fixed = سبب انسحابها زال)
+// EMOJIS.event_start = { week, day } اختياري: لو موجود الفحص يبدأ من هذا اليوم، وحلقات أسبوع البداية ما تنحسب
 function isEventAdmin() { return document.body.classList.contains('admin-mode'); }
 function eventEnabled() { return !!(EMOJIS.event_lbl && EMOJIS.event_lbl.trim()); }
 function eventIsOn(id) { return eventParticipants[id] === true; }
@@ -7179,16 +7182,19 @@ function eventFailure(s) {
   const hasKubra = getKubra(id).hasKubra;
   const hasTaahud = getTaahud(id).hasTaahud && !isTaahudExcused(s);
   const lastWeek = WEEK_NAMES.length - 1;
+  const st = EMOJIS.event_start;
   for (let w = 0; w <= lastWeek; w++) {
+    if (st && w < st.week) continue;
     const wn = 'الأسبوع ' + WEEK_NAMES[w];
     const sd = maqData[dk(w, id)] || {};
-    if (h && p) {
+    if (h && p && !(st && w === st.week)) {
       const liveKey = liveKeyFor(h, p, false);
       const lv = getAttendVal(w, liveKey, name);
       if (lv === 'absent' || lv === 'excused') return { text: 'غياب بالحلقة المباشرة — ' + wn, week: w, day: liveKey };
       if (w > 0 && sd.rating && sd.rating !== '3') return { text: 'تقييم ' + (sd.rating === '1' ? 'نجمة' : 'نجمتين') + ' بالحلقة المباشرة — ' + wn, week: w, day: liveKey };
     }
     for (let d = 1; d <= 5; d++) {
+      if (st && w === st.week && d < st.day) continue;
       const dl = ATTEND_DAYS[d].label;
       const v = getAttendVal(w, d, name);
       if (v === 'absent' || v === 'excused') return { text: 'غياب يوم ' + dl + ' — ' + wn, week: w, day: d };
@@ -7215,10 +7221,10 @@ function setEventParticipant(id, on) {
   if (on) {
     const f = eventFailure(stu);
     if (f) { showToast('ما تنطبق عليها شروط المسابقة: ' + f.text); return false; }
-    if (old && old.auto) setSecondaryAttendAlert(old.week, old.day, id, stu.name, 'event_removed', false);
+    if (old) setSecondaryAttendAlert(old.week, old.day, id, stu.name, 'event_removed', false);
     eventParticipants[id] = true;
   } else {
-    eventParticipants[id] = { out: true, auto: false, reason: 'سحبتِها بيدك', ts: Date.now() };
+    eventParticipants[id] = false;
   }
   saveEventParticipants();
   updateEventBadge();
@@ -7242,10 +7248,10 @@ function recomputeEventStatus() {
     if (v === true) {
       const f = eventFailure(s);
       if (!f) return;
-      eventParticipants[s.id] = { out: true, auto: true, reason: f.text, week: f.week, day: f.day, ts: Date.now() };
+      eventParticipants[s.id] = { out: true, reason: f.text, week: f.week, day: f.day };
       setSecondaryAttendAlert(f.week, f.day, s.id, s.name, 'event_removed', true);
       changed = true;
-    } else if (v && v.out && v.auto) {
+    } else if (v && v.out) {
       const fixed = !eventFailure(s);
       if (!!v.fixed !== fixed) {
         if (fixed) v.fixed = true; else delete v.fixed;
@@ -7257,16 +7263,11 @@ function recomputeEventStatus() {
   updateEventBadge();
 }
 
-function eventDateText(ts) {
-  const d = new Date(ts);
-  return toAr(d.getDate()) + '/' + toAr(d.getMonth() + 1);
-}
-
 // نقطة حمرا على 🏆 = عدد المنسحبات اللي زال سبب انسحابهن (تقدرين ترجّعينهن)
 function updateEventBadge() {
   const dot = document.getElementById('eventTopCount');
   if (!dot) return;
-  const n = maqAllStudents.filter(s => { const o = eventOutInfo(s.id); return o && o.auto && o.fixed; }).length;
+  const n = maqAllStudents.filter(s => { const o = eventOutInfo(s.id); return o && o.fixed; }).length;
   if (n > 0) { dot.textContent = toAr(n); dot.style.display = 'inline-flex'; } else { dot.style.display = 'none'; }
 }
 
@@ -7283,7 +7284,7 @@ function buildEventListText() {
   let t = `> مسابقة ${EMOJIS.event_lbl} ${EMOJIS.event || ''}\n\n✅ المستمرات (${toAr(active.length)})\n`;
   active.forEach((x, i) => { t += `${toArabicNum(i + 1)}. ${firstTwoWords(x.s.name)}\n`; });
   t += `\n❌ المنسحبات (${toAr(out.length)})\n`;
-  out.forEach((x, i) => { t += `${toArabicNum(i + 1)}. ${firstTwoWords(x.s.name)} — ${x.o.reason}${x.o.auto ? '' : ' (' + eventDateText(x.o.ts) + ')'}\n`; });
+  out.forEach((x, i) => { t += `${toArabicNum(i + 1)}. ${firstTwoWords(x.s.name)} — ${x.o.reason}\n`; });
   return { text: t, active, out };
 }
 
@@ -7322,7 +7323,7 @@ function renderEventScreen() {
   html += list.active.map(x => `<div style="${row}"><span>${firstTwoWords(x.s.name)}</span></div>`).join('') || '<div style="color:var(--muted);font-size:0.82rem;">ما فيه مستمرات بعد</div>';
   html += `<div style="${head}">❌ المنسحبات (${toAr(list.out.length)})</div>`;
   html += list.out.map(x => `<div style="${row}">
-      <span><b>${firstTwoWords(x.s.name)}</b><br><span style="font-size:0.76rem;color:var(--muted);">${x.o.reason}${x.o.auto ? '' : ' — ' + eventDateText(x.o.ts)}</span>${x.o.fixed ? '<br><span style="font-size:0.76rem;color:#b3691f;font-weight:700;">🔔 سبب انسحابها تغيّر — تقدرين ترجّعينها</span>' : ''}</span>
+      <span><b>${firstTwoWords(x.s.name)}</b><br><span style="font-size:0.76rem;color:var(--muted);">${x.o.reason}</span>${x.o.fixed ? '<br><span style="font-size:0.76rem;color:#b3691f;font-weight:700;">🔔 سبب انسحابها تغيّر — تقدرين ترجّعينها</span>' : ''}</span>
       <button class="copy-btn" onclick="eventScreenToggle(${x.s.id}, true)">رجّعيها</button>
     </div>`).join('') || '<div style="color:var(--muted);font-size:0.82rem;">ما فيه منسحبات ✅</div>';
   html += `<div style="${head}">👩‍🎓 اختيار المشاركات</div>`;
