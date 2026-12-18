@@ -60,7 +60,15 @@
   .rect .rt { font-size: 0.95rem; font-weight: 800; }
   .rect .rs { font-size: 0.72rem; color: var(--muted); }
   .rect.lk { opacity: 0.55; cursor: default; }
-  .player { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+  .player { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: 12px; background: #000; }
+  .pw { position: relative; }
+  .pcover { display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .pcover span { width: 4.4rem; height: 4.4rem; border-radius: 50%; background: var(--gold); color: #fff; font-size: 1.9rem; display: flex; align-items: center; justify-content: center; }
+  .pbig { position: absolute; right: 0.5rem; bottom: 0.5rem; width: 2.4rem; height: 2.4rem; border: none; border-radius: 10px; background: rgba(0,0,0,0.55); color: #fff; font-size: 1.3rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .rect.open + .card.big, .card.big { position: fixed; inset: 0; z-index: 100; margin: 0; padding: 0; border: none; border-radius: 0; background: #000; }
+  .card.big .pw { width: 100%; height: 100%; }
+  .card.big .player { height: 100%; aspect-ratio: auto; border-radius: 0; }
+  .card.big .pbig { top: 0.6rem; bottom: auto; right: 0.6rem; z-index: 101; }
   .rect.open { height: 4.2rem; margin-bottom: 0; border-radius: 18px 18px 0 0; background: var(--gold); border-color: var(--gold); color: #fff; }
   .rect.open .rs { display: none; }
   .rect.open + .card { border-top: none; border-radius: 0 0 18px 18px; margin-bottom: 0.7rem; }
@@ -210,7 +218,7 @@ async function rpc(fn, args) {
 }
 
 /* ============ حالة الصفحة ============ */
-const S = { preview: false, code: '', payload: null, week: 1, wk: null, off: 0, answers: {}, editing: false, local: {}, rec: null, up: null, stream: null, open: null, timer: null, saveT: null, page: 0, busy: false, note: '' };
+const S = { preview: false, code: '', payload: null, week: 1, wk: null, off: 0, answers: {}, editing: false, local: {}, rec: null, up: null, stream: null, open: null, play: false, big: false, timer: null, saveT: null, page: 0, busy: false, note: '' };
 
 function fmt(sec) {
   const t = Math.max(0, Math.round(sec || 0));
@@ -274,7 +282,7 @@ async function login(saved, preview) {
   try {
     const r = await rpc('get_tajweed_page', { p_code: raw });
     if (r.status === 'ok') {
-      S.code = raw; S.payload = r.payload || {}; S.week = 1; S.editing = false; S.local = {}; S.open = null; S.page = 0; S.preview = !!preview;
+      S.code = raw; S.payload = r.payload || {}; S.week = 1; S.editing = false; S.local = {}; S.open = null; S.play = false; S.big = false; S.page = 0; S.preview = !!preview;
       if (!preview) { try { localStorage.setItem(SAVED_KEY, raw); } catch (e) {} }
       await loadWeek();
       showPortal();
@@ -338,8 +346,10 @@ const driveId = u => { const m = String(u || '').match(/drive\.google\.com\/(?:f
 function meetRect() {
   const id = driveId(S.wk.meet);
   if (!id) return '<button type="button" class="rect lk" disabled><span class="ri">🎥</span><span class="rt">تسجيل اللقاء</span><span class="rs">غير متاح 🔒</span></button>';
-  const frame = S.open === 'meet' ? `<iframe class="player" src="https://drive.google.com/file/d/${id}/preview" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" allowfullscreen></iframe>` : '';
-  return rect('meet', '🎥', 'تسجيل اللقاء', '') + `<div class="card hidden" id="c_meet">${frame}</div>`;
+  const inner = S.open !== 'meet' ? '' : `<div class="pw">${S.play
+    ? `<iframe class="player" src="https://drive.google.com/file/d/${id}/preview" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+    : '<button type="button" class="player pcover" data-act="play" aria-label="تشغيل تسجيل اللقاء"><span aria-hidden="true">▶</span></button>'}<button type="button" class="pbig" data-act="big" aria-label="${S.big ? 'إغلاق التكبير' : 'تكبير المقطع'}">${S.big ? '✕' : '⛶'}</button></div>`;
+  return rect('meet', '🎥', 'تسجيل اللقاء', '') + `<div class="card hidden${S.open === 'meet' && S.big ? ' big' : ''}" id="c_meet">${inner}</div>`;
 }
 
 function lessonCard(l, idx) {
@@ -457,6 +467,7 @@ function renderWeek() {
   // القيم النصية
   body.querySelectorAll('textarea[data-q]').forEach(t => { t.value = S.answers[t.dataset.q] || ''; });
   ['lesson', 'meet', 'hw', 'fx'].forEach(id => { const c = $('c_' + id); if (c) c.classList.toggle('hidden', S.open !== id); });
+  document.body.style.overflow = S.open === 'meet' && S.big ? 'hidden' : '';
   if (fk) { const n = body.querySelector('button' + fk); if (n) n.focus({ preventScroll: true }); }
 }
 
@@ -691,7 +702,15 @@ $('weekBody').addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t) return;
   const act = t.dataset.act;
-  if (act === 'fold') { S.open = S.open === t.dataset.id ? null : t.dataset.id; renderWeek(); }
+  if (act === 'fold') { S.open = S.open === t.dataset.id ? null : t.dataset.id; S.play = false; S.big = false; renderWeek(); }
+  else if (act === 'play') { S.play = true; renderWeek(); const f = $('weekBody').querySelector('iframe.player'); if (f) f.focus(); }
+  else if (act === 'big') {
+    S.big = !S.big;
+    $('c_meet').classList.toggle('big', S.big);
+    document.body.style.overflow = S.big ? 'hidden' : '';
+    t.textContent = S.big ? '✕' : '⛶';
+    t.setAttribute('aria-label', S.big ? 'إغلاق التكبير' : 'تكبير المقطع');
+  }
   else if (act === 'pick') { S.answers[t.dataset.q] = t.dataset.v; scheduleSave(); renderWeek(); }
   else if (act === 'zoom') openZoom(t.src);
   else if (act === 'prev' || act === 'next') {
@@ -729,7 +748,7 @@ $('tabs').addEventListener('click', async e => {
   if (!t) return;
   stopMic(); dropPlayers();
   Object.values(S.local).forEach(u => URL.revokeObjectURL(u));
-  S.local = {}; S.week = +t.dataset.n; S.editing = false; S.open = null; S.page = 0;
+  S.local = {}; S.week = +t.dataset.n; S.editing = false; S.open = null; S.play = false; S.big = false; S.page = 0;
   try { await loadWeek(); } catch (er) {}
   renderAll();
 });
