@@ -2300,7 +2300,7 @@ const ALL_DATA_KEYS = [
   'madad_wa_plan_approval_log', 'madad_wa_daily_approval_log', 'madad_no_challenge_days',
 ];
 // بصمة الدورة لبيانات الحضور (محلية فقط): تمنع رجوع بقايا دورة قديمة من جهاز ما حدّث بياناته
-const ATTEND_CYCLE_STAMP_KEY = 'madad_data_cycle';
+const ATTEND_CYCLE_STAMP_KEY = 'madad_data_cycle_v2';
 // مفاتيح بياناتها تخص دورة وحدة وتنمسح عند بداية دورة جديدة: جهاز بنسخة قديمة ما يدمجها ولا يرفعها
 const CYCLE_BOUND_KEYS = ['madad_data', 'maqarrar_data', 'maqarrar_history', 'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits'];
 const MERGE_KEYS = ['madad_data', 'maqarrar_data', 'maqarrar_history', 'madad_halqa_dist', 'madad_event_participants', 'madad_kubra_splits', 'madad_archive', 'madad_teacher_notes'];
@@ -2356,6 +2356,8 @@ async function deviceCycleIsCurrent() {
     const local = parseInt(localStorage.getItem('madad_cycle_number'), 10);
     if (isNaN(cloud) || isNaN(local)) return true;
     if (cloud > local) return false;
+    // بصمة البيانات ما تتحدّث إلا لما الجهاز يسحب بيانات الدورة من السحابة أو يبدأ دورة جديدة — فنسخة قديمة ما ترفع أبدًا
+    if ((parseInt(localStorage.getItem(ATTEND_CYCLE_STAMP_KEY), 10) || 0) < cloud) return false;
     _cycleOkUntil = Date.now() + 30000;
     return true;
   } catch (e) { return true; }
@@ -2373,6 +2375,15 @@ async function syncPushOnce(key) {
     if (raw === null) return;
     if (CYCLE_BOUND_KEYS.includes(key) && !(await deviceCycleIsCurrent())) { staleDeviceNotice(); return; }
     _lastLocalPushValue[key] = raw;
+    // المعلمة ما ترفع الصف كامل: ترسل بياناتها والخادم يقبل منها طالبات حلقتها فقط ويدمجها مع الباقي
+    if (TEACHER_HALQA && key === 'maqarrar_data') {
+      const r = await supabaseClient.rpc('teacher_save_maq', { p_patch: JSON.parse(raw), p_cycle: parseInt(localStorage.getItem('madad_cycle_number'), 10) || 0 });
+      if (r && r.error) {
+        if (/stale_cycle/.test(r.error.message || '')) staleDeviceNotice();
+        else console.warn('teacher_save_maq error', r.error);
+      }
+      return;
+    }
     const ts = new Date().toISOString();
     _lastLocalPushAt[key] = ts;
     const res = await supabaseClient.from('madad_sync').upsert({
@@ -2384,6 +2395,17 @@ async function syncPushOnce(key) {
   } catch (e) { console.warn('syncPush failed for', key, e); }
 }
 
+// المعلمة تتعامل مع بيانات متابعة طالبات حلقتها فقط (نفس الشرط يطبّقه الخادم)
+function maqOwnOnly(obj, dist) {
+  const out = {};
+  Object.keys(obj || {}).forEach(k => {
+    const m = k.match(/_w\d+_(.+)$/);
+    const v = m && dist ? dist[m[1]] : null;
+    if (v && String(v).split(':')[0] === TEACHER_HALQA) out[k] = obj[k];
+  });
+  return out;
+}
+
 // جلب كل المفاتيح من قاعدة البيانات وتحديث localStorage محليًا
 const KEYS_CLEAR_IF_MISSING = ['madad_pinned_week', 'madad_pinned_week_live', 'madad_pinned_closing_live', 'madad_pinned_day']; // مفاتيح تُمسح محليًا لو ما لها صف بالسحابة (يعني انمسحت عمدًا)
 async function syncPullAll() {
@@ -2391,8 +2413,17 @@ async function syncPullAll() {
     const { data, error } = await supabaseClient
       .from('madad_sync')
       .select('key, value')
-      .in('key', (TEACHER_HALQA || IS_SUPERVISOR) ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES) : SYNC_KEYS);
+      .in('key', TEACHER_HALQA ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES && k !== 'maqarrar_data')
+        : (IS_SUPERVISOR ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES) : SYNC_KEYS));
     if (error) { console.warn('syncPullAll error', error); return; }
+    // المعلمة: بيانات المتابعة تجي من دالة ترجّع طالبات حلقتها فقط
+    if (TEACHER_HALQA) {
+      const mr = await supabaseClient.rpc('teacher_get_maq');
+      if (!mr.error && mr.data) data.push({ key: 'maqarrar_data', value: mr.data });
+    }
+    const distRow = data.find(r => r.key === 'madad_halqa_dist');
+    let distNow = distRow && distRow.value ? distRow.value : {};
+    if (!distRow) { try { distNow = JSON.parse(localStorage.getItem('madad_halqa_dist') || '{}'); } catch (e) { distNow = {}; } }
     const returnedKeys = new Set(data.map(r => r.key));
     const cycleRow = data.find(r => r.key === 'madad_cycle_number');
     const cloudCycle = cycleRow && cycleRow.value !== null && cycleRow.value !== undefined ? String(cycleRow.value) : null;
@@ -2413,7 +2444,8 @@ async function syncPullAll() {
             localStorage.setItem(row.key, JSON.stringify(row.value));
             return;
           }
-          const existing = JSON.parse(localStorage.getItem(row.key) || '{}');
+          let existing = JSON.parse(localStorage.getItem(row.key) || '{}');
+          if (TEACHER_HALQA && row.key === 'maqarrar_data') existing = maqOwnOnly(existing, distNow);
           const merged = Object.assign({}, existing, row.value);
           localStorage.setItem(row.key, JSON.stringify(merged));
         } else {
@@ -5779,6 +5811,7 @@ function startNewCycle() {
       EMOJIS.event_start = null;
       saveEmojis();
       saveCycleNumber();
+      try { localStorage.setItem(ATTEND_CYCLE_STAMP_KEY, String(currentCycleNumber)); } catch(e) {}
       resetCycleStarData();
       // لقطة تلقائية لعدد الطالبات النشيطات الآن (بعد تفعيل/تعطيل الدورة الجديدة) — تُستخدم كعدد بداية تلقائي وقت إنهاء هذي الدورة لاحقًا
       newCycleStartCount = students.filter(s => s.active !== false).length;
@@ -5831,8 +5864,6 @@ async function manualRefreshCurriculum(btn) {
 function saveAttendData() {
   try {
     localStorage.setItem('madad_data', JSON.stringify(attendData));
-    const cyc = localStorage.getItem('madad_cycle_number');
-    if (cyc) localStorage.setItem(ATTEND_CYCLE_STAMP_KEY, cyc);
   } catch(e) {}
   syncPush('madad_data');
 }
@@ -5859,13 +5890,22 @@ supabaseClient
         const replaceAll = Object.keys(newVal).length === 0 || localStorage.getItem(ATTEND_CYCLE_STAMP_KEY) !== localCycle;
         const merged = replaceAll ? newVal : Object.assign({}, existing, newVal);
         localStorage.setItem('madad_data', JSON.stringify(merged));
-        if (localCycle) localStorage.setItem(ATTEND_CYCLE_STAMP_KEY, localCycle);
         attendData = merged;
         if (typeof renderDailyReportPanel === 'function') { try { renderDailyReportPanel(); } catch(e2) {} }
         if (typeof renderCurriculumTab === 'function') { try { renderCurriculumTab(); } catch(e2) {} }
         if (typeof updateHomeStats === 'function') updateHomeStats();
       }
     } catch(e) {}
+  })
+  .subscribe();
+
+// بداية دورة جديدة من جهاز ثاني: هذا الجهاز يحدّث نفسه فورًا بدل ما يظل محتفظ ببيانات الدورة القديمة
+supabaseClient
+  .channel('madad_cycle_channel')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'madad_sync', filter: 'key=eq.madad_cycle_number' }, (payload) => {
+    const cloud = parseInt(payload.new && payload.new.value, 10);
+    const local = parseInt(localStorage.getItem('madad_cycle_number'), 10);
+    if (!isNaN(cloud) && !isNaN(local) && cloud > local) { _cycleOkUntil = 0; staleDeviceNotice(); }
   })
   .subscribe();
 
@@ -6838,36 +6878,6 @@ function renderArchiveTab() {
     : '<div style="padding:1.5rem;text-align:center;color:var(--muted);font-size:0.8rem;">ما فيه دورات مسجّلة لهذي الطالبة</div>';
 }
 
-// تنظيف لمرة واحدة (دورة ٩): خطط وتقييمات دورة ٨ لطالبات ما كنّ مسجلات وقت "🔄 بداية دورة جديدة" وبقيت عالقة بجوال المستخدمة
-// الطالبة اللي عندها تقييم بأسبوع ٢ أو ٣ أو ٤ = بياناتها من دورة ٨ (الدورة ٩ لسه بأسبوعها الأول): النشيطة نمسح لها أسابيعها ٢ إلى ٤ بس (خطة أسبوعها الأول تبقى)، وغير النشيطة نمسح كل بياناتها
-// ما يشتغل إلا والدورة ٩ بأسبوعها الأول (ما فيه حضور بغيره)
-function clearCycle8ResidueOnce() {
-  if (localStorage.getItem('madad_clear_c8_residue_done_v2')) return;
-  try {
-    const firstWeekOnly = Object.keys(attendData).every(k => /^w0_/.test(k));
-    if (currentCycleNumber === 9 && firstWeekOnly) {
-      const parse = key => { const m = key.match(/^g(.*)_w(\d+)_(.+)$/); return m ? { week: parseInt(m[2], 10), id: m[3] } : null; };
-      const stale = new Set();
-      Object.keys(maqData).forEach(key => {
-        const k = parse(key);
-        if (k && k.week >= 1 && maqData[key] && (maqData[key].rating || maqData[key].ratingClosing)) stale.add(k.id);
-      });
-      let changed = false;
-      Object.keys(maqData).forEach(key => {
-        const k = parse(key);
-        if (!k || !stale.has(k.id)) return;
-        const stu = students.find(x => String(x.id) === k.id);
-        const isActive = !!stu && stu.active !== false;
-        if (isActive && k.week === 0) return;
-        delete maqData[key];
-        changed = true;
-      });
-      if (changed) saveMaqData();
-    }
-  } catch(e) {}
-  localStorage.setItem('madad_clear_c8_residue_done_v2', '1');
-}
-
 // توحيد مفاتيح بيانات الأسبوع: الخطة مرتبطة بالطالبة والأسبوع بس (بدون المجموعة)، فتغيير المجموعة ما يأثر عليها
 // أي بيانات محفوظة بالمفتاح القديم (فيه رقم مجموعة) تنتقل للمفتاح الموحّد: نتجاهل الفاضي، وبين المعبّأ نفضّل المفتاح الموحّد ثم مجموعتها الحالية ثم الأكثر تعبئة
 function normalizeMaqKeys() {
@@ -6949,8 +6959,9 @@ async function loadMaqData() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'madad_sync', filter: 'key=eq.' + k }, (payload) => {
       if (isOwnEcho(k, payload.new && payload.new.updated_at)) return;
       try {
-        const newVal = payload.new && payload.new.value;
+        let newVal = payload.new && payload.new.value;
         if (!newVal) return;
+        if (TEACHER_HALQA && k === 'maqarrar_data') newVal = maqOwnOnly(newVal, JSON.parse(localStorage.getItem('madad_halqa_dist') || '{}'));
         const existing = JSON.parse(localStorage.getItem(k) || '{}');
         const merged = Object.assign({}, existing, newVal);
         localStorage.setItem(k, JSON.stringify(merged));
@@ -11392,7 +11403,6 @@ async function initAppData() {
   loadAttendStudentsList();
 
   await loadMaqData();
-  clearCycle8ResidueOnce();
   normalizeMaqKeys();
   loadPinnedWeek();
   loadPinnedDay();
