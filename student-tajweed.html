@@ -61,6 +61,8 @@
   .rect .rs { font-size: 0.72rem; color: var(--muted); }
   .rect.lk { opacity: 0.55; cursor: default; }
   .player { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: 12px; background: #000; }
+  .vid { display: block; width: 100%; max-height: 75vh; border-radius: 12px; background: #000; }
+  .vwait { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; color: #fff; font-size: 2rem; cursor: pointer; padding: 0; }
   .pcover { display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
   .pcover span { width: 4.4rem; height: 4.4rem; border-radius: 50%; background: var(--gold); color: #fff; font-size: 1.9rem; display: flex; align-items: center; justify-content: center; }
   .rect.open { height: 4.2rem; margin-bottom: 0; border-radius: 18px 18px 0 0; background: var(--gold); border-color: var(--gold); color: #fff; }
@@ -212,7 +214,7 @@ async function rpc(fn, args) {
 }
 
 /* ============ حالة الصفحة ============ */
-const S = { preview: false, code: '', payload: null, week: 1, wk: null, off: 0, answers: {}, editing: false, local: {}, rec: null, up: null, stream: null, open: null, play: false, timer: null, saveT: null, page: 0, busy: false, note: '' };
+const S = { preview: false, code: '', payload: null, week: 1, wk: null, off: 0, answers: {}, editing: false, local: {}, rec: null, up: null, stream: null, open: null, play: false, vurl: null, vexp: 0, vstate: null, timer: null, saveT: null, page: 0, busy: false, note: '' };
 
 function fmt(sec) {
   const t = Math.max(0, Math.round(sec || 0));
@@ -276,7 +278,7 @@ async function login(saved, preview) {
   try {
     const r = await rpc('get_tajweed_page', { p_code: raw });
     if (r.status === 'ok') {
-      S.code = raw; S.payload = r.payload || {}; S.week = 1; S.editing = false; S.local = {}; S.open = null; S.play = false; S.page = 0; S.preview = !!preview;
+      S.code = raw; S.payload = r.payload || {}; S.week = 1; S.editing = false; S.local = {}; S.open = null; S.play = false; S.vurl = null; S.vstate = null; S.page = 0; S.preview = !!preview;
       if (!preview) { try { localStorage.setItem(SAVED_KEY, raw); } catch (e) {} }
       await loadWeek();
       showPortal();
@@ -339,11 +341,33 @@ function rect(id, icon, title, sub, locked, dot) {
 const driveId = u => { const m = String(u || '').match(/drive\.google\.com\/(?:file\/(?:u\/\d+\/)?d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/i); return m ? m[1] : null; };
 function meetRect() {
   const id = driveId(S.wk.meet);
-  if (!id) return '<button type="button" class="rect lk" disabled><span class="ri">🎥</span><span class="rt">تسجيل اللقاء</span><span class="rs">غير متاح 🔒</span></button>';
-  const inner = S.open !== 'meet' ? '' : S.play
+  if (!id && !S.wk.meet_file) return '<button type="button" class="rect lk" disabled><span class="ri">🎥</span><span class="rt">تسجيل اللقاء</span><span class="rs">غير متاح 🔒</span></button>';
+  const inner = S.open !== 'meet' ? '' : S.wk.meet_file ? videoBlock() : S.play
     ? `<iframe class="player" src="https://drive.google.com/file/d/${id}/preview" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" allowfullscreen></iframe>`
     : '<button type="button" class="player pcover" data-act="meetplay" aria-label="تشغيل تسجيل اللقاء"><span aria-hidden="true">▶</span></button>';
   return rect('meet', '🎥', 'تسجيل اللقاء', '') + `<div class="card hidden" id="c_meet">${inner}</div>`;
+}
+
+// المقطع المرفوع: الرابط يجي مؤقت من الخادم بعد فحص الرمز والأسبوع، ويتجدد لو انتهى
+function videoBlock() {
+  if (S.vstate === 'ok' && S.vurl) return `<video class="vid" controls playsinline preload="metadata" controlsList="nodownload" src="${S.vurl}"></video>`;
+  if (S.vstate === 'err') return '<button type="button" class="vwait" data-act="vretry" aria-label="إعادة المحاولة">🔄</button>';
+  return '<div class="vwait" role="status" aria-label="جاري تحميل المقطع">⏳</div>';
+}
+async function loadVideo() {
+  if (S.vstate === 'ok' && S.vurl && S.vexp > Date.now()) return;
+  const wk = S.week;
+  S.vstate = 'loading'; renderWeek();
+  try {
+    const r = await fetch(SUPABASE_URL + '/functions/v1/tajweed-video', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
+      body: JSON.stringify({ code: S.code, week: wk }),
+    });
+    const j = await r.json();
+    if (wk !== S.week) return;
+    if (j.status === 'ok') { S.vurl = j.url; S.vexp = Date.now() + 3.5 * 3600 * 1000; S.vstate = 'ok'; } else S.vstate = 'err';
+  } catch (e) { if (wk !== S.week) return; S.vstate = 'err'; }
+  renderWeek();
 }
 
 function lessonCard(l, idx) {
@@ -453,6 +477,8 @@ function renderWeek() {
   const locked = hwState() === 'locked';
   // نحفظ الزر اللي عليه التركيز عشان قارئ الشاشة ما يرجع لأول الصفحة بعد كل إعادة رسم
   const fa = document.activeElement, fk = fa && body.contains(fa) && fa.dataset.act ? ['act', 'id', 'q', 'v', 'slot'].filter(k => fa.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(fa.dataset[k])}"]`).join('') : '';
+  const ov = body.querySelector('video.vid');
+  const vs = ov ? { t: ov.currentTime, p: ov.paused } : null;
   body.innerHTML =
     rect('lesson', '📖', l.title, l.sub) + lessonCard(l, S.page || 0) + meetRect() +
     rect('hw', '✍️', 'الواجب', '', locked, feedbackDot()) + (locked ? '' : homeworkCard()) + feedbackCard() +
@@ -461,6 +487,8 @@ function renderWeek() {
   // القيم النصية
   body.querySelectorAll('textarea[data-q]').forEach(t => { t.value = S.answers[t.dataset.q] || ''; });
   ['lesson', 'meet', 'hw', 'fx'].forEach(id => { const c = $('c_' + id); if (c) c.classList.toggle('hidden', S.open !== id); });
+  const nv = vs && body.querySelector('video.vid');
+  if (nv) nv.addEventListener('loadedmetadata', () => { nv.currentTime = vs.t; if (!vs.p) nv.play().catch(() => {}); }, { once: true });
   if (fk) { const n = body.querySelector('button' + fk); if (n) n.focus({ preventScroll: true }); }
 }
 
@@ -695,7 +723,8 @@ $('weekBody').addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t) return;
   const act = t.dataset.act;
-  if (act === 'fold') { S.open = S.open === t.dataset.id ? null : t.dataset.id; S.play = false; renderWeek(); }
+  if (act === 'fold') { S.open = S.open === t.dataset.id ? null : t.dataset.id; S.play = false; renderWeek(); if (S.open === 'meet' && S.wk.meet_file) loadVideo(); }
+  else if (act === 'vretry') { S.vstate = null; loadVideo(); }
   else if (act === 'meetplay') { S.play = true; renderWeek(); const f = $('weekBody').querySelector('iframe.player'); if (f) f.focus(); }
   else if (act === 'pick') { S.answers[t.dataset.q] = t.dataset.v; scheduleSave(); renderWeek(); }
   else if (act === 'zoom') openZoom(t.src);
@@ -734,7 +763,7 @@ $('tabs').addEventListener('click', async e => {
   if (!t) return;
   stopMic(); dropPlayers();
   Object.values(S.local).forEach(u => URL.revokeObjectURL(u));
-  S.local = {}; S.week = +t.dataset.n; S.editing = false; S.open = null; S.play = false; S.page = 0;
+  S.local = {}; S.week = +t.dataset.n; S.editing = false; S.open = null; S.play = false; S.vurl = null; S.vstate = null; S.page = 0;
   try { await loadWeek(); } catch (er) {}
   renderAll();
 });

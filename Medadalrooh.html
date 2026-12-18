@@ -161,7 +161,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjm-in input.saved { border-color: #5CB85C; }
   .tjr-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.7rem; }
   .tjr-top .tjm-h { margin-bottom: 0; }
-  .tjr-copy { width: 34px; height: 34px; border-radius: 50%; border: none; background: #FBEBB5; font-size: 1rem; cursor: pointer; padding: 0; }
+  .tjr-copy, .tjm-btn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: none; background: #FBEBB5; font-size: 1rem; cursor: pointer; padding: 0; }
+  .tjm-btn:disabled { opacity: 0.5; cursor: default; }
+  .tjm-file { flex: 1; font-size: 0.85rem; color: var(--ink); }
   .tj-edit-on { background: #FBEBB5; }
   .tj-nm { display: flex; align-items: center; gap: 0.5rem; }
   .tj-nm span { font-size: 0.72rem; color: var(--muted); }
@@ -2709,8 +2711,11 @@ function renderTajweedHome() {
   tjRepLoad();
 }
 
-// تسجيل اللقاء: رابط درايف لكل أسبوع (١–٥)، يتحفظ تلقائيًا، والقاعدة تسلّمه للطالبة داخل مدته فقط
+// تسجيل اللقاء لكل أسبوع (١–٥): رابط درايف أو مقطع مرفوع، يتحفظ، والقاعدة تسلّمه للطالبة داخل مدته فقط
 let TJ_MEET = {};
+let TJ_MEET_FILE = {};   // الأسبوع -> مسار المقطع المرفوع بالمخزن
+const TJ_MEET_BUCKET = 'tajweed-meetings';
+const TJ_MEET_MAX = 50 * 1024 * 1024;   // حد الخطة المجانية
 const tjMeetT = {};
 let TJ_MEET_WEEK = 0;   // 0 = تلقائي: آخر أسبوع انفتح واجبه
 function tjMeetWeek() { return TJ_MEET_WEEK || tjRepDefaultWeek(); }
@@ -2721,12 +2726,15 @@ function tjMeetRender() {
   const wk = tjMeetWeek();
   el.innerHTML = '<div class="tjm-h">تسجيل اللقاء 🎥</div>'
     + '<div class="tj-wkrow">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjMeetSetWeek(${i + 1})">${l}</button>`).join('') + '</div>'
-    + `<div class="tjm-row"><div class="tjm-in"><i>🎥</i><input type="url" placeholder="رابط تسجيل اللقاء" value="${tjEsc(TJ_MEET[wk] || '')}" oninput="tjMeetInput(this, ${wk})"></div></div>`;
+    + `<div class="tjm-row"><div class="tjm-in"><i>🎥</i><input type="url" placeholder="رابط تسجيل اللقاء" value="${tjEsc(TJ_MEET[wk] || '')}" oninput="tjMeetInput(this, ${wk})"></div><button class="tjm-btn" id="tjMeetUp" onclick="tjMeetPick(${wk})" aria-label="رفع مقطع اللقاء">📎</button></div>`
+    + (TJ_MEET_FILE[wk] ? `<div class="tjm-row"><span class="tjm-file">🎞️ مقطع مرفوع</span><button class="tjm-btn" onclick="tjMeetDelFile(${wk})" aria-label="حذف المقطع المرفوع">🗑</button></div>` : '')
+    + '<input type="file" id="tjMeetFile" accept="video/*" hidden>';
 }
 async function tjMeetLoad() {
   try {
-    const { data } = await supabaseClient.from('tajweed_meetings').select('week,url');
-    TJ_MEET = {}; (data || []).forEach(x => { TJ_MEET[x.week] = x.url; });
+    const { data } = await supabaseClient.from('tajweed_meetings').select('week,url,file');
+    TJ_MEET = {}; TJ_MEET_FILE = {};
+    (data || []).forEach(x => { if (x.url) TJ_MEET[x.week] = x.url; if (x.file) TJ_MEET_FILE[x.week] = x.file; });
   } catch (e) { return; }
   const a = document.activeElement;
   if (tajweedView === 'home' && !(a && a.closest('#tjMeetCard'))) tjMeetRender();
@@ -2740,12 +2748,56 @@ function tjMeetInput(el, wk) {
   if (!ok) return;
   if (v) TJ_MEET[wk] = v; else delete TJ_MEET[wk];
   tjMeetT[wk] = setTimeout(async () => {
-    const q = v ? supabaseClient.from('tajweed_meetings').upsert({ week: wk, url: v, updated_at: new Date().toISOString() })
-                : supabaseClient.from('tajweed_meetings').delete().eq('week', wk);
-    const { error } = await q;
+    const T = supabaseClient.from.bind(supabaseClient, 'tajweed_meetings');
+    const now = new Date().toISOString();
+    let error;
+    if (v) ({ error } = await T().upsert({ week: wk, url: v, updated_at: now }));
+    else {
+      // نمسح الرابط بس، والصف يتحذف لو ما فيه مقطع مرفوع
+      ({ error } = await T().update({ url: null, updated_at: now }).eq('week', wk));
+      if (!error) ({ error } = await T().delete().eq('week', wk).is('file', null));
+    }
     el.classList.toggle('bad', !!error); el.classList.toggle('saved', !error);
     if (!error) setTimeout(() => el.classList.remove('saved'), 1500);
   }, 800);
+}
+
+// رفع مقطع اللقاء للمخزن الخاص (٥٠ ميجا على الخطة المجانية)، والمقطع الجديد يحل محل القديم
+function tjMeetPick(wk) {
+  const f = document.getElementById('tjMeetFile');
+  f.value = '';
+  f.onchange = () => { if (f.files[0]) tjMeetUpload(wk, f.files[0]); };
+  f.click();
+}
+async function tjMeetUpload(wk, file) {
+  if (file.size > TJ_MEET_MAX) { showToast('حجم المقطع أكبر من ٥٠ ميجا'); return; }
+  const btn = document.getElementById('tjMeetUp');
+  btn.disabled = true; btn.textContent = '⏳';
+  const ext = ((file.name.split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'mp4';
+  const path = `w${wk}/${Date.now()}.${ext}`;
+  const store = supabaseClient.storage.from(TJ_MEET_BUCKET);
+  try {
+    const up = await store.upload(path, file, { contentType: file.type || 'video/mp4' });
+    if (up.error) throw up.error;
+    const { error } = await supabaseClient.from('tajweed_meetings').upsert({ week: wk, file: path, updated_at: new Date().toISOString() });
+    if (error) { await store.remove([path]); throw error; }
+    const old = TJ_MEET_FILE[wk];
+    TJ_MEET_FILE[wk] = path;
+    if (old) await store.remove([old]);
+    showToast('تم رفع المقطع ✅');
+  } catch (e) { showToast('تعذر رفع المقطع'); }
+  tjMeetRender();
+}
+async function tjMeetDelFile(wk) {
+  const path = TJ_MEET_FILE[wk];
+  if (!path || !confirm('حذف المقطع المرفوع؟')) return;
+  const T = supabaseClient.from.bind(supabaseClient, 'tajweed_meetings');
+  const { error } = await T().update({ file: null, updated_at: new Date().toISOString() }).eq('week', wk);
+  if (error) { showToast('تعذر الحذف'); return; }
+  await T().delete().eq('week', wk).is('url', null);
+  await supabaseClient.storage.from(TJ_MEET_BUCKET).remove([path]);
+  delete TJ_MEET_FILE[wk];
+  tjMeetRender();
 }
 
 // تقرير الواجب: أسماء من سلّمن واعتُمد رصدهن، وأسماء من بانتظار التسليم أو التعديل (للنسخ في المجموعة)
