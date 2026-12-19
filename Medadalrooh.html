@@ -2384,6 +2384,15 @@ async function syncPushOnce(key) {
       }
       return;
     }
+    if (key === 'madad_data') {
+      if (_attendFullPush && !TEACHER_HALQA && !IS_SUPERVISOR) {
+        _attendFullPush = false;
+        attendPendingSet({});
+      } else {
+        await attendFlushPending();
+        return;
+      }
+    }
     const ts = new Date().toISOString();
     _lastLocalPushAt[key] = ts;
     const res = await supabaseClient.from('madad_sync').upsert({
@@ -2393,6 +2402,51 @@ async function syncPushOnce(key) {
     });
     if (res && res.error) console.warn('syncPush upsert error for', key, res.error);
   } catch (e) { console.warn('syncPush failed for', key, e); }
+}
+
+// ===== حفظ الحضور بالتسجيل: كل جهاز يرسل اللي سجّله هو بس، والخادم يدمجه ويفحص الصلاحية =====
+const ATTEND_PENDING_KEY = 'madad_attend_pending';
+let _attendFullPush = false; // بداية دورة جديدة (إدارة فقط): استبدال كامل
+function attendPendingGet() { try { return JSON.parse(localStorage.getItem(ATTEND_PENDING_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function attendPendingSet(p) { try { localStorage.setItem(ATTEND_PENDING_KEY, JSON.stringify(p)); } catch (e) {} }
+function attendPendingAdd(dayKey, field, val) {
+  const p = attendPendingGet();
+  if (!p[dayKey]) p[dayKey] = {};
+  p[dayKey][field] = (val === undefined ? null : val);
+  attendPendingSet(p);
+}
+// يرجّع تسجيلاتي اللي ما وصلت للسحابة فوق النسخة اللي نزلت منها
+function attendPendingApply(obj) {
+  const p = attendPendingGet();
+  Object.keys(p).forEach(dk => {
+    if (!obj[dk]) obj[dk] = {};
+    Object.keys(p[dk]).forEach(f => { if (p[dk][f] === null) delete obj[dk][f]; else obj[dk][f] = p[dk][f]; });
+  });
+  return obj;
+}
+// المعلمة تشوف فترات حلقتها بس
+function attendOwnOnly(obj) {
+  if (!TEACHER_HALQA) return obj;
+  const re = new RegExp('^w\\d+_dh' + TEACHER_HALQA + 'p\\d+$');
+  const out = {};
+  Object.keys(obj || {}).forEach(k => { if (re.test(k)) out[k] = obj[k]; });
+  return out;
+}
+async function attendFlushPending() {
+  const sent = attendPendingGet();
+  if (!Object.keys(sent).length) return;
+  const r = await supabaseClient.rpc('attend_apply', { p_delta: sent, p_cycle: parseInt(localStorage.getItem('madad_cycle_number'), 10) || 0 });
+  if (r && r.error) {
+    if (/stale_cycle/.test(r.error.message || '')) staleDeviceNotice();
+    else console.warn('attend_apply error', r.error);
+    return;
+  }
+  // نشيل اللي انرسل بس (لو تغيّر تسجيل أثناء الإرسال يبقى)
+  const now = attendPendingGet();
+  Object.keys(sent).forEach(dk => Object.keys(sent[dk]).forEach(f => {
+    if (now[dk] && now[dk][f] === sent[dk][f]) { delete now[dk][f]; if (!Object.keys(now[dk]).length) delete now[dk]; }
+  }));
+  attendPendingSet(now);
 }
 
 // المعلمة تتعامل مع بيانات متابعة طالبات حلقتها فقط (نفس الشرط يطبّقه الخادم)
@@ -2413,13 +2467,15 @@ async function syncPullAll() {
     const { data, error } = await supabaseClient
       .from('madad_sync')
       .select('key, value')
-      .in('key', TEACHER_HALQA ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES && k !== 'maqarrar_data')
+      .in('key', TEACHER_HALQA ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES && k !== 'maqarrar_data' && k !== 'madad_data')
         : (IS_SUPERVISOR ? SYNC_KEYS.filter(k => k !== STORE_CYCLE_SNAPS && k !== STORE_PHONES) : SYNC_KEYS));
     if (error) { console.warn('syncPullAll error', error); return; }
     // المعلمة: بيانات المتابعة تجي من دالة ترجّع طالبات حلقتها فقط
     if (TEACHER_HALQA) {
       const mr = await supabaseClient.rpc('teacher_get_maq');
       if (!mr.error && mr.data) data.push({ key: 'maqarrar_data', value: mr.data });
+      const ar = await supabaseClient.rpc('teacher_get_attend');
+      if (!ar.error && ar.data) data.push({ key: 'madad_data', value: ar.data });
     }
     const distRow = data.find(r => r.key === 'madad_halqa_dist');
     let distNow = distRow && distRow.value ? distRow.value : {};
@@ -2441,12 +2497,15 @@ async function syncPullAll() {
         }
         if (MERGE_KEYS.includes(row.key)) {
           if (CYCLE_BOUND_KEYS.includes(row.key) && staleCycle) {
+            if (row.key === 'madad_data') attendPendingSet({});
             localStorage.setItem(row.key, JSON.stringify(row.value));
             return;
           }
           let existing = JSON.parse(localStorage.getItem(row.key) || '{}');
           if (TEACHER_HALQA && row.key === 'maqarrar_data') existing = maqOwnOnly(existing, distNow);
-          const merged = Object.assign({}, existing, row.value);
+          if (TEACHER_HALQA && row.key === 'madad_data') existing = attendOwnOnly(existing);
+          let merged = Object.assign({}, existing, row.value);
+          if (row.key === 'madad_data') merged = attendPendingApply(merged);
           localStorage.setItem(row.key, JSON.stringify(merged));
         } else {
           localStorage.setItem(row.key, JSON.stringify(row.value));
@@ -2454,6 +2513,7 @@ async function syncPullAll() {
       } catch(e) {}
     });
     if (staleCycle) localStorage.setItem(ATTEND_CYCLE_STAMP_KEY, cloudCycle);
+    if (Object.keys(attendPendingGet()).length) syncPush('madad_data');
   } catch (e) { console.warn('syncPullAll failed', e); }
 }
 
@@ -5006,6 +5066,7 @@ function setAttendVal(w, d, s, val) {
   const k = getKey(w,d);
   if (!attendData[k]) attendData[k] = {};
   attendData[k][s] = val;
+  attendPendingAdd(k, s, val);
 }
 
 // ===================== نظام تنبيهات المتابعة (سجل ماذا تغيّر) =====================
@@ -5822,6 +5883,7 @@ function startNewCycle() {
       reviewHistory = {};
       attendAlerts = {};
       noChallengeDays = {};
+      _attendFullPush = true;
       saveAttendData();
       saveAttendAlerts();
       saveNoChallengeDays();
@@ -5888,7 +5950,9 @@ supabaseClient
         const localCycle = localStorage.getItem('madad_cycle_number');
         // سحابة فاضية (إعادة ضبط دورة) أو بصمة الدورة مختلفة → نعتمد السحابة كما هي بدل الدمج مع بقايا قديمة
         const replaceAll = Object.keys(newVal).length === 0 || localStorage.getItem(ATTEND_CYCLE_STAMP_KEY) !== localCycle;
-        const merged = replaceAll ? newVal : Object.assign({}, existing, newVal);
+        let merged = replaceAll ? newVal : Object.assign({}, existing, newVal);
+        if (TEACHER_HALQA) merged = attendOwnOnly(merged);
+        merged = attendPendingApply(merged);
         localStorage.setItem('madad_data', JSON.stringify(merged));
         attendData = merged;
         if (typeof renderDailyReportPanel === 'function') { try { renderDailyReportPanel(); } catch(e2) {} }
