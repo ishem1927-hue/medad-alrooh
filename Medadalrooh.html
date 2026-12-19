@@ -7184,7 +7184,7 @@ function renderMissingStats() {
         const missingPlans = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(currentWeek, s.id); return !sd.hifz || !sd.hifz.trim(); })());
         cols += buildMissingStatsCol('📋 الخطط', missingPlans);
 
-        const missingTilawah = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && getAttendVal(currentWeek, dayKey, s.name) === 'attend' && (() => { const sd = getStudentData(currentWeek, s.id); return !(sd.tilawah && sd.tilawah.trim()); })());
+        const missingTilawah = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(currentWeek, s.id); return !(sd.tilawah && sd.tilawah.trim()); })());
         cols += buildMissingStatsCol('📖 مقرر التلاوة', missingTilawah);
 
         if (currentWeek === 0) {
