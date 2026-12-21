@@ -10818,12 +10818,16 @@ function schedVacInfoHtml(startIso, endIso, withWarn) {
   return html;
 }
 
-// التجويد — المستوى لازم يكون ٦ أسابيع بالضبط (٤٢ يوم)
+// التجويد — المستوى ٦ لقاءات: ٥ شروح + اختبار بعدها بأسبوع، فالنهاية بعد ٥ أسابيع بالضبط من البداية (نفس اليوم)
 function tjsCourseInfoHtml(startIso, endIso, withWarn) {
   const days = schedSpanDays(startIso, endIso);
   if (!days) return '';
   let html = schedInfoLine(schedCourseSpanText(days));
-  if (withWarn && days !== 42) html += schedWarnLine('المدة ' + toAr(days) + ' يوم، المفروض ٤٢ يوم (٦ أسابيع)');
+  if (withWarn && days !== 36) {
+    const e = schedDateObj(startIso);
+    e.setDate(e.getDate() + 35);
+    html += schedWarnLine('المفروض ٦ لقاءات: ٥ شروح + اختبار. النهاية المفروضة: ' + SCHED_DAY_NAMES[e.getDay()] + ' ' + toAr(e.getDate()) + ' ' + WA_RANGE_MONTHS[e.getMonth()]);
+  }
   return html;
 }
 
