@@ -2980,6 +2980,13 @@ function tjAddStudent() {
   const nameEl = document.getElementById('tjNewName');
   const name = nameEl.value.trim();
   if (!name) { nameEl.focus(); return; }
+  const key = normalizeForMatch2(name);
+  const twin = students.find(x => !x.tjId && normalizeForMatch2(x.name) === key);
+  if (twin) askSameStudent('مداد التلقين', twin.name, same => tjFinishAdd(name, same ? twin : null));
+  else tjFinishAdd(name, null);
+}
+function tjFinishAdd(name, twin) {
+  const nameEl = document.getElementById('tjNewName');
   const newId = Date.now();
   tjCalc.push({ id: newId, pay: 'pending' });
   tjcSave();
@@ -2988,8 +2995,10 @@ function tjAddStudent() {
     name,
     age: document.getElementById('tjNewAge').value.trim(),
     level: document.getElementById('tjNewLevel').value || TJ_LEVELS[0],
-    reg: tjRegRead('tjNewReg')
+    reg: tjRegRead('tjNewReg'),
+    ptId: twin ? twin.id : undefined
   });
+  if (twin) { twin.tjId = newId; saveStudents(); }
   tjSortStudents();
   nameEl.value = '';
   document.getElementById('tjNewAge').value = '';
@@ -3018,12 +3027,22 @@ function tjAutoSave(id) {
   s.level = document.getElementById('tjEditLevel').value;
   s.reg = tjRegRead('tjEditReg');
   s.nameStyle = document.querySelector('#tjEditStyle .on').dataset.style;
+  const ph = document.getElementById('tjEditPhone');
+  if (ph) {
+    const d = phoneDigits(ph.value);
+    const linked = s.ptId ? studentPhones[s.ptId] : '';
+    if (!d || d === linked) delete studentPhones['tj_' + id];
+    else if (d.length >= 8) studentPhones['tj_' + id] = d;
+    savePhonesStore();
+  }
   tjSave();
   tjSchedulePublish();
 }
 function tjDeleteStudent(id) {
   const s = tjStudents.find(x => x.id === id);
   if (!s || !confirm('حذف الطالبة «' + s.name + '»؟')) return;
+  const twin = students.find(x => x.tjId === id);
+  if (twin) { delete twin.tjId; saveStudents(); }
   tjStudents = tjStudents.filter(x => x.id !== id);
   tjCalc = tjCalc.filter(x => x.id !== id);
   tjfForget(id);
@@ -3051,6 +3070,7 @@ function renderTajweedStudents() {
       <div class="tj-card-form" onchange="tjAutoSave(${s.id})">
         <input class="form-input" id="tjEditName" value="${tjEsc(s.name)}" onkeydown="if(event.key==='Enter') this.blur()">
         <input class="form-input" id="tjEditAge" value="${tjEsc(s.age)}" placeholder="العمر (بالسنوات)" inputmode="numeric">
+        ${(IS_SUPERVISOR || TEACHER_HALQA) ? '' : `<input class="form-input" id="tjEditPhone" type="tel" inputmode="tel" dir="ltr" value="${tjPhoneOf(s) ? '+' + tjPhoneOf(s) : ''}" placeholder="رقم الواتس +968...">`}
         <select class="form-input" id="tjEditLevel">${tjLevelOptions(s.level)}</select>
         <div>${tjRegSelects('tjEditReg', tjRegOf(s))}</div>
         <div class="tj-nm" id="tjEditStyle"><span>تظهر باسم:</span>
@@ -3785,10 +3805,28 @@ function toggleAddStudentForm() {
   if (!open) document.getElementById('newName').focus();
 }
 
+// عند إضافة طالبة بنفس الاسم الثلاثي لطالبة في البرنامج الثاني: نسأل هل هي نفسها، «نعم» يربطهن و«لا» طالبة جديدة بدون ربط
+function askSameStudent(otherProgram, name, onChoice) {
+  showConfirmModal('هل هي نفس الطالبة؟', `
+    <div style="margin-bottom:0.8rem;">في ${otherProgram} طالبة بنفس الاسم: "${escapeHTML(name)}". هل هي نفسها؟</div>
+    <div style="display:flex;flex-direction:column;gap:0.5rem;">
+      <button id="sameYes" style="padding:0.6rem;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--ink);font-family:'Cairo';font-weight:700;cursor:pointer;">✅ نعم، هي نفسها</button>
+      <button id="sameNo" style="padding:0.6rem;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--ink);font-family:'Cairo';font-weight:700;cursor:pointer;">➕ لا، طالبة جديدة</button>
+    </div>`, null);
+  const confirmBtn = document.querySelector('#confirmModal .modal-btn.confirm');
+  if (confirmBtn) confirmBtn.style.display = 'none';
+  document.getElementById('sameYes').onclick = () => { closeConfirmModal(); onChoice(true); };
+  document.getElementById('sameNo').onclick = () => { closeConfirmModal(); onChoice(false); };
+}
 function addStudent() {
   const name = document.getElementById('newName').value.trim();
   if (!name) { document.getElementById('newName').focus(); return; }
-
+  const key = normalizeForMatch2(name);
+  const twin = tjStudents.find(x => !x.ptId && normalizeForMatch2(x.name) === key);
+  if (twin) askSameStudent('مداد التجويد', twin.name, same => finishAddStudent(name, same ? twin : null));
+  else finishAddStudent(name, null);
+}
+function finishAddStudent(name, twin) {
   const newStudent = {
     id: Date.now(),
     name,
@@ -3800,6 +3838,7 @@ function addStudent() {
     stopCycle: null,
     stopReason: ''
   };
+  if (twin) { newStudent.tjId = twin.id; twin.ptId = newStudent.id; tjSave(); }
   students.push(newStudent);
   hasibStudents.push({ id: newStudent.id, name: newStudent.name, pay: 'pending' }); // تنضاف للحاسبة تلقائيًا بحالة مدفوع
 
@@ -3963,6 +4002,8 @@ function closeDeleteModal() {
 
 function confirmDelete() {
   const id = parseInt(document.getElementById('deleteModal').dataset.id);
+  const twinTj = tjStudents.find(x => x.ptId === id);
+  if (twinTj) { delete twinTj.ptId; tjSave(); }
   students = students.filter(s => s.id !== id);
   saveStudents();
   if (halqaDist[id] !== undefined) { delete halqaDist[id]; saveHalqaDist(); }
@@ -6423,16 +6464,10 @@ function portalJoinStamp(s) {
   const yy = d ? d[0].slice(2) : String(now.getFullYear()).slice(2);
   return mm + yy;
 }
-// رمز التجويد لنفس الطالبة (بنفس الاسم الثلاثي) لو كان موجود، عشان يكون رمزها واحد في البرنامجين
-function portalFindTajweedCode(name) {
-  const k = normalizeForMatch2(name);
-  if (!k) return null;
-  try {
-    const list = JSON.parse(localStorage.getItem(TJ_KEY)) || [];
-    const codes = (JSON.parse(localStorage.getItem(TJ_CODES_KEY)) || {}).map || {};
-    const s = list.find(x => normalizeForMatch2(x.name) === k);
-    return (s && codes[s.id]) || null;
-  } catch (e) { return null; }
+// رمز التجويد لنفس الطالبة (لو مربوطة) إذا كان موجود، عشان يكون رمزها واحد في البرنامجين
+function portalFindTajweedCode(s) {
+  if (!s.tjId) return null;
+  try { return ((JSON.parse(localStorage.getItem(TJ_CODES_KEY)) || {}).map || {})[s.tjId] || null; } catch (e) { return null; }
 }
 // يولّد رمز لكل طالبة ما عندها رمز (الرمز ثابت بعدها). قبل التوليد يتأكد من السحابة عشان ما يكتب فوق رموز موزّعة.
 async function ensurePortalCodes() {
@@ -6460,7 +6495,7 @@ async function ensurePortalCodes() {
         }
         return;
       }
-      const shared = portalFindTajweedCode(s.name);
+      const shared = portalFindTajweedCode(s);
       if (shared && !used.has(shared.code)) {
         portalCodes.map[s.id] = { seq: shared.seq, ini: shared.ini, code: shared.code };
         used.add(shared.code);
@@ -6511,14 +6546,19 @@ function savePhonesModal() {
     if (d.length < 8) { const st = students.find(x => String(x.id) === inp.dataset.sid); bad.push(st ? firstTwoWords(st.name) : inp.dataset.sid); return; }
     next[inp.dataset.sid] = d;
   });
+  const talqeenCount = Object.keys(next).length;
+  Object.keys(studentPhones).filter(k => k.startsWith('tj_')).forEach(k => { next[k] = studentPhones[k]; }); // أرقام التجويد تبقى كما هي
   studentPhones = next;
+  savePhonesStore();
+  showToast(bad.length ? '✅ انحفظت الأرقام، وما انحفظ رقم: ' + bad.join('، ') : '✅ انحفظت أرقام ' + toAr(talqeenCount) + ' طالبة');
+}
+function savePhonesStore() {
   try { localStorage.setItem(STORE_PHONES, JSON.stringify(studentPhones)); } catch (e) {}
   syncPush(STORE_PHONES);
-  showToast(bad.length ? '✅ انحفظت الأرقام، وما انحفظ رقم: ' + bad.join('، ') : '✅ انحفظت أرقام ' + toAr(Object.keys(next).length) + ' طالبة');
 }
-// يفتح محادثة الطالبة في الواتساب بالرسالة جاهزة (واتساب نفسه يسأل: عادي أو بزنس)
+// يفتح محادثة الطالبة في الواتساب بالرسالة جاهزة (واتساب نفسه يسأل: عادي أو بزنس). بدون رقم يفتح صفحة اختيار الشخص
 function openWhatsApp(phone, msg) {
-  window.location.href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+  window.location.href = 'https://wa.me/' + (phone || '') + '?text=' + encodeURIComponent(msg);
 }
 
 // معاينة ملف الطالبة للإدارة: تفتح صفحتها بدخول تلقائي بدون كتابة اسم المستخدم وكلمة المرور
@@ -12347,18 +12387,15 @@ function tjStamp() {
   const d = new Date();
   return String(d.getDate()).padStart(2, '0') + String(d.getHours()).padStart(2, '0');
 }
-// الطالبة اللي في التلقين والتجويد بنفس الاسم الثلاثي تاخذ نفس الرمز في البرنامجين
-function tjFindPortalCode(name) {
-  const k = normalizeForMatch2(name);
-  if (!k) return null;
-  const s = students.find(x => normalizeForMatch2(x.name) === k);
-  const e = s && portalCodes.map[s.id];
+// الطالبة المربوطة بين البرنامجين (ptId عند التجويد / tjId عند التلقين) تاخذ نفس الرمز في الاثنين
+function tjFindPortalCode(s) {
+  const e = s && s.ptId && portalCodes.map[s.ptId];
   return (e && e.ini) ? e : null;
 }
 function tjMakeCode(id, name) {
   tjLoadCodes();
   if (tjCodes.map[id]) return;
-  const shared = tjFindPortalCode(name);
+  const shared = tjFindPortalCode(tjStudents.find(x => x.id === id));
   if (shared) {
     tjCodes.map[id] = { seq: shared.seq, ini: shared.ini, code: shared.code };
     tjSaveCodes();
@@ -12373,15 +12410,30 @@ function tjMakeCode(id, name) {
   tjSaveCodes();
 }
 // الرمز ينصدر للطالبة لما تُضبط في الحاسبة مدفوعة أو مجانية؛ هنا نكمل اللي ضُبطت قبل ما ينصدر لها
+// مرة وحدة: الطالبات الموجودات قبل نظام الربط وبنفس الاسم في البرنامجين يترابطن تلقائيًا (بعدها الربط بجواب «نعم» فقط)
+const TJ_LINK_CUTOFF = Date.parse('2026-12-21T20:00:00Z');
+function tjLinkExistingTwins() {
+  if (localStorage.getItem('madad_twins_linked') || !students.length || !tjStudents.length) return;
+  let changed = false;
+  tjStudents.forEach(ts => {
+    if (ts.ptId || Number(ts.id) > TJ_LINK_CUTOFF) return;
+    const k = normalizeForMatch2(ts.name);
+    const s = students.find(x => !x.tjId && Number(x.id) <= TJ_LINK_CUTOFF && normalizeForMatch2(x.name) === k);
+    if (s) { ts.ptId = s.id; s.tjId = ts.id; changed = true; }
+  });
+  if (changed) { tjSave(); saveStudents(); }
+  localStorage.setItem('madad_twins_linked', '1');
+}
 function tjEnsureCodes() {
   tjLoadCodes();
+  tjLinkExistingTwins();
   const settled = new Set(tjCalc.filter(c => c.pay !== 'pending').map(c => c.id));
   const missing = tjStudents.filter(s => settled.has(s.id) && !tjCodes.map[s.id]);
   missing.forEach(s => tjMakeCode(s.id, s.name));
   // اللي عندها رمز تلقين بنفس الاسم يصير رمزها واحد في البرنامجين
   let relinked = false;
   tjStudents.forEach(s => {
-    const e = tjCodes.map[s.id], shared = e && tjFindPortalCode(s.name);
+    const e = tjCodes.map[s.id], shared = e && tjFindPortalCode(s);
     if (shared && e.code !== shared.code) { tjCodes.map[s.id] = { seq: shared.seq, ini: shared.ini, code: shared.code }; relinked = true; }
   });
   if (relinked) tjSaveCodes();
@@ -12436,11 +12488,11 @@ function tjCopyMessage(id) {
   if (!e || !s) return;
   const parts = tjCodeParts(e);
   const msg = `السلام عليكم ورحمة الله وبركاته 🤍\n\nأهلًا ${tjFirstName(s.name)}، صفحتكِ في بوابة طالبات مداد التجويد أصبحت جاهزة 🌿\n\n🔗 رابط البوابة: ${PORTAL_URL}\n\nطريقة الدخول:\nاختاري (بوابة الطالبات) ثم (مداد التجويد).\n\n👤 اسم المستخدم: ${parts.user}\n🔑 كلمة المرور: ${parts.pass}\n\nاحتفظي ببيانات الدخول، واحتفظي برابط البوابة للرجوع إليه خلال الدورة 🤍`;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(msg).then(() => showToast('✅ تم نسخ رسالة ' + tjDisplayName(s))).catch(() => { prompt('انسخي الرسالة:', msg); });
-  } else {
-    prompt('انسخي الرسالة:', msg);
-  }
+  openWhatsApp(tjPhoneOf(s), msg); // له رقم: تنفتح محادثتها، وبدون رقم يفتح الواتس لاختيار الطالبة والرسالة جاهزة
+}
+// رقم الطالبة في التجويد: رقمها الخاص، وإذا ما عندها تاخذ رقمها من التلقين (لو مربوطة)
+function tjPhoneOf(s) {
+  return studentPhones['tj_' + s.id] || (s.ptId && studentPhones[s.ptId]) || '';
 }
 
 // تحديث لحظي لرموز التجويد
