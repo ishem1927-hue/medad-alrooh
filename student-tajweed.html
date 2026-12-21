@@ -43,7 +43,8 @@
   .hid { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
   .name { max-width: 100%; font-size: 1.05rem; font-weight: 800; white-space: nowrap; overflow: hidden; }
   .me { border: none; background: transparent; padding: 0; color: var(--plum); font-family: 'Cairo'; font-size: 0.8rem; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-  .level { display: inline-block; background: var(--rose); color: var(--plum); font-size: 0.74rem; font-weight: 800; padding: 0.15rem 0.7rem; border-radius: 9px; }
+  .topbar .tt { display: flex; flex-direction: column; line-height: 1.35; }
+  .lvTop { font-size: 0.78rem; font-weight: 800; color: var(--plum); }
   .pf { margin-bottom: 0.7rem; }
   .pf label, .pf .pl { display: block; font-size: 0.8rem; font-weight: 700; color: var(--plum); margin-bottom: 0.3rem; }
   .pf input, .pf select { width: 100%; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; font-family: 'Cairo'; font-size: 0.88rem; color: var(--ink); }
@@ -149,10 +150,20 @@
   .go.alt { background: var(--cream); color: var(--muted); }
   /* ===== الشاشات الكبيرة (آيباد / لابتوب) — الجوال ما يتأثر ===== */
   @media (min-width: 768px) {
+    .main { display: flex; flex-direction: column; }
+    #weekBody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .rect { flex: 1 1 5.4rem; height: auto; }
+  }
+  @media (min-width: 768px) and (orientation: portrait) {
+    .wrap:not(.welcome) { max-width: none; padding: 0.8rem 1.2rem 1rem; }
+    .layout { min-height: calc(100vh - 6.6rem); min-height: calc(100dvh - 6.6rem); }
+    .main { flex: 1; }
+  }
+  @media (min-width: 768px) and (orientation: landscape) {
     .wrap { max-width: 1100px; padding: 0.8rem 1.2rem 1rem; }
     .wrap.welcome { max-width: 460px; }
-    .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: 1fr auto; grid-template-areas: "side main" "dl grades"; gap: 0.7rem 1.4rem; min-height: calc(100vh - 6rem); min-height: calc(100dvh - 6rem); }
-    .side { grid-area: side; align-self: start; background: var(--blush); border: 1px solid var(--border); border-radius: 22px; padding: 0.9rem 1rem; }
+    .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: 1fr auto; grid-template-areas: "side main" "dl grades"; gap: 0.7rem 1.4rem; min-height: calc(100vh - 6.2rem); min-height: calc(100dvh - 6.2rem); }
+    .side { grid-area: side; align-self: stretch; background: var(--blush); border: 1px solid var(--border); border-radius: 22px; padding: 0.9rem 1rem; }
     .main { grid-area: main; min-width: 0; }
     #gradesBox { grid-area: grades; align-self: end; }
     #gradesBox .gcard { margin: 0; height: 100%; }
@@ -163,12 +174,11 @@
     .side .name { order: 2; text-align: center; }
     .side .me { order: 3; }
     .side #profBox { order: 4; width: 100%; }
-    .side .level { order: 5; margin-top: 0.3rem; background: #fff; border: 1px solid var(--border); }
-    .side .tabs { order: 6; width: 100%; margin-bottom: 0; }
+    .side .tabs { order: 6; width: 100%; margin-bottom: 0; flex: 1; display: flex; flex-direction: column; }
     .tabsT { display: none; }
     .wk { display: inline; }
-    .tabsR { flex-direction: column; gap: 0.3rem; }
-    .tab { text-align: right; padding: 0.38rem 0.8rem; font-size: 0.85rem; border-radius: 11px; }
+    .tabsR { flex: 1; flex-direction: column; gap: 0.3rem; }
+    .tab { flex: 1 1 auto; max-height: 4.2rem; display: flex; align-items: center; gap: 0.25rem; text-align: right; padding: 0.38rem 0.8rem; font-size: 0.85rem; border-radius: 11px; }
     .tab i { display: inline; margin-inline-start: 0.4rem; font-size: 0.7rem; }
     .book { max-width: 640px; margin-inline: auto; }
   }
@@ -195,11 +205,11 @@
 </div>
 
 <div id="portal" class="hidden">
-  <div class="topbar"><span>مداد التجويد 📝</span><div class="tbBtns"><a class="logout" href="https://medadalrooh.com" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a><button id="logoutBtn" class="logout" type="button" aria-label="خروج">🚪</button></div></div>
+  <div class="topbar"><div class="tt"><span>مداد التجويد 📝</span><span class="lvTop" id="pLevel"></span></div><div class="tbBtns"><a class="logout" href="https://medadalrooh.com" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a><button id="logoutBtn" class="logout" type="button" aria-label="خروج">🚪</button></div></div>
   <div class="wrap">
     <div class="layout">
       <aside class="side">
-        <div class="hdr"><div class="av" id="pAv"></div><div class="hid"><div class="name" id="pName"></div><button type="button" class="me" id="profToggle" aria-expanded="false">بياناتي 🪪</button><span class="level" id="pLevel"></span></div></div>
+        <div class="hdr"><div class="av" id="pAv"></div><div class="hid"><div class="name" id="pName"></div><button type="button" class="me" id="profToggle" aria-expanded="false">بياناتي 🪪</button></div></div>
         <div id="profBox" class="hidden"></div>
         <div class="tabs" id="tabs"></div>
       </aside>
