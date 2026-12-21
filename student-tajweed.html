@@ -157,9 +157,14 @@
     #gradesBox { grid-area: grades; align-self: end; }
     #gradesBox .gcard { margin: 0; height: 100%; }
     #dlBtn { grid-area: dl; align-self: end; margin: 0; height: 100%; min-height: 5rem; }
-    .side .hdr { flex-direction: column; text-align: center; margin: 0 0 0.7rem; gap: 0.5rem; }
-    .side .av { width: 72px; height: 72px; font-size: 1.7rem; }
-    .side .hid { align-items: center; width: 100%; }
+    .side { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .side .hdr, .side .hid { display: contents; }
+    .side .av { order: 1; width: 72px; height: 72px; font-size: 1.7rem; background: #fff; border: 1px solid var(--border); }
+    .side .name { order: 2; text-align: center; }
+    .side .me { order: 3; }
+    .side #profBox { order: 4; width: 100%; }
+    .side .level { order: 5; margin-top: 0.3rem; background: #fff; border: 1px solid var(--border); }
+    .side .tabs { order: 6; width: 100%; margin-bottom: 0; }
     .tabsT { display: none; }
     .wk { display: inline; }
     .tabsR { flex-direction: column; gap: 0.3rem; }
@@ -190,11 +195,11 @@
 </div>
 
 <div id="portal" class="hidden">
-  <div class="topbar"><span>📝 مداد التجويد</span><div class="tbBtns"><a class="logout" href="https://medadalrooh.com" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a><button id="logoutBtn" class="logout" type="button" aria-label="خروج">🚪</button></div></div>
+  <div class="topbar"><span>مداد التجويد 📝</span><div class="tbBtns"><a class="logout" href="https://medadalrooh.com" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a><button id="logoutBtn" class="logout" type="button" aria-label="خروج">🚪</button></div></div>
   <div class="wrap">
     <div class="layout">
       <aside class="side">
-        <div class="hdr"><div class="av" id="pAv"></div><div class="hid"><div class="name" id="pName"></div><button type="button" class="me" id="profToggle" aria-expanded="false">🪪 بياناتي</button><span class="level" id="pLevel"></span></div></div>
+        <div class="hdr"><div class="av" id="pAv"></div><div class="hid"><div class="name" id="pName"></div><button type="button" class="me" id="profToggle" aria-expanded="false">بياناتي 🪪</button><span class="level" id="pLevel"></span></div></div>
         <div id="profBox" class="hidden"></div>
         <div class="tabs" id="tabs"></div>
       </aside>
@@ -301,7 +306,7 @@ function renderHeader() {
   setAvatar(S.profile.photo, name.trim().charAt(0));
   $('pName').textContent = name;
   fitName();
-  $('pLevel').textContent = p.level ? '📊 ' + p.level : '';
+  $('pLevel').textContent = p.level ? p.level + ' 📊' : '';
   $('pLevel').classList.toggle('hidden', !p.level);
 }
 // الاسم دائمًا في سطر واحد: يصغر الخط لين يكمل داخل مكانه
@@ -639,7 +644,7 @@ function gradesCard() {
   const fb = S.wk.feedback;
   const hw = fb && fb.grade !== undefined ? fb.grade : null;
   const v = (x, max) => (x === undefined || x === null || x === '') ? '—' : toAr(x).replace('.', '٫') + ' / ' + toAr(max);
-  return `<div class="card gcard"><div class="grT">📊 الدرجات</div><div class="gr"><div>الحضور<b>${v(g.att, 1)}</b></div><div>المشاركة<b>${v(g.part, 1)}</b></div><div>الواجب<b>${v(hw, HW_MAX)}</b></div></div></div>`;
+  return `<div class="card gcard"><div class="grT">الدرجات 📊</div><div class="gr"><div>الحضور<b>${v(g.att, 1)}</b></div><div>المشاركة<b>${v(g.part, 1)}</b></div><div>الواجب<b>${v(hw, HW_MAX)}</b></div></div></div>`;
 }
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
