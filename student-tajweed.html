@@ -148,19 +148,19 @@
   .go.alt { background: var(--cream); color: var(--muted); }
   /* ===== الشاشات الكبيرة (آيباد / لابتوب) — الجوال ما يتأثر ===== */
   @media (min-width: 768px) {
-    .wrap { max-width: 1100px; }
+    .wrap { max-width: 1100px; padding: 0.8rem 1.2rem 1rem; }
     .wrap.welcome { max-width: 460px; }
-    .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: 1fr auto; grid-template-areas: "side main" "dl grades"; gap: 1rem 1.4rem; min-height: calc(100vh - 7.5rem); }
-    .side { grid-area: side; align-self: start; background: var(--blush); border: 1px solid var(--border); border-radius: 22px; padding: 1.2rem 1rem; }
+    .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: 1fr auto; grid-template-areas: "side main" "dl grades"; gap: 0.7rem 1.4rem; min-height: calc(100vh - 6rem); min-height: calc(100dvh - 6rem); }
+    .side { grid-area: side; align-self: start; background: var(--blush); border: 1px solid var(--border); border-radius: 22px; padding: 0.9rem 1rem; }
     .main { grid-area: main; min-width: 0; }
     #gradesBox { grid-area: grades; align-self: end; }
     #gradesBox .gcard { margin: 0; height: 100%; }
     #dlBtn { grid-area: dl; align-self: end; margin: 0; height: 100%; min-height: 5rem; }
-    .side .hdr { flex-direction: column; text-align: center; margin: 0.2rem 0 1rem; }
-    .side .av { width: 88px; height: 88px; font-size: 2rem; }
+    .side .hdr { flex-direction: column; text-align: center; margin: 0 0 0.7rem; gap: 0.5rem; }
+    .side .av { width: 72px; height: 72px; font-size: 1.7rem; }
     .side .hid { align-items: center; width: 100%; }
-    .tabsR { flex-direction: column; gap: 0.35rem; }
-    .tab { text-align: right; padding: 0.5rem 0.8rem; font-size: 0.85rem; border-radius: 11px; }
+    .tabsR { flex-direction: column; gap: 0.3rem; }
+    .tab { text-align: right; padding: 0.38rem 0.8rem; font-size: 0.85rem; border-radius: 11px; }
     .tab i { display: inline; margin-inline-start: 0.4rem; font-size: 0.7rem; }
     .book { max-width: 640px; margin-inline: auto; }
   }
