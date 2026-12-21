@@ -305,6 +305,7 @@ $('waLink').href = WA_URL;
 const toAr = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const clone = o => JSON.parse(JSON.stringify(o || {}));
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const PREVIEW_MSG = 'المعاينة للقراءة فقط، ما يتحفظ شيء.';
 const MARK = { ok: 'إجابة صحيحة', half: 'إجابة ناقصة', bad: 'إجابة خاطئة' };
 
 // معاينة الإدارة: قراءة فقط، وأي حفظ أو تسليم يُمنع عشان ما يتكتب شي في ملف الطالبة
@@ -331,8 +332,10 @@ const nowMs = () => Date.now() + S.off;
 function isoAdd(iso, days) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
 function weekStart(n) { return S.payload && S.payload.start ? isoAdd(S.payload.start, 7 * (n - 1)) : null; }
 // الأسبوع الأول ظاهر دائمًا (تشوف الطالبة التقسيم من أول ما تدخل)، وباقي الأسابيع تفتح بتاريخها
-function weekOpen(n) { const ws = weekStart(n); return !!ws && !!S.wk && (n === 1 || S.wk.today >= ws); }
-function hwState() {
+// معاينة الإدارة: كل الأسابيع مفتوحة
+function weekOpen(n) { if (S.preview) return !!S.wk; const ws = weekStart(n); return !!ws && !!S.wk && (n === 1 || S.wk.today >= ws); }
+// حالة الواجب بمواعيده الحقيقية (للطالبة)
+function hwRaw() {
   const w = S.wk && S.wk.window;
   if (!w) return 'locked';
   const t = nowMs();
@@ -340,9 +343,12 @@ function hwState() {
   if (t >= Date.parse(w.hw_close)) return 'closed';
   return 'active';
 }
+// معاينة الإدارة: الواجب مفتوح دائمًا
+function hwState() { return S.preview ? 'active' : hwRaw(); }
 function subStatus() { return S.wk ? S.wk.sub.status : 'none'; }
 // هل تقدر الطالبة تكتب وتسجّل الحين؟
 function canEdit() {
+  if (S.preview) return true;
   if (hwState() !== 'active') return false;
   const st = subStatus();
   if (st === 'submitted') return S.editing && !S.wk.sub.edit_used;
@@ -707,7 +713,7 @@ function dayLabel(iso) {
 }
 // بطاقة «المطلوب»: تظهر وقت الواجب مفتوح ولسه ما انسلّم، وآخر موعد هو يوم الاثنين اللي قبل قفل الواجب
 function nowCard() {
-  if (hwState() !== 'active' || subStatus() === 'submitted') return '';
+  if (hwRaw() !== 'active' || subStatus() === 'submitted') return '';
   const lastIso = isoAdd(S.wk.window.week_start, 6);
   const left = Math.round((new Date(lastIso + 'T00:00:00Z') - new Date(S.wk.today + 'T00:00:00Z')) / 86400000);
   const when = dayLabel(lastIso);
@@ -795,6 +801,7 @@ async function submitHw() {
     clearTimeout(S.saveT);
     const r = await rpc('tajweed_submit', { p_code: S.code, p_week: S.week, p_answers: S.answers });
     if (r.status === 'ok') { S.editing = false; await loadWeek(); renderAll(); say('تم تسليم الواجب'); return; }
+    if (r.status === 'preview') { hwMsg(PREVIEW_MSG); return; }
     await loadWeek(); S.editing = false; renderAll();
     hwMsg(r.status === 'closed' ? 'انتهت مهلة الواجب.' : 'تعذّر التسليم، حاولي مرة ثانية.');
   } catch (e) { hwMsg('تعذّر الاتصال، حاولي مرة ثانية.'); }
@@ -890,7 +897,7 @@ async function uploadClip(slot, blob, type, dur, fromMic) {
       if (S.local[slot]) URL.revokeObjectURL(S.local[slot]);
       S.local[slot] = URL.createObjectURL(blob);
       say('تم حفظ التسجيل');
-    } else hwMsg(r.status === 'closed' ? 'انتهت مهلة الواجب.' : 'تعذّر حفظ التسجيل، حاولي مرة ثانية.');
+    } else hwMsg(r.status === 'preview' ? PREVIEW_MSG : r.status === 'closed' ? 'انتهت مهلة الواجب.' : 'تعذّر حفظ التسجيل، حاولي مرة ثانية.');
   } catch (e) { hwMsg('تعذّر الاتصال، حاولي مرة ثانية.'); }
   S.up = null;
   try { await loadWeek(true); } catch (e) {}
@@ -901,6 +908,7 @@ async function deleteClip(slot) {
   try {
     const r = await rpc('tajweed_delete_recording', { p_code: S.code, p_week: S.week, p_slot: slot });
     if (r.status === 'ok') { if (S.local[slot]) URL.revokeObjectURL(S.local[slot]); delete S.local[slot]; say('تم حذف التسجيل'); }
+    else if (r.status === 'preview') hwMsg(PREVIEW_MSG);
     else if (r.status === 'closed') hwMsg('انتهت مهلة الواجب.');
   } catch (e) { hwMsg('تعذّر الاتصال، حاولي مرة ثانية.'); }
   try { await loadWeek(true); } catch (e) {}
