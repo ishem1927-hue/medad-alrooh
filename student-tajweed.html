@@ -233,7 +233,11 @@ const SAVED_KEY = 'madad_tj_code';
 const WEEKS_READY = 5;
 const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
 const LESSONS = {
-  1: { title: 'الدرس الأول', sub: 'مدخل إلى علم التجويد', pages: ['tajweed/lesson1.jpg'] }
+  1: { title: 'الدرس الأول', sub: 'مدخل إلى علم التجويد', pages: ['tajweed/lesson1.jpg'] },
+  2: { title: 'الدرس الثاني', sub: 'تاريخ علم التجويد', pages: ['tajweed/lesson2.jpg'] },
+  3: { title: 'الدرس الثالث', sub: 'أقسام علم التجويد ومبادئه واللحن', pages: ['tajweed/lesson3.jpg'] },
+  4: { title: 'الدرس الرابع', sub: 'الاستعاذة والبسملة', pages: ['tajweed/lesson4.jpg'] },
+  5: { title: 'الدرس الخامس', sub: 'النون والميم المشددتان', pages: ['tajweed/lesson5.jpg'] }
 };
 const HOMEWORK = {
   1: [
@@ -245,17 +249,53 @@ const HOMEWORK = {
     ] },
     { title: 'التطبيق العملي', items: [
       { id: 'rec', type: 'record', text: 'اقرئي آية الكرسي بثلاث مراتب: التحقيق، التدوير، الحدر، مع حساب الزمن المستغرق في كل قراءة.', slots: ['التحقيق', 'التدوير', 'الحدر'] }
+    ] }
+  ],
+  2: [
+    { title: 'تطبيقات ومسائل', items: [
+      { id: 'q1', type: 'choice', text: 'أول من نظم في علم التجويد:', opts: ['ابن سلام', 'الخاقاني', 'الفراهيدي'] },
+      { id: 'q2', type: 'choice', text: 'الرواية التي نقرأ بها اليوم في معظم بلاد العالم الإسلامي:', opts: ['ورش عن نافع', 'حفص عن عاصم', 'قالون عن نافع'] },
+      { id: 'q3', type: 'choice', text: 'عدد الأحرف التي أُنزل عليها القرآن:', opts: ['٥', '٦', '٧'] },
+      { id: 'q4', type: 'text', text: 'اذكري الفرق بين القراءة والرواية والطريق.', rows: 5 }
     ] },
-    { title: 'نشاط الدرس', items: [
-      { id: 'a1', type: 'text', text: 'تخيّلي أنكِ ستقدمين نصيحة لطالبة بدأت رحلتها مع تلاوة القرآن الكريم، اكتبي لها ثلاث وصايا تعينها على حسن التلاوة والتأدب مع كتاب الله.', rows: 6 }
+    { title: 'التطبيق العملي', items: [
+      { id: 'p1', type: 'text', text: 'استمعي لسورة الكهف من الآية 83-98 برواية حفص عن عاصم (الحصري)، وبرواية شعبة عن عاصم (عبد الرشيد صوفي)، ثم دوِّني الاختلافات بين الروايتين.', rows: 6 }
+    ] }
+  ],
+  3: [
+    { title: 'تطبيقات ومسائل', items: [
+      { id: 'q1', type: 'choice', text: 'حكم التجويد العملي:', opts: ['مندوب', 'واجب وجوبًا عينيًا', 'واجب وجوبًا كفائيًا'] },
+      { id: 'q2', type: 'choice', text: 'حكم تعلم التجويد العلمي لعامة الناس:', opts: ['واجب', 'مندوب', 'حرام'] },
+      { id: 'q3', type: 'choice', text: 'معنى اللحن الجلي:', opts: ['يخل بالمعنى فقط', 'يخل بمبنى الكلمة سواء أخل بالمعنى أم لا', 'يخل باللفظ فقط'] },
+      { id: 'q4', type: 'text', text: 'ما الفرق بين اللحن الجلي واللحن الخفي؟ مثلي لكل منهما.', rows: 5 }
+    ] },
+    { title: 'التطبيق العملي', items: [
+      { id: 'p1', type: 'text', text: 'استمعي إلى قراءة سورة الفاتحة من أحد تعرفينه، ثم استخرجي اللحون الجلية أو الخفية التي لاحظتِها في القراءة.', rows: 6 }
+    ] }
+  ],
+  4: [
+    { title: 'تطبيقات ومسائل', items: [
+      { id: 'q1', type: 'choice', text: 'حكم الاستعاذة عند جمهور العلماء:', opts: ['واجبة', 'مندوبة', 'حرام'] },
+      { id: 'q2', type: 'choice', text: 'صيغة الاستعاذة المختارة لجميع القراء:', opts: ['أعوذ بالله السميع العليم', 'أعوذ بالله من الشيطان الرجيم', 'نستعيذ بالله'] },
+      { id: 'q3', type: 'choice', text: 'عدد أوجه الابتداء بأول السورة:', opts: ['٢', '٣', '٤'] },
+      { id: 'q4', type: 'text', text: 'ما الأوجه الجائزة عند الوصل بين آخر سورة الأنفال وأول سورة براءة؟', rows: 5 }
+    ] },
+    { title: 'التطبيق العملي', items: [
+      { id: 'rec', type: 'record', text: 'طبّقي أوجه الابتداء بالسورة، وأوجه الوصل بين السورتين.', slots: ['التسجيل'] }
+    ] }
+  ],
+  5: [
+    { title: 'تطبيقات ومسائل', items: [
+      { id: 'q1', type: 'choice', text: 'حكم النون والميم إذا وقعتا مشددتين:', opts: ['الإخفاء', 'وجوب إظهار الغنة', 'الإدغام'] },
+      { id: 'q2', type: 'choice', text: 'مقدار الغنة:', opts: ['حركة واحدة', 'حركتان', 'ثلاث حركات'] },
+      { id: 'q3', type: 'text', text: 'أكملي، مراتب الغنة توجد في: المتحرك - الساكن المظهر - المشدد والمدغم كامل التشديد - ...', rows: 3 },
+      { id: 'q4', type: 'text', text: 'عدِّدي ثلاثةً من المواضع التي تكون الغنة فيها في حالة الكمال.', rows: 5 }
+    ] },
+    { title: 'التطبيق العملي', items: [
+      { id: 'p1', type: 'text', text: 'اقرئي سورة النبأ كاملة، واستخرجي منها مواضع النون والميم المشددتين.', rows: 6 }
     ] }
   ]
 };
-// محتوى تجريبي للأسابيع ٢ إلى ٥: نفس درس وواجب الأسبوع الأول لين تجهز المذكرة
-for (let n = 2; n <= 5; n++) {
-  LESSONS[n] = Object.assign({}, LESSONS[1], { title: 'الدرس ' + ORD[n - 1] });
-  HOMEWORK[n] = HOMEWORK[1];
-}
 const MAX_FILE = 4 * 1024 * 1024;
 const MAX_REC_SEC = 900;   // ١٥ دقيقة، تحت حد القاعدة بأمان
 const HW_MAX = 5;
@@ -615,7 +655,7 @@ function homeworkCard() {
 }
 
 function feedbackLabel(it) {
-  return it.type === 'record' ? 'التطبيق العملي' : /^q\d$/.test(it.id) ? 'السؤال ' + toAr(it.id.slice(1)) : 'نشاط الدرس';
+  return /^q\d$/.test(it.id) ? 'السؤال ' + toAr(it.id.slice(1)) : 'التطبيق العملي';
 }
 function feedbackDot() {
   const m = (S.wk.feedback && S.wk.feedback.marks) || {};
@@ -712,7 +752,7 @@ function scheduleSave() {
 function say(t) { const r = $('srLive'); if (!r) return; r.textContent = ''; setTimeout(() => { r.textContent = t; }, 60); }
 function hwMsg(t) { const m = $('hwMsg'); if (m) m.textContent = t || ''; if (t) say(t); }
 
-// البنود الفاضية قبل التسليم (الأسئلة والمقاطع الثلاثة والنشاط كلها مطلوبة)
+// البنود الفاضية قبل التسليم (الأسئلة والتطبيق العملي كلها مطلوبة)
 function missingItems() {
   const miss = [];
   HOMEWORK[S.week].forEach(sec => sec.items.forEach(it => {
@@ -933,7 +973,30 @@ async function refreshState() {
   finally { S.busy = false; }
 }
 setInterval(refreshState, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); checkNewVersion(); });
+
+// تحديث تلقائي: لو نزلت نسخة جديدة من الصفحة تعيد تحميل نفسها (الإجابات محفوظة، ولا تتحدث وهي تسجّل أو تكتب أو تشاهد)
+function codeSig(doc) {
+  const t = Array.from(doc.querySelectorAll('style,script')).map(e => e.textContent).join('\u0001');
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return h + ':' + t.length;
+}
+const CODE_SIG = codeSig(document);
+async function checkNewVersion() {
+  if (document.hidden || S.rec || S.up !== null || S.play) return;
+  const a = document.activeElement;
+  if (a && /^(TEXTAREA|INPUT)$/.test(a.tagName)) return;
+  try {
+    const r = await fetch(location.pathname, { cache: 'no-store' });
+    if (!r.ok) return;
+    const sig = codeSig(new DOMParser().parseFromString(await r.text(), 'text/html'));
+    if (sig === CODE_SIG || sessionStorage.getItem('madad_tj_ver') === sig) return;
+    sessionStorage.setItem('madad_tj_ver', sig);
+    location.reload();
+  } catch (e) {}
+}
+setInterval(checkNewVersion, 60000);
 
 /* الأحداث (تفويض واحد) */
 $('weekBody').addEventListener('click', e => {
