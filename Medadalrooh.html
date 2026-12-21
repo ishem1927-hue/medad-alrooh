@@ -2549,7 +2549,9 @@ async function submitLogin(ev) {
   const errEl = document.getElementById('loginError');
   const btn = document.getElementById('loginBtn');
   if (!email || !password) { errEl.textContent = 'اكتبي الإيميل وكلمة السر'; return false; }
-  if (loginRole && !emailFitsRole(email, loginRole)) {
+  if (entryProgram === 'tajweed') {
+    if (!emailFitsProgram(email, 'tajweed')) { errEl.textContent = 'الإيميل أو كلمة السر غير صحيحة'; return false; }
+  } else if (loginRole && !emailFitsRole(email, loginRole)) {
     errEl.textContent = loginRole === 'admin' ? 'هذا الباب للإدارة فقط' : 'هذا الباب للمعلمات فقط';
     return false;
   }
@@ -2651,6 +2653,11 @@ function emailFitsRole(email, role) {
   return /\+teacher\d*@/.test(e);
 }
 
+// مداد التجويد لإيميل الإدارة فقط؛ المشرفة والمعلمات للتلقين
+function emailFitsProgram(email, prog) {
+  return prog !== 'tajweed' || String(email || '').trim().toLowerCase() === ADMIN_EMAIL;
+}
+
 function savedSessionEmail() {
   try {
     const s = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY));
@@ -2688,7 +2695,7 @@ function pickProgram(prog) {
 
 // لو الجلسة المحفوظة من نوع الباب تدخل مباشرة، وإلا تظهر شاشة الدخول وبعدها يفتح البرنامج
 function enterAs(role) {
-  if (emailFitsRole(savedSessionEmail(), role)) { showScreen(entryProgram); return; }
+  if (emailFitsRole(savedSessionEmail(), role) && emailFitsProgram(savedSessionEmail(), entryProgram)) { showScreen(entryProgram); return; }
   loginRole = role;
   document.getElementById('loginTitle').textContent = ROLE_NAMES[role] + ' — ' + PROGRAM_NAMES[entryProgram];
   try { sessionStorage.setItem(ENTER_PROGRAM_KEY, entryProgram); } catch (e) {}
@@ -3126,6 +3133,7 @@ supabaseClient.auth.onAuthStateChange((event) => {
 
 
 function showScreen(id) {
+  if (id === 'tajweed' && !emailFitsProgram(savedSessionEmail(), 'tajweed')) return;
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   if (id === 'talqeen') {
@@ -12475,7 +12483,7 @@ function tjCopyMessage(id) {
   const s = tjStudents.find(x => x.id === id);
   if (!e || !s) return;
   const parts = tjCodeParts(e);
-  const msg = `السلام عليكم ورحمة الله وبركاته 🤍\n\nأهلًا ${tjFirstName(s.name)}، صفحتكِ في بوابة طالبات مداد التجويد أصبحت جاهزة 🌿\n\n🔗 رابط البوابة: ${PORTAL_URL}\n\nطريقة الدخول:\nاختاري (بوابة الطالبات) ثم (مداد التجويد).\n\n👤 اسم المستخدم: ${parts.user}\n🔑 كلمة المرور: ${parts.pass}\n\nاحتفظي ببيانات الدخول، واحتفظي برابط البوابة للرجوع إليه خلال الدورة 🤍`;
+  const msg = `> *منصة مداد التجويد التعليمية*\n\nأهلاً ${tjFirstName(s.name)} 💛\n\nيمكنك الدخول على المنصة عبر الرابط التالي:\n\n${PORTAL_URL}\n\n*طريقة الدخول:*\n\n1. الدخول على المنصة\n2. بوابة الطالبات\n3. مداد التجويد\n\n*بيانات الدخول:*\n• 👤 اسم المستخدم: ${parts.user}\n• 🔑 كلمة المرور: ${parts.pass}\n\n⚠️ *المنصة مهمة فتأكدي من إمكانية الدخول والوصول إلى صفحتك وفي حال وجود ملاحظة أو مشكلة تواصلي معي.*\n\n> *احتفظي ببيانات الدخول فهي خاصة بك*`;
   openWhatsApp(tjPhoneOf(s), msg); // له رقم: تنفتح محادثتها، وبدون رقم يفتح الواتس لاختيار الطالبة والرسالة جاهزة
 }
 // رقم الطالبة في التجويد: رقمها الخاص، وإذا ما عندها تاخذ رقمها من التلقين (لو مربوطة)
