@@ -203,7 +203,7 @@
         <div id="srLive" class="sr" role="status" aria-live="polite"></div>
       </main>
       <div id="gradesBox"></div>
-      <button type="button" class="btn dl" id="dlBtn">⬇️ تحميل المذكرة</button>
+      <button type="button" class="btn dl" id="dlBtn">المذكرة التعليمية 📋</button>
     </div>
   </div>
 </div>
@@ -703,6 +703,17 @@ function missingItems() {
   }));
   return miss;
 }
+// المذكرة: عرض في نافذة جديدة بدون حفظ، أو تحميل
+function bookletChoice() {
+  const ov = document.createElement('div');
+  ov.className = 'dov';
+  ov.innerHTML = '<div class="dbox" role="dialog" aria-modal="true" aria-labelledby="cTxt" tabindex="-1"><p><b id="cTxt">المذكرة التعليمية 📋</b></p><div class="dbtns"><button type="button" class="go" id="bView">عرض</button><button type="button" class="go" id="bDl">تحميل</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('.dbox').focus();
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  ov.querySelector('#bView').addEventListener('click', () => { ov.remove(); window.open('tajweed/booklet.pdf', '_blank'); });
+  ov.querySelector('#bDl').addEventListener('click', () => { ov.remove(); downloadBooklet(); });
+}
 async function downloadBooklet() {
   const name = 'مداد التجويد - المذكرة.pdf';
   try {
@@ -954,7 +965,7 @@ $('tabs').addEventListener('click', async e => {
   renderAll();
 });
 
-$('dlBtn').addEventListener('click', downloadBooklet);
+$('dlBtn').addEventListener('click', bookletChoice);
 $('loginBtn').addEventListener('click', () => login());
 $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 $('logoutBtn').addEventListener('click', () => askConfirm('تسجيل الخروج', logout));
