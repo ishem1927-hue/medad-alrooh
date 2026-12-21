@@ -74,37 +74,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   #home .container { flex: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; }
 
   .course-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
-    padding: 1.6rem 1.5rem; margin-bottom: 1.1rem;
-    display: flex; align-items: center; gap: 1.1rem;
-    box-shadow: 0 4px 18px rgba(134,81,109,0.06);
+    background: #fff; border: 1px solid rgba(214, 190, 200, 0.8); border-radius: 20px;
+    padding: 1.3rem 1.1rem; margin-bottom: 0.9rem;
+    display: flex; align-items: center; gap: 0.9rem;
     transition: transform 0.15s; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
   .course-card:active { transform: scale(0.98); }
   .course-icon {
-    width: 54px; height: 54px; border-radius: 16px; background: var(--wine-soft);
+    width: 54px; height: 54px; border-radius: 16px; background: #EEE0E6;
     display: flex; align-items: center; justify-content: center; font-size: 1.6rem; flex-shrink: 0;
   }
   .course-info { flex: 1; }
-  .course-name { font-weight: 800; font-size: 1.08rem; color: var(--ink); margin-bottom: 0.2rem; }
-  .course-num-badge { color: var(--wine); font-weight: 700; font-size: 0.95rem; }
+  .course-name { font-weight: 800; font-size: 1.08rem; color: #6B2F4E; margin-bottom: 0.2rem; }
+  .course-num-badge { color: #6B2F4E; font-weight: 700; font-size: 0.95rem; }
   .course-tagline { font-size: 0.78rem; color: var(--muted); line-height: 1.5; display: block; }
   .course-card.soon { opacity: 0.55; pointer-events: none; }
   .course-card.soon .course-arrow { font-size: 0.8rem; }
-  .course-arrow { color: var(--wine); font-size: 1.3rem; opacity: 0.6; }
-  .cc-talqeen { background: var(--surface2); }
-  .cc-tajweed { background: #FFF8E1; border-color: #F5EAC0; }
+  .course-arrow { color: #D6BEC8; font-size: 1.6rem; }
   .cc-tajweed .course-icon { background: #FBEBB5; }
-  .cc-tajweed .course-arrow, .cc-tajweed .course-num-badge { color: #9A7B1F; }
-  .cc-tamkeen { background: #EDF2EC; border-color: #D9E5D7; }
   .cc-tamkeen .course-icon { background: #D5E3D2; }
-  .cc-tamkeen .course-arrow, .cc-tamkeen .course-num-badge { color: #5E7F5C; }
-  .cc-tilawah { background: #EAF4FB; border-color: #D6E8F4; }
   .cc-tilawah .course-icon { background: #D2E6F5; }
-  .cc-tilawah .course-arrow, .cc-tilawah .course-num-badge { color: #3F6E94; }
-  .cc-tafsir { background: #FAF3E8; border-color: #EEE0C8; }
   .cc-tafsir .course-icon { background: #F0E1C6; }
-  .cc-tafsir .course-arrow, .cc-tafsir .course-num-badge { color: #8A6D3B; }
 
   /* ===== شاشات الدورات ===== */
   .course-topbar {
@@ -1002,9 +992,9 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
   </header>
 
   <div class="container">
-    <div class="entry-card" onclick="openPrograms('admin')"><div class="entry-ic">🛡️</div><b>بوابة الإدارة</b><span class="entry-ar">‹</span></div>
-    <div class="entry-card" onclick="openPrograms('teacher')"><div class="entry-ic">👩‍🏫</div><b>بوابة المعلمات</b><span class="entry-ar">‹</span></div>
-    <div class="entry-card" onclick="openPrograms('student')"><div class="entry-ic">🎓</div><b>بوابة الطالبات</b><span class="entry-ar">‹</span></div>
+    <div class="entry-card" onclick="openPrograms('admin')"><div class="entry-ic">🗂️</div><b>بوابة الإدارة</b><span class="entry-ar">‹</span></div>
+    <div class="entry-card" onclick="openPrograms('teacher')"><div class="entry-ic">📚</div><b>بوابة المعلمات</b><span class="entry-ar">‹</span></div>
+    <div class="entry-card" onclick="openPrograms('student')"><div class="entry-ic">✏️</div><b>بوابة الطالبات</b><span class="entry-ar">‹</span></div>
   </div>
 
 </div>
@@ -1026,7 +1016,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <div class="course-arrow">‹</div>
     </div>
 
-    <div class="course-card cc-tajweed" id="tajweedCard" style="display:none;" data-prog="tajweed" onclick="pickProgram('tajweed')">
+    <div class="course-card cc-tajweed" id="tajweedCard" data-prog="tajweed" onclick="pickProgram('tajweed')">
       <div class="course-icon">📝</div>
       <div class="course-info">
         <div class="course-name">مداد التجويد</div>
@@ -2676,7 +2666,7 @@ function openPrograms(role) {
   document.getElementById('entryTitle').textContent = ROLE_NAMES[role];
   applyCoursesRevealVisibility();
   document.querySelectorAll('#entry .course-card').forEach(c => {
-    const open = (role === 'admin' && !IS_SUPERVISOR) || c.dataset.prog === 'talqeen' || (role === 'student' && c.dataset.prog === 'tajweed');
+    const open = c.dataset.prog === 'talqeen' || c.dataset.prog === 'tajweed';
     const hideName = role === 'student' && !open;
     if (role === 'student') c.style.display = '';
     c.classList.toggle('soon', !open);
@@ -2690,7 +2680,7 @@ function openPrograms(role) {
 
 function pickProgram(prog) {
   if (!PROGRAM_NAMES[prog]) return;
-  if ((entryRole !== 'admin' || IS_SUPERVISOR) && prog !== 'talqeen' && !(entryRole === 'student' && prog === 'tajweed')) return;
+  if (prog !== 'talqeen' && prog !== 'tajweed') return;
   entryProgram = prog;
   if (entryRole === 'student') { location.href = prog === 'tajweed' ? 'student-tajweed.html' : 'student.html'; return; }
   enterAs(entryRole);
@@ -3172,11 +3162,9 @@ function handleHomeLogoTap() {
 function applyCoursesRevealVisibility() {
   let revealed = false;
   try { revealed = localStorage.getItem(COURSES_REVEAL_KEY) === 'true'; } catch(e) {}
-  const tj = document.getElementById('tajweedCard');
   const tk = document.getElementById('tamkeenCard');
   const tl = document.getElementById('tilawahCard');
   const tf = document.getElementById('tafsirCard');
-  if (tj) tj.style.display = revealed ? '' : 'none';
   if (tk) tk.style.display = revealed ? '' : 'none';
   if (tl) tl.style.display = revealed ? '' : 'none';
   if (tf) tf.style.display = revealed ? '' : 'none';

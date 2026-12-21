@@ -7,8 +7,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --cream: #FFF6F7; --surface: #FFFFFF; --rose: #D9C2C1; --plum: #5B3C5D; --mauve: #A87C7D; --blush: #F1E1E3; --rose-lt: #EAD9DA;
-    --ink: #3E2A3D; --muted: #8A6A78; --border: #E7D3D4; --edge: #C9A9AB; --red: #b8425f;
+    --cream: #F8F9F6; --surface: #FFFFFF; --rose: #EEE0E6; --plum: #6B2F4E; --mauve: #6B2F4E; --blush: #EEE0E6; --rose-lt: #F4ECF0;
+    --ink: #3E2A3D; --muted: #8E7584; --border: #D6BEC8; --edge: #D6BEC8; --red: #b8425f;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: var(--cream); }
@@ -90,7 +90,7 @@
 
   .book { position: relative; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #fff; }
   .book img { display: block; width: 100%; }
-  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: none; border-radius: 50%; background: rgba(217,194,193,0.92); color: var(--plum); font-size: 1.3rem; font-weight: 800; cursor: pointer; }
+  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: none; border-radius: 50%; background: rgba(238,224,230,0.92); color: var(--plum); font-size: 1.3rem; font-weight: 800; cursor: pointer; }
   .nav.r { right: 8px; } .nav.l { left: 8px; }
   .dots { display: flex; justify-content: center; gap: 0.35rem; margin-top: 0.6rem; }
   .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--edge); }
@@ -643,8 +643,12 @@ function gradesCard() {
 }
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-function dayLabel(iso) { const d = new Date(iso + 'T00:00:00Z'); return DAYS[d.getUTCDay()] + ' ' + toAr(d.getUTCDate()) + ' ' + MONTHS[d.getUTCMonth()]; }
+const HIJRI = new Intl.DateTimeFormat('ar-u-ca-islamic-umalqura-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
+function dayLabel(iso) {
+  const d = new Date(iso + 'T00:00:00Z'), h = {};
+  HIJRI.formatToParts(d).forEach(p => { h[p.type] = p.value; });
+  return DAYS[d.getUTCDay()] + ' ' + toAr(h.day) + ' ' + h.month + ' ' + toAr(h.year) + 'هـ';
+}
 // بطاقة «المطلوب»: تظهر وقت الواجب مفتوح ولسه ما انسلّم، وآخر موعد هو يوم الاثنين اللي قبل قفل الواجب
 function nowCard() {
   if (hwState() !== 'active' || subStatus() === 'submitted') return '';
@@ -668,8 +672,8 @@ function renderWeek() {
   const ov = body.querySelector('video.vid');
   const vs = ov ? { t: ov.currentTime, p: ov.paused } : null;
   body.innerHTML =
-    nowCard() + rect('lesson', '📖', l.title, l.sub) + lessonCard(l, S.page || 0) + meetRect() +
-    rect('hw', '✍️', 'الواجب', locked && S.wk.window ? 'يُتاح ' + dayLabel(isoAdd(S.wk.window.week_start, 1)) : '', locked, feedbackDot()) + (locked ? '' : homeworkCard()) + feedbackCard();
+    nowCard() + rect('lesson', '📖', l.title, l.sub) + lessonCard(l, S.page || 0) +
+    rect('hw', '✍️', 'الواجب', locked && S.wk.window ? 'يُتاح يوم ' + dayLabel(isoAdd(S.wk.window.week_start, 1)) : '', locked, feedbackDot()) + (locked ? '' : homeworkCard()) + feedbackCard() + meetRect();
   $('gradesBox').innerHTML = gradesCard();
   // القيم النصية
   body.querySelectorAll('textarea[data-q]').forEach(t => { t.value = S.answers[t.dataset.q] || ''; });
