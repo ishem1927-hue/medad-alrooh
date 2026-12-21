@@ -272,7 +272,8 @@ function fmt(sec) {
 const nowMs = () => Date.now() + S.off;
 function isoAdd(iso, days) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
 function weekStart(n) { return S.payload && S.payload.start ? isoAdd(S.payload.start, 7 * (n - 1)) : null; }
-function weekOpen(n) { const ws = weekStart(n); return !!ws && !!S.wk && S.wk.today >= ws; }
+// الأسبوع الأول ظاهر دائمًا (تشوف الطالبة التقسيم من أول ما تدخل)، وباقي الأسابيع تفتح بتاريخها
+function weekOpen(n) { const ws = weekStart(n); return !!ws && !!S.wk && (n === 1 || S.wk.today >= ws); }
 function hwState() {
   const w = S.wk && S.wk.window;
   if (!w) return 'locked';
@@ -640,12 +641,13 @@ function gradesCard() {
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function dayLabel(iso) { const d = new Date(iso + 'T00:00:00Z'); return DAYS[d.getUTCDay()] + ' ' + toAr(d.getUTCDate()) + ' ' + MONTHS[d.getUTCMonth()]; }
 // بطاقة «المطلوب»: تظهر وقت الواجب مفتوح ولسه ما انسلّم، وآخر موعد هو يوم الاثنين اللي قبل قفل الواجب
 function nowCard() {
   if (hwState() !== 'active' || subStatus() === 'submitted') return '';
-  const last = new Date(isoAdd(S.wk.window.week_start, 6) + 'T00:00:00Z');
-  const left = Math.round((last - new Date(S.wk.today + 'T00:00:00Z')) / 86400000);
-  const when = DAYS[last.getUTCDay()] + ' ' + toAr(last.getUTCDate()) + ' ' + MONTHS[last.getUTCMonth()];
+  const lastIso = isoAdd(S.wk.window.week_start, 6);
+  const left = Math.round((new Date(lastIso + 'T00:00:00Z') - new Date(S.wk.today + 'T00:00:00Z')) / 86400000);
+  const when = dayLabel(lastIso);
   const chip = left <= 0 ? 'آخر يوم' : left === 1 ? 'باقي يوم' : left === 2 ? 'باقي يومان' : 'باقي ' + toAr(left) + ' أيام';
   return `<div class="now"><div class="nowT"><b>المطلوب: واجب الأسبوع ${ORD[S.week - 1]}</b><span>آخر موعد للتسليم: ${when}</span></div><div class="nowC">${chip}</div></div>`;
 }
@@ -664,7 +666,7 @@ function renderWeek() {
   const vs = ov ? { t: ov.currentTime, p: ov.paused } : null;
   body.innerHTML =
     nowCard() + rect('lesson', '📖', l.title, l.sub) + lessonCard(l, S.page || 0) + meetRect() +
-    rect('hw', '✍️', 'الواجب', '', locked, feedbackDot()) + (locked ? '' : homeworkCard()) + feedbackCard();
+    rect('hw', '✍️', 'الواجب', locked && S.wk.window ? 'يُتاح ' + dayLabel(isoAdd(S.wk.window.week_start, 1)) : '', locked, feedbackDot()) + (locked ? '' : homeworkCard()) + feedbackCard();
   $('gradesBox').innerHTML = gradesCard();
   // القيم النصية
   body.querySelectorAll('textarea[data-q]').forEach(t => { t.value = S.answers[t.dataset.q] || ''; });

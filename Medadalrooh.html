@@ -6423,6 +6423,17 @@ function portalJoinStamp(s) {
   const yy = d ? d[0].slice(2) : String(now.getFullYear()).slice(2);
   return mm + yy;
 }
+// رمز التجويد لنفس الطالبة (بنفس الاسم الثلاثي) لو كان موجود، عشان يكون رمزها واحد في البرنامجين
+function portalFindTajweedCode(name) {
+  const k = normalizeForMatch2(name);
+  if (!k) return null;
+  try {
+    const list = JSON.parse(localStorage.getItem(TJ_KEY)) || [];
+    const codes = (JSON.parse(localStorage.getItem(TJ_CODES_KEY)) || {}).map || {};
+    const s = list.find(x => normalizeForMatch2(x.name) === k);
+    return (s && codes[s.id]) || null;
+  } catch (e) { return null; }
+}
 // يولّد رمز لكل طالبة ما عندها رمز (الرمز ثابت بعدها). قبل التوليد يتأكد من السحابة عشان ما يكتب فوق رموز موزّعة.
 async function ensurePortalCodes() {
   if (NO_PUBLISH || portalEnsureBusy || !students.length) return false;
@@ -6447,6 +6458,13 @@ async function ensurePortalCodes() {
           used.add(old.code);
           changed = true;
         }
+        return;
+      }
+      const shared = portalFindTajweedCode(s.name);
+      if (shared && !used.has(shared.code)) {
+        portalCodes.map[s.id] = { seq: shared.seq, ini: shared.ini, code: shared.code };
+        used.add(shared.code);
+        changed = true;
         return;
       }
       const seq = portalCodes.next++;
@@ -12329,9 +12347,23 @@ function tjStamp() {
   const d = new Date();
   return String(d.getDate()).padStart(2, '0') + String(d.getHours()).padStart(2, '0');
 }
+// الطالبة اللي في التلقين والتجويد بنفس الاسم الثلاثي تاخذ نفس الرمز في البرنامجين
+function tjFindPortalCode(name) {
+  const k = normalizeForMatch2(name);
+  if (!k) return null;
+  const s = students.find(x => normalizeForMatch2(x.name) === k);
+  const e = s && portalCodes.map[s.id];
+  return (e && e.ini) ? e : null;
+}
 function tjMakeCode(id, name) {
   tjLoadCodes();
   if (tjCodes.map[id]) return;
+  const shared = tjFindPortalCode(name);
+  if (shared) {
+    tjCodes.map[id] = { seq: shared.seq, ini: shared.ini, code: shared.code };
+    tjSaveCodes();
+    return;
+  }
   const used = new Set(Object.values(tjCodes.map).map(v => v.code));
   const seq = tjCodes.next++;
   const ini = tjInitials(name);
@@ -12346,7 +12378,14 @@ function tjEnsureCodes() {
   const settled = new Set(tjCalc.filter(c => c.pay !== 'pending').map(c => c.id));
   const missing = tjStudents.filter(s => settled.has(s.id) && !tjCodes.map[s.id]);
   missing.forEach(s => tjMakeCode(s.id, s.name));
-  return missing.length > 0;
+  // اللي عندها رمز تلقين بنفس الاسم يصير رمزها واحد في البرنامجين
+  let relinked = false;
+  tjStudents.forEach(s => {
+    const e = tjCodes.map[s.id], shared = e && tjFindPortalCode(s.name);
+    if (shared && e.code !== shared.code) { tjCodes.map[s.id] = { seq: shared.seq, ini: shared.ini, code: shared.code }; relinked = true; }
+  });
+  if (relinked) tjSaveCodes();
+  return missing.length > 0 || relinked;
 }
 function tjCodeParts(e) {
   const seqStr = String(e.seq).padStart(3, '0');
