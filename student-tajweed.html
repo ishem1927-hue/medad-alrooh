@@ -259,7 +259,7 @@ const HOMEWORK = {
       { id: 'q4', type: 'text', text: 'اذكري الفرق بين القراءة والرواية والطريق.', rows: 5 }
     ] },
     { title: 'التطبيق العملي', items: [
-      { id: 'p1', type: 'text', text: 'استمعي لسورة الكهف من الآية 83-98 برواية حفص عن عاصم (الحصري)، وبرواية شعبة عن عاصم (عبد الرشيد صوفي)، ثم دوِّني الاختلافات بين الروايتين.', rows: 6 }
+      { id: 'p1', type: 'text', text: 'استمعي لسورة الكهف من الآية 83-98 برواية حفص عن عاصم (الحصري)، وبرواية شعبة عن عاصم (عبد الرشيد صوفي)، ثم دوِّني الاختلافات بين الروايتين.', rows: 6, audio: [{ label: 'رواية حفص عن عاصم (الحصري)', src: 'tajweed/kahf-hafs-husary.m4a' }, { label: 'رواية شعبة عن عاصم (عبد الرشيد صوفي)', src: 'tajweed/kahf-shuba-sufi.m4a' }] }
     ] }
   ],
   3: [
@@ -606,6 +606,7 @@ function itemHtml(it, num, ro) {
   const fb = S.wk.feedback;
   const mv = fb && fb.marks && fb.marks[it.id];
   let h = `<div class="q">${it.type === 'record' ? '' : toAr(num) + '. '}${it.text}</div>`;
+  if (it.audio) h += it.audio.map(a => `<div class="rec"><b>${a.label}</b><audio controls preload="none" src="${a.src}"></audio></div>`).join('');
   if (it.type === 'choice') {
     h += `<div class="opts">${it.opts.map(o => `<button type="button" class="o${S.answers[it.id] === o ? ' on' : ''}" data-act="pick" data-q="${it.id}" data-v="${o}" aria-pressed="${S.answers[it.id] === o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}</div>`;
   } else if (it.type === 'text') {
