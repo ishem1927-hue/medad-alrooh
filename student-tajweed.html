@@ -63,6 +63,7 @@
   .tabsT { margin-bottom: 0.4rem; padding: 0.4rem 0; border-radius: 14px; border: 1px solid var(--edge); background: var(--rose); color: var(--ink); text-align: center; font-weight: 800; font-size: 0.9rem; }
   .tabsR { display: flex; gap: 0.25rem; }
   .tab { flex: 1; min-width: 0; text-align: center; border: 1px solid var(--border); background: #fff; border-radius: 9px; padding: 0.25rem 0; font-family: 'Cairo'; font-size: 0.7rem; font-weight: 400; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .wk { display: none; }
   .tab i { display: block; font-style: normal; font-size: 0.55rem; line-height: 1; }
   .tab.on { background: var(--mauve); border-color: var(--mauve); color: #fff; font-weight: 800; }
   .tab.lk { opacity: 0.55; cursor: default; }
@@ -159,6 +160,8 @@
     .side .hdr { flex-direction: column; text-align: center; margin: 0 0 0.7rem; gap: 0.5rem; }
     .side .av { width: 72px; height: 72px; font-size: 1.7rem; }
     .side .hid { align-items: center; width: 100%; }
+    .tabsT { display: none; }
+    .wk { display: inline; }
     .tabsR { flex-direction: column; gap: 0.3rem; }
     .tab { text-align: right; padding: 0.38rem 0.8rem; font-size: 0.85rem; border-radius: 11px; }
     .tab i { display: inline; margin-inline-start: 0.4rem; font-size: 0.7rem; }
@@ -495,7 +498,7 @@ function renderTabs() {
   const fa = document.activeElement, fk = fa && $('tabs').contains(fa) && fa.dataset.n ? fa.dataset.n : '';
   $('tabs').innerHTML = '<div class="tabsT">الأسبوع</div><div class="tabsR">' + ORD.map((l, i) => {
     const n = i + 1;
-    return weekOpen(n) ? `<button class="tab${n === S.week ? ' on' : ''}" data-act="tab" data-n="${n}" aria-pressed="${n === S.week}">${l}</button>` : `<span class="tab lk">${l}<i>🔒</i></span>`;
+    return weekOpen(n) ? `<button class="tab${n === S.week ? ' on' : ''}" data-act="tab" data-n="${n}" aria-pressed="${n === S.week}"><span class="wk">الأسبوع </span>${l}</button>` : `<span class="tab lk"><span class="wk">الأسبوع </span>${l}<i>🔒</i></span>`;
   }).join('') + '</div>';
   if (fk) { const b = $('tabs').querySelector(`[data-n="${fk}"]`); if (b) b.focus({ preventScroll: true }); }
 }
