@@ -2257,6 +2257,22 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
   </div>
 </div>
 
+<div class="modal-overlay" id="eventOutModal" onclick="if(event.target===this)closeEventOutModal()">
+  <div class="modal-card" style="max-width:360px;text-align:right;">
+    <div class="modal-title" id="eventOutTitle">سبب الانسحاب من المسابقة</div>
+    <div id="eventOutChips" style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.6rem;"></div>
+    <textarea id="eventOutReason" rows="2" placeholder="أو اكتبي سبب ثاني" style="width:100%;box-sizing:border-box;font-family:'Cairo';font-size:0.85rem;padding:0.5rem;border:1px solid var(--border);border-radius:10px;resize:none;margin-bottom:0.6rem;"></textarea>
+    <div style="display:flex;gap:0.5rem;margin-bottom:0.8rem;">
+      <select id="eventOutWeek" style="flex:1;font-family:'Cairo';padding:0.4rem;border:1px solid var(--border);border-radius:10px;"></select>
+      <select id="eventOutDay" style="flex:1;font-family:'Cairo';padding:0.4rem;border:1px solid var(--border);border-radius:10px;"></select>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeEventOutModal()">إلغاء</button>
+      <button class="modal-btn confirm" onclick="confirmEventOut()">تأكيد</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="confirmModal" onclick="if(event.target===this)closeConfirmModal()">
   <div class="modal-card">
     <div class="modal-title" id="modalTitle"></div>
@@ -7398,25 +7414,56 @@ function eventFailure(s) {
 }
 
 // تفعيل/إيقاف مشاركة طالبة (من زر البطاقة أو شاشة 🏆). التفعيل يرفض لو عندها كسر سابق. يرجع true لو تم
-function setEventParticipant(id, on) {
+function activateEventParticipant(id) {
   const stu = maqAllStudents.find(x => x.id === id);
   if (!stu) return false;
   const old = eventOutInfo(id);
-  if (on) {
-    const f = eventFailure(stu);
-    if (f) { showToast('ما تنطبق عليها شروط المسابقة: ' + f.text); return false; }
-    if (old) setSecondaryAttendAlert(old.week, old.day, id, stu.name, 'event_removed', false);
-    eventParticipants[id] = true;
-  } else {
-    eventParticipants[id] = false;
-  }
+  const f = eventFailure(stu);
+  if (f) { showToast('ما تنطبق عليها شروط المسابقة: ' + f.text); return false; }
+  if (old && !old.manual) setSecondaryAttendAlert(old.week, old.day, id, stu.name, 'event_removed', false);
+  eventParticipants[id] = true;
   saveEventParticipants();
   updateEventBadge();
   return true;
 }
 
+// إزالة طالبة يدويًا: لازم سبب (ينحفظ مع الأسبوع واليوم ويظهر بشاشة 🏆 مثل الانسحاب التلقائي)
+const EVENT_OUT_REASONS = ['ما أرسلت بطاقتها في الوقت', 'ما كتبت عبارة المسابقة', 'السرد على غير معلمة أو تطبيقات القرآن'];
+let _eventOutId = null;
+function openEventOutModal(id) {
+  const stu = maqAllStudents.find(x => x.id === id);
+  if (!stu) return;
+  _eventOutId = id;
+  document.getElementById('eventOutTitle').textContent = 'سبب انسحاب ' + firstTwoWords(stu.name);
+  document.getElementById('eventOutChips').innerHTML = EVENT_OUT_REASONS.map((r, i) =>
+    `<button class="copy-btn" style="text-align:right;" onclick="document.getElementById('eventOutReason').value=EVENT_OUT_REASONS[${i}]">${r}</button>`).join('');
+  document.getElementById('eventOutReason').value = '';
+  document.getElementById('eventOutWeek').innerHTML = WEEK_NAMES.map((n, i) => `<option value="${i}" ${i === currentWeek ? 'selected' : ''}>الأسبوع ${n}</option>`).join('');
+  const defDay = (currentDay >= 1 && currentDay <= 5) ? currentDay : 1;
+  document.getElementById('eventOutDay').innerHTML = [1, 2, 3, 4, 5].map(d => `<option value="${d}" ${d === defDay ? 'selected' : ''}>${ATTEND_DAYS[d].label}</option>`).join('');
+  document.getElementById('eventOutModal').classList.add('open');
+}
+function closeEventOutModal() {
+  document.getElementById('eventOutModal').classList.remove('open');
+  _eventOutId = null;
+  renderEventScreenIfOpen();
+}
+function confirmEventOut() {
+  const text = document.getElementById('eventOutReason').value.trim();
+  if (!text) { showToast('اكتبي أو اختاري سبب الانسحاب'); return; }
+  const w = parseInt(document.getElementById('eventOutWeek').value, 10);
+  const d = parseInt(document.getElementById('eventOutDay').value, 10);
+  const id = _eventOutId;
+  eventParticipants[id] = { out: true, manual: true, reason: text + ' — يوم ' + ATTEND_DAYS[d].label + ' — الأسبوع ' + WEEK_NAMES[w], week: w, day: d };
+  saveEventParticipants();
+  updateEventBadge();
+  closeEventOutModal();
+  renderCurriculumTab();
+}
+
 function toggleEventParticipant(id) {
-  setEventParticipant(id, !eventIsOn(id));
+  if (eventIsOn(id)) { openEventOutModal(id); return; }
+  activateEventParticipant(id);
   renderCurriculumTab();
   renderEventScreenIfOpen();
 }
@@ -7435,7 +7482,7 @@ function recomputeEventStatus() {
       eventParticipants[s.id] = { out: true, reason: f.text, week: f.week, day: f.day };
       setSecondaryAttendAlert(f.week, f.day, s.id, s.name, 'event_removed', true);
       changed = true;
-    } else if (v && v.out) {
+    } else if (v && v.out && !v.manual) {
       const fixed = !eventFailure(s);
       if (!!v.fixed !== fixed) {
         if (fixed) v.fixed = true; else delete v.fixed;
@@ -7482,7 +7529,8 @@ function renderEventScreenIfOpen() {
   if (m && m.classList.contains('open')) renderEventScreen();
 }
 function eventScreenToggle(id, on) {
-  setEventParticipant(id, on);
+  if (!on) { renderEventScreen(); openEventOutModal(id); return; }
+  activateEventParticipant(id);
   renderCurriculumTab();
   renderEventScreen();
 }
