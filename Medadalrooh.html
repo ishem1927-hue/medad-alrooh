@@ -138,6 +138,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   #tajweed .tjf-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.55rem; font-weight: 800; color: #3E2A3D; }
   #tajweed .tjf-tap { cursor: pointer; }
   #tajweed .tjf-wkT { margin-bottom: 0.4rem; padding: 0.4rem 0; border-radius: 12px; border: 1px solid #D6BEC8; background: #EEE0E6; color: #3E2A3D; text-align: center; font-weight: 800; font-size: 0.9rem; }
+  #tajweed .tjf-hw { display: block; width: 100%; margin-bottom: 0.9rem; padding: 0.55rem; border: 1px solid #6B2F4E; background: #6B2F4E; color: #fff; border-radius: 12px; font-family: inherit; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
+  #tajweed .tjf-hw.on { background: #F8F9F6; color: #6B2F4E; }
   #tajweed .tjf-wkR { display: flex; gap: 0.25rem; margin-bottom: 0.9rem; }
   #tajweed .tjf-wk { flex: 1; min-width: 0; padding: 0.25rem 0; border: 1px solid #D6BEC8; background: #F8F9F6; border-radius: 9px; font-family: inherit; font-size: 0.7rem; font-weight: 400; color: #8E7584; cursor: pointer; white-space: nowrap; }
   .tjm-card { background: #fff; border: 1px solid #D6BEC8; border-radius: 16px; padding: 0.9rem 1rem; margin-top: 0.9rem; }
@@ -12545,13 +12547,30 @@ function tjfShow() {
   tjfRender();
   tjfLoadRemote();
 }
+// فتح الواجب يدوي: الطالبات ما يكتبن ولا يسلّمن قبل ما تفتحه المعلمة من هنا
+let tjfHwOpen = {};
+async function tjfSetHw(week, open) {
+  const t = supabaseClient.from('tajweed_hw_open');
+  const r = open ? await t.upsert({ week, opened_at: new Date().toISOString() }) : await t.delete().eq('week', week);
+  if (r.error) { showToast('تعذّر الحفظ، حاولي مرة ثانية'); return; }
+  tjfHwOpen[week] = open;
+  showToast(open ? 'تم فتح الواجب' : 'تم قفل الواجب');
+  tjfRender();
+}
+function tjfToggleHw() {
+  const wk = TJF_WEEK;
+  if (!tjfHwOpen[wk]) { tjfSetHw(wk, true); return; }
+  showConfirmModal('قفل الواجب', 'الطالبات ما يقدرن يكتبن أو يسلّمن لين تفتحينه مرة ثانية. نقفله؟', () => tjfSetHw(wk, false));
+}
 async function tjfLoadRemote() {
   const wk = TJF_WEEK;
   try {
-    const [a, b] = await Promise.all([
+    const [a, b, o] = await Promise.all([
       supabaseClient.from('tajweed_submissions').select('code,status,final,edit_used,edited_at,graded,graded_at').eq('week', wk),
-      supabaseClient.from('tajweed_recordings').select('code,slot,duration').eq('week', wk).eq('state', 'final')
+      supabaseClient.from('tajweed_recordings').select('code,slot,duration').eq('week', wk).eq('state', 'final'),
+      supabaseClient.from('tajweed_hw_open').select('week')
     ]);
+    if (!o.error) { tjfHwOpen = {}; (o.data || []).forEach(x => { tjfHwOpen[x.week] = true; }); }
     if (wk !== TJF_WEEK) return;   // تبدّل الأسبوع أثناء التحميل
     tjfSubs = {}; (a.data || []).forEach(x => { tjfSubs[x.code] = x; });
     tjfRecs = {}; (b.data || []).forEach(x => { (tjfRecs[x.code] = tjfRecs[x.code] || []).push(x); });
@@ -12600,6 +12619,7 @@ function tjfRender() {
   const fmt = sec => { const t = Math.round(sec || 0); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   let h = '<div class="tjf-wkT">الأسبوع</div><div class="tjf-wkR">' + TJF_ORD.map((l, i) => `<button class="tjf-wk${TJF_WEEK === i + 1 ? ' on' : ''}" onclick="tjfSetWeek(${i + 1})">${l}</button>`).join('') + '</div>';
   if (TJF_WEEK > 5) { el.innerHTML = h; return; }
+  h += `<button class="tjf-hw${tjfHwOpen[TJF_WEEK] ? ' on' : ''}" onclick="tjfToggleHw()">${tjfHwOpen[TJF_WEEK] ? 'قفل الواجب 🔒' : 'فتح الواجب 🔓'}</button>`;
   if (!tjStudents.length) { el.innerHTML = h + '<div class="tj-empty">ما فيه طالبات بعد</div>'; return; }
   h += tjStudents.map(s => {
     const r = ((tjFollow[TJF_WEEK] || {})[s.id]) || {};

@@ -339,7 +339,8 @@ function hwRaw() {
   const w = S.wk && S.wk.window;
   if (!w) return 'locked';
   const t = nowMs();
-  if (t < Date.parse(w.hw_open)) return 'locked';
+  const o = Date.parse(w.hw_open);   // الواجب يفتح يدويًا من لوحة الإدارة، وقبلها القيمة 'infinity'
+  if (isNaN(o) || t < o) return 'locked';
   if (t >= Date.parse(w.hw_close)) return 'closed';
   return 'active';
 }
