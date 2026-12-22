@@ -5124,8 +5124,6 @@ function setAttendVal(w, d, s, val) {
 
 // ===================== نظام تنبيهات المتابعة (سجل ماذا تغيّر) =====================
 // كل تنبيه مربوط بأسبوع + يوم محدد بالضبط (ما ينتقل لأسبوع/يوم ثاني)، ويشتغل مع الإدخال اليدوي واستيراد واتساب بنفس الطريقة
-const STORE_ALERTS = 'madad_alerts';
-let attendAlerts = {}; // { 'w{week}_d{day}': [ {studentId, studentName, kind, ts} ] }
 const ALERT_LABELS = {
   miss: 'نقص',
   absent: 'غياب بدون عذر',
@@ -5135,20 +5133,8 @@ const ALERT_LABELS = {
   taahud_miss: 'عدم إنجاز مراجعة التعاهد',
   event_removed: 'انسحاب تلقائي من المسابقة',
 };
-const ALERT_PRIMARY_KINDS = ['miss', 'absent', 'excused', 'no_challenge'];
 
 function alertKey(w, d) { return `w${w}_d${d}`; }
-
-function loadAttendAlerts() {
-  try {
-    const saved = localStorage.getItem(STORE_ALERTS);
-    attendAlerts = saved ? JSON.parse(saved) : {};
-  } catch(e) { attendAlerts = {}; }
-}
-function saveAttendAlerts() {
-  try { localStorage.setItem(STORE_ALERTS, JSON.stringify(attendAlerts)); } catch(e) {}
-  syncPush(STORE_ALERTS);
-}
 
 function mapAttendValToAlertKind(val) {
   if (val === 'miss') return 'miss';
@@ -5158,48 +5144,35 @@ function mapAttendValToAlertKind(val) {
   return null;
 }
 
-// تحدّث حالة "التنبيهات الأساسية" لطالبة بيوم معيّن لتعكس آخر قيمة مسجّلة فقط (بدون تكرار)
-function setPrimaryAttendAlert(week, day, studentId, studentName, val) {
-  if (!studentId) return;
-  const k = alertKey(week, day);
-  const list = (attendAlerts[k] || []).filter(a => !(a.studentId === studentId && ALERT_PRIMARY_KINDS.includes(a.kind)));
-  let kind = mapAttendValToAlertKind(val);
-  if (kind === 'no_challenge' && isNoChallengeDay(week, day)) kind = null; // اليوم أصلًا ما فيه تحدي — ما يعتبر تقصير من الطالبة
-  if (kind) list.push({ studentId, studentName, kind, ts: Date.now() });
-  attendAlerts[k] = list;
-  saveAttendAlerts();
-}
-
-function setKubraAttendAlert(week, day, studentId, studentName, val) {
-  if (!studentId) return;
-  const k = alertKey(week, day);
-  const list = (attendAlerts[k] || []).filter(a => !(a.studentId === studentId && a.kind === 'kubra_miss'));
-  if (val === 'miss') list.push({ studentId, studentName, kind: 'kubra_miss', ts: Date.now() });
-  attendAlerts[k] = list;
-  saveAttendAlerts();
-}
-
-function setTaahudAttendAlert(week, day, studentId, studentName, val) {
-  if (!studentId) return;
-  const k = alertKey(week, day);
-  const list = (attendAlerts[k] || []).filter(a => !(a.studentId === studentId && a.kind === 'taahud_miss'));
-  if (val === 'miss') list.push({ studentId, studentName, kind: 'taahud_miss', ts: Date.now() });
-  attendAlerts[k] = list;
-  saveAttendAlerts();
-}
-
-// تنبيهات "ثانوية" (نتائج تلقائية غير مباشرة، زي الانسحاب من المسابقة)
-function setSecondaryAttendAlert(week, day, studentId, studentName, kind, present) {
-  if (!studentId) return;
-  const k = alertKey(week, day);
-  const list = (attendAlerts[k] || []).filter(a => !(a.studentId === studentId && a.kind === kind));
-  if (present) list.push({ studentId, studentName, kind, ts: Date.now() });
-  attendAlerts[k] = list;
-  saveAttendAlerts();
+// التنبيهات تنحسب كل مرة من بيانات الحضور نفسها (اللي تتزامن بين الأجهزة) ومن حالة المسابقة — ما فيها تخزين منفصل،
+// فتظهر لك أي تسجيل صار من أي جهاز (المشرفة، المعلمات، الاستيراد)، وما تضيع
+function alertListFor(week, day) {
+  const entries = attendData[alertKey(week, day)] || {};
+  const byName = {};
+  maqAllStudents.forEach(x => { byName[x.name] = x; });
+  const list = [];
+  Object.keys(entries).forEach(sKey => {
+    const val = entries[sKey];
+    if (!val || sKey.endsWith('_comp')) return;
+    let name = sKey, kind = null;
+    if (sKey.endsWith('_taahud')) { name = sKey.slice(0, -7); kind = (val === 'miss') ? 'taahud_miss' : null; }
+    else if (sKey.endsWith('_kubra')) { name = sKey.slice(0, -6); kind = (val === 'miss') ? 'kubra_miss' : null; }
+    else {
+      kind = mapAttendValToAlertKind(val);
+      if (kind === 'no_challenge' && isNoChallengeDay(week, day)) kind = null; // اليوم أصلًا ما فيه تحدي
+    }
+    const stu = byName[name];
+    if (kind && stu) list.push({ studentId: stu.id, studentName: stu.name, kind });
+  });
+  maqAllStudents.forEach(stu => {
+    const v = eventParticipants[stu.id];
+    if (v && v.out && !v.manual && v.week === week && String(v.day) === String(day)) list.push({ studentId: stu.id, studentName: stu.name, kind: 'event_removed' });
+  });
+  return list.filter(a => !isFlexPath(maqAllStudents.find(x => x.id === a.studentId)));
 }
 
 function getAlertsCount(week, day) {
-  return (attendAlerts[alertKey(week, day)] || []).filter(a => !isFlexPath(maqAllStudents.find(x => x.id === a.studentId))).length;
+  return alertListFor(week, day).length;
 }
 
 function updateAlertsBadge() {
@@ -5228,7 +5201,7 @@ function updateAlertsBadge() {
 function openAlertsPanel() {
   const byHalqa = curriculumViewMode === 'live'; // الحلقة المباشرة → تجميع حسب الحلقة (المعلمة)
   const alertsDayKey = byHalqa ? liveAttendKey() : currentDay;
-  const list = (attendAlerts[alertKey(currentWeek, alertsDayKey)] || []).filter(a => maqAllStudents.some(x => x.id === a.studentId && !isFlexPath(x)));
+  const list = alertListFor(currentWeek, alertsDayKey);
   const dayLabel = byHalqa ? (getHalqaLabel(currentLiveHalqa) + ' — الفترة ' + toAr(currentLivePeriod)) : ((ATTEND_DAYS[currentDay] || {}).label || '');
   const weekLabel = WEEK_NAMES[currentWeek] || '';
   let body = '';
@@ -5276,7 +5249,7 @@ function buildExpandedWeeklyAlertsHTML() {
   WEEK_NAMES.forEach((weekName, w) => {
     ATTEND_DAYS.forEach((day, d) => {
       if (!['sw', 'thu'].includes(day.type)) return;
-      const list = (attendAlerts[alertKey(w, d)] || []).filter(a => maqAllStudents.some(x => x.id === a.studentId && !isFlexPath(x)));
+      const list = alertListFor(w, d);
       if (!list.length) return;
       hasAny = true;
       list.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
@@ -5301,7 +5274,7 @@ function buildExpandedLiveAlertsHTML() {
       const pCount = getHalqaPeriodsCount(String(h));
       for (let p = 1; p <= pCount; p++) {
         const dayKey = liveKeyFor(h, p, isClosingRow);
-        const list = (attendAlerts[alertKey(weekIdx, dayKey)] || []).filter(a => maqAllStudents.some(x => x.id === a.studentId));
+        const list = alertListFor(weekIdx, dayKey);
         if (!list.length) continue;
         hasAny = true;
         list.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
@@ -5329,31 +5302,6 @@ function openExpandedAlertsPanel() {
       ${liveHTML}
     </div>`;
   showInfoModal('🛎️ التنبيهات الموسّعة', body);
-}
-
-// إعادة بناء التنبيهات من البيانات المسجّلة سابقًا بكل الدورة (تعبئة رجعية) — تُنفَّذ مرة تلقائيًا أول مرة، وقابلة للتكرار يدويًا من نفس اللوحة
-function rebuildAttendAlertsFromHistory() {
-  attendAlerts = {};
-  Object.keys(attendData).forEach(k => {
-    const m = k.match(/^w(\d+)_d(\d+)$/);
-    if (!m) return;
-    const week = parseInt(m[1], 10), day = parseInt(m[2], 10);
-    const dayEntries = attendData[k] || {};
-    Object.keys(dayEntries).forEach(sKey => {
-      const val = dayEntries[sKey];
-      if (!val) return;
-      if (sKey.includes('_taahud') || sKey.includes('_comp')) return; // ليست من الحالات المطلوبة بالتنبيهات
-      if (sKey.endsWith('_kubra')) {
-        const name = sKey.slice(0, -('_kubra'.length));
-        const stu = maqAllStudents.find(x => x.name === name);
-        if (stu) setKubraAttendAlert(week, day, stu.id, stu.name, val);
-      } else {
-        const stu = maqAllStudents.find(x => x.name === sKey);
-        if (stu) setPrimaryAttendAlert(week, day, stu.id, stu.name, val);
-      }
-    });
-  });
-  localStorage.setItem('madad_alerts_backfilled_v1', '1');
 }
 
 // حساب قائمة "متميزات الدورة" حيًا من جديد كل مرة (من الأسبوع الأول لين الأسبوع الحالي)،
@@ -5391,16 +5339,12 @@ function setAttendForKey(dayKey, s, v) {
   const cur = getAttendVal(currentWeek, dayKey, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, dayKey, s, newVal);
-  const stu = maqAllStudents.find(x => x.name === s);
-  if (stu) setPrimaryAttendAlert(currentWeek, dayKey, stu.id, stu.name, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendThu(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, s, newVal);
-  const stu = maqAllStudents.find(x => x.name === s);
-  if (stu) setPrimaryAttendAlert(currentWeek, currentDay, stu.id, stu.name, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendThuKubra(s, v) {
@@ -5408,16 +5352,12 @@ function setAttendThuKubra(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, key);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, key, newVal);
-  const stu = maqAllStudents.find(x => x.name === s);
-  if (stu) setKubraAttendAlert(currentWeek, currentDay, stu.id, stu.name, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendSW(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, s, newVal);
-  const stu = maqAllStudents.find(x => x.name === s);
-  if (stu) setPrimaryAttendAlert(currentWeek, currentDay, stu.id, stu.name, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function toggleAbsentComp(s, dayIdx, weekOverride) {
@@ -5455,8 +5395,6 @@ function setAttendThuTaahud(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, key);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, key, newVal);
-  const stu = maqAllStudents.find(x => x.name === s);
-  if (stu) setTaahudAttendAlert(currentWeek, currentDay, stu.id, stu.name, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 
@@ -5934,11 +5872,9 @@ function startNewCycle() {
       attendData = {};
       maqData = {};
       reviewHistory = {};
-      attendAlerts = {};
       noChallengeDays = {};
       _attendFullPush = true;
       saveAttendData();
-      saveAttendAlerts();
       saveNoChallengeDays();
       // 📌 الكبرى والتعاهد تُحسب تلقائيًا من الأرشيف — ما تحتاج مسح ولا إعادة حساب هنا
       saveMaqData();
@@ -6023,22 +5959,6 @@ supabaseClient
     const cloud = parseInt(payload.new && payload.new.value, 10);
     const local = parseInt(localStorage.getItem('madad_cycle_number'), 10);
     if (!isNaN(cloud) && !isNaN(local) && cloud > local) { _cycleOkUntil = 0; staleDeviceNotice(); }
-  })
-  .subscribe();
-
-// تحديث لحظي لتنبيهات المتابعة
-supabaseClient
-  .channel('madad_alerts_channel')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'madad_sync', filter: 'key=eq.madad_alerts' }, (payload) => {
-    if (isOwnEcho('madad_alerts', payload.new && payload.new.updated_at)) return;
-    try {
-      const newVal = payload.new && payload.new.value;
-      if (newVal) {
-        localStorage.setItem(STORE_ALERTS, JSON.stringify(newVal));
-        attendAlerts = newVal;
-        if (typeof updateAlertsBadge === 'function') { try { updateAlertsBadge(); } catch(e2) {} }
-      }
-    } catch(e) {}
   })
   .subscribe();
 
@@ -7417,10 +7337,8 @@ function eventFailure(s) {
 function activateEventParticipant(id) {
   const stu = maqAllStudents.find(x => x.id === id);
   if (!stu) return false;
-  const old = eventOutInfo(id);
   const f = eventFailure(stu);
   if (f) { showToast('ما تنطبق عليها شروط المسابقة: ' + f.text); return false; }
-  if (old && !old.manual) setSecondaryAttendAlert(old.week, old.day, id, stu.name, 'event_removed', false);
   eventParticipants[id] = true;
   saveEventParticipants();
   updateEventBadge();
@@ -7480,7 +7398,6 @@ function recomputeEventStatus() {
       const f = eventFailure(s);
       if (!f) return;
       eventParticipants[s.id] = { out: true, reason: f.text, week: f.week, day: f.day };
-      setSecondaryAttendAlert(f.week, f.day, s.id, s.name, 'event_removed', true);
       changed = true;
     } else if (v && v.out && !v.manual) {
       const fixed = !eventFailure(s);
@@ -11577,15 +11494,6 @@ async function initAppData() {
   loadPinnedWeek();
   loadPinnedDay();
   loadMaqStudents();
-  loadAttendAlerts();
-  if (!localStorage.getItem('madad_alerts_backfilled_v1')) {
-    rebuildAttendAlertsFromHistory();
-  }
-  // إصلاح ذاتي لمرة وحدة: لو المقرر فاضي (بداية دورة) لكن لسه فيه تنبيهات قديمة عالقة من قبل هذا التعديل، نمسحها
-  if (Object.keys(attendData).length === 0 && Object.keys(attendAlerts).length > 0) {
-    attendAlerts = {};
-    saveAttendAlerts();
-  }
   renderCurriculumTab();
 
   await loadTalqeenTasks();
@@ -15258,7 +15166,6 @@ function runWaTaahudPasteApply() {
     if (cur === 'done') { alreadyDone.push(stu.name); return; }
     if (cur === 'miss') { conflicts.push({ stu, week }); return; }
     setAttendVal(week, 5, stu.name + '_taahud', 'done');
-    setTaahudAttendAlert(week, 5, stu.id, stu.name, 'done');
     applied.push(stu.name);
   });
   if (applied.length) { saveAttendData(); renderCurriculumTab(); }
@@ -15297,7 +15204,6 @@ function resolveWaTaahudPasteConflict(i, choice) {
   const box = document.getElementById('waTaahudPasteConflict_' + i);
   if (choice === 'new') {
     setAttendVal(c.week, 5, c.stu.name + '_taahud', 'done');
-    setTaahudAttendAlert(c.week, 5, c.stu.id, c.stu.name, 'done');
     saveAttendData(); renderCurriculumTab();
     if (box) box.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ ${escapeHTML(c.stu.name)} — اتحدّث التعاهد لـ ${EMOJIS.taahud_done}</span>`;
     showToast('اتفعّل تعاهد ' + c.stu.name);
