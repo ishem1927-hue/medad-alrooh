@@ -375,6 +375,7 @@ function hwRaw() {
 }
 // معاينة الإدارة: الواجب مفتوح دائمًا
 function hwState() { return S.preview ? 'active' : hwRaw(); }
+function hasAnswers() { return Object.values(S.answers).some(v => String(v).trim()) || (S.wk.recs || []).length > 0; }
 function subStatus() { return S.wk ? S.wk.sub.status : 'none'; }
 // هل تقدر الطالبة تكتب وتسجّل الحين؟
 function canEdit() {
@@ -425,7 +426,15 @@ async function loadWeek(keep) {
   S.wk = r;
   S.off = Date.parse(r.now) - Date.now();
   if (!keep) S.answers = r.sub.status === 'submitted' ? clone(r.sub.final) : clone(r.sub.draft);
+  if (!keep && !S.preview && r.sub.status !== 'submitted') {
+    const b = bakGet();
+    if (b && hwRaw() === 'active') { S.answers = b; scheduleSave(); } else if (b) bakSet(false);
+  }
 }
+// نسخة احتياطية من إجابات الطالبة على جوالها لين تنحفظ في الخادم (انقطاع النت أو قفل الجوال)
+const bakKey = () => 'madad_tj_bak_' + S.code + '_' + S.week;
+function bakGet() { try { return JSON.parse(localStorage.getItem(bakKey())); } catch (e) { return null; } }
+function bakSet(on) { try { if (on) localStorage.setItem(bakKey(), JSON.stringify(S.answers)); else localStorage.removeItem(bakKey()); } catch (e) {} }
 
 async function login(saved, preview) {
   const user = $('userInput').value.trim();
@@ -760,7 +769,8 @@ function renderWeek() {
   $('dlBtn').classList.toggle('hidden', !open);
   if (!open) { body.innerHTML = ''; $('gradesBox').innerHTML = ''; return; }
   const l = LESSONS[S.week];
-  const locked = hwState() === 'locked';
+  // الواجب المقفول يختفي، إلا لو عند الطالبة إجابات محفوظة فتشوفها للقراءة فقط
+  const locked = hwState() === 'locked' && !hasAnswers();
   // نحفظ الزر اللي عليه التركيز عشان قارئ الشاشة ما يرجع لأول الصفحة بعد كل إعادة رسم
   const fa = document.activeElement, fk = fa && body.contains(fa) && fa.dataset.act ? ['act', 'id', 'q', 'v', 'slot'].filter(k => fa.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(fa.dataset[k])}"]`).join('') : '';
   const ov = body.querySelector('video.vid');
@@ -787,10 +797,13 @@ function flipPage(step) {
 }
 function scheduleSave() {
   clearTimeout(S.saveT);
+  if (!S.preview && subStatus() !== 'submitted') bakSet(true);
   S.saveT = setTimeout(async () => {
+    const snap = JSON.stringify(S.answers);
     try {
       const r = await rpc('tajweed_save_draft', { p_code: S.code, p_week: S.week, p_answers: S.answers });
-      if (r.status === 'closed') { await loadWeek(); renderAll(); }
+      if (r.status === 'ok' && JSON.stringify(S.answers) === snap) bakSet(false);
+      if (r.status === 'closed') { bakSet(false); await loadWeek(); renderAll(); }
     } catch (e) {}
   }, 800);
 }
@@ -839,7 +852,7 @@ async function submitHw() {
   try {
     clearTimeout(S.saveT);
     const r = await rpc('tajweed_submit', { p_code: S.code, p_week: S.week, p_answers: S.answers });
-    if (r.status === 'ok') { S.editing = false; await loadWeek(); renderAll(); say('تم تسليم الواجب'); return; }
+    if (r.status === 'ok') { bakSet(false); S.editing = false; await loadWeek(); renderAll(); say('تم تسليم الواجب'); return; }
     if (r.status === 'preview') { hwMsg(PREVIEW_MSG); return; }
     await loadWeek(); S.editing = false; renderAll();
     hwMsg(r.status === 'closed' ? 'انتهت مهلة الواجب.' : 'تعذّر التسليم، حاولي مرة ثانية.');
@@ -1021,6 +1034,8 @@ async function refreshState() {
   finally { S.busy = false; }
 }
 setInterval(refreshState, 60000);
+// رجع النت: نرسل الإجابات اللي ما انحفظت
+window.addEventListener('online', () => { if (S.wk && !S.preview && bakGet()) scheduleSave(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); checkNewVersion(); });
 
 // تحديث تلقائي: لو نزلت نسخة جديدة من الصفحة تعيد تحميل نفسها (الإجابات محفوظة، ولا تتحدث وهي تسجّل أو تكتب أو تشاهد)
