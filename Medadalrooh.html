@@ -12499,7 +12499,20 @@ const tjfItems = () => tjfCfg().qs.map(q => q[0]);   // بنود الواجب (�
 const TJF_MARKS = [['ok', 'صحيحة'], ['half', 'ناقصة'], ['bad', 'خاطئة']];
 const TJF_MARK_PTS = { ok: 1, half: 0.5, bad: 0 };
 const TJF_HW_MAX = 5;
-let tjfDraft = {};   // الرمز -> رصد قيد الكتابة { marks, note, grade }
+let tjfDraft = {};   // الرمز -> رصد قيد الكتابة { marks, notes, note, grade }
+// مسودة الرصد تتحفظ على الجهاز أول بأول (تنمسح لما تضغطين «رصد»)
+const TJF_DRAFT_KEY = 'madad_tjf_draft';
+function tjfStoreGet() {
+  try { const v = JSON.parse(localStorage.getItem(TJF_DRAFT_KEY)); return v && typeof v === 'object' ? v : {}; }
+  catch (e) { return {}; }
+}
+function tjfStoreSet(s) { try { localStorage.setItem(TJF_DRAFT_KEY, JSON.stringify(s)); } catch (e) {} }
+function tjfPersist(code) { const s = tjfStoreGet(); s[TJF_WEEK + '|' + code] = tjfDraft[code]; tjfStoreSet(s); }
+function tjfDraftDrop(code, week) {
+  const s = tjfStoreGet();
+  Object.keys(s).forEach(k => { const [w, c] = k.split('|'); if (c === code && (week === undefined || +w === week)) delete s[k]; });
+  tjfStoreSet(s);
+}
 let tjFollow = {};   // { "1": { "رقم الطالبة": { att, part, hw } } }
 let tjfSubs = {};    // الرمز -> التسليم
 let tjfRecs = {};    // الرمز -> التسجيلات (بدون الصوت نفسه)
@@ -12523,7 +12536,7 @@ function tjfForget(id) {
   localStorage.setItem(TJF_KEY, JSON.stringify(tjFollow));
   syncPush(TJF_KEY);
   if (code) {
-    delete tjfDraft[code];
+    delete tjfDraft[code]; tjfDraftDrop(code);
     supabaseClient.from('tajweed_submissions').delete().eq('code', code).then(() => {});
     supabaseClient.from('tajweed_recordings').delete().eq('code', code).then(() => {});
   }
@@ -12631,7 +12644,9 @@ function tjfDraftFor(code, sub) {
     // لو الطالبة عدّلت بعد الرصد: الرصد القديم يُفرَّغ لين ترصدين من جديد
     const stale = sub && sub.edited_at && sub.graded_at && sub.graded_at < sub.edited_at;
     const g = (!stale && sub && sub.graded) || {};
-    tjfDraft[code] = { sig, marks: Object.assign({}, g.marks), notes: Object.assign({}, g.notes), note: g.note || '', grade: g.grade === undefined ? '' : g.grade };
+    const kept = tjfStoreGet()[TJF_WEEK + '|' + code];
+    if (kept && kept.sig === sig) tjfDraft[code] = kept;
+    else tjfDraft[code] = { sig, marks: Object.assign({}, g.marks), notes: Object.assign({}, g.notes), note: g.note || '', grade: g.grade === undefined ? '' : g.grade };
   }
   return tjfDraft[code];
 }
@@ -12656,14 +12671,14 @@ function tjfRender() {
       if (open) {
         const f = sub.final || {};
         const d = tjfDraftFor(code, sub);
-        const mk = k => `<div class="tjf-marks">${TJF_MARKS.filter(([v]) => v !== 'half' || !tjfCfg().choice.includes(k)).map(([v, l]) => `<button class="tjf-mk ${v}${d.marks[k] === v ? ' on' : ''}" onclick="tjfMark('${code}','${k}','${v}')">${l}</button>`).join('')}</div>${d.marks[k] === 'half' || d.marks[k] === 'bad' ? `<textarea class="tjf-qnote" maxlength="300" placeholder="ملاحظة على هذا السؤال" oninput="tjfDraft['${code}'].notes['${k}']=this.value">${tjEsc(d.notes[k] || '')}</textarea>` : ''}`;
+        const mk = k => `<div class="tjf-marks">${TJF_MARKS.filter(([v]) => v !== 'half' || !tjfCfg().choice.includes(k)).map(([v, l]) => `<button class="tjf-mk ${v}${d.marks[k] === v ? ' on' : ''}" onclick="tjfMark('${code}','${k}','${v}')">${l}</button>`).join('')}</div>${d.marks[k] === 'half' || d.marks[k] === 'bad' ? `<textarea class="tjf-qnote" maxlength="300" placeholder="ملاحظة على هذا السؤال" oninput="tjfDraft['${code}'].notes['${k}']=this.value;tjfPersist('${code}')">${tjEsc(d.notes[k] || '')}</textarea>` : ''}`;
         c += '<div class="tjf-ans">' + tjfCfg().qs.map(([q, l]) => `<div class="tjf-q">${l}</div><div class="tjf-a">${f[q] ? tjEsc(f[q]) : '—'}</div>${mk(q)}`).join('');
         c += (tjfCfg().slots.length ? '<div class="tjf-q">التطبيق العملي</div>' : '') + tjfCfg().slots.map((l, i) => {
           const rec = (tjfRecs[code] || []).find(x => x.slot === i + 1);
           return rec ? `<div class="tjf-rec"><b>${l}</b><span>${rec.duration ? fmt(rec.duration) : ''}</span><button class="tjf-b" onclick="tjfPlay('${code}',${i + 1},this)">▶️</button><div id="tjfA_${code}_${i + 1}" style="flex-basis:100%"></div></div>${mk('rec' + (i + 1))}` : `<div class="tjf-rec"><b>${l}</b><span>—</span></div>`;
         }).join('');
         const sg = tjfSuggest(d.marks, code);
-        c += `<textarea class="tjf-note" placeholder="ملاحظات للطالبة" oninput="tjfDraft['${code}'].note=this.value">${tjEsc(d.note)}</textarea>`;
+        c += `<textarea class="tjf-note" placeholder="ملاحظات للطالبة" oninput="tjfDraft['${code}'].note=this.value;tjfPersist('${code}')">${tjEsc(d.note)}</textarea>`;
         c += `<div class="tjf-row"><span>درجة الواجب</span><input class="tjf-grade" type="text" inputmode="decimal" placeholder="${sg === null ? '' : toAr(sg).replace('.', '٫')}" value="${d.grade === '' ? '' : tjEsc(toAr(d.grade).replace('.', '٫'))}" onchange="tjfSetGrade('${code}', this.value)"><span>/ ${toAr(TJF_HW_MAX)}</span><button class="tjf-b on" style="margin-inline-start:auto" onclick="tjfRasd(${s.id})">رصد</button></div>`;
         c += '</div>';
       }
@@ -12676,13 +12691,13 @@ function tjfMark(code, k, v) {
   const d = tjfDraft[code]; if (!d) return;
   if (d.marks[k] === v) delete d.marks[k]; else d.marks[k] = v;
   if (d.marks[k] !== 'half' && d.marks[k] !== 'bad') delete d.notes[k];
-  tjfRender();
+  tjfPersist(code); tjfRender();
 }
 function tjfSetGrade(code, v) {
   const d = tjfDraft[code]; if (!d) return;
   const n = tjfParseNum(v);
   d.grade = n === null ? '' : Math.min(TJF_HW_MAX, Math.max(0, Math.round(n * 2) / 2));
-  tjfRender();
+  tjfPersist(code); tjfRender();
 }
 async function tjfRasd(id) {
   const code = tjCodes.map[id] && tjCodes.map[id].code;
@@ -12698,7 +12713,7 @@ async function tjfRasd(id) {
   const { data, error } = await supabaseClient.rpc('tajweed_grade', { p_code: code, p_week: TJF_WEEK, p_graded: g });
   if (error || !data || data.status !== 'ok') { showToast('⚠️ تعذّر الرصد، حاولي مرة ثانية'); return; }
   showToast('✅ تم الرصد');
-  delete tjfDraft[code];
+  delete tjfDraft[code]; tjfDraftDrop(code, TJF_WEEK);
   await tjfLoadRemote();
 }
 function tjfSetAtt(id, k) {
