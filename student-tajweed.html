@@ -135,6 +135,7 @@
   .note b { display: block; font-size: 0.78rem; color: var(--plum); margin-bottom: 0.15rem; }
   .mk { font-size: 0.74rem; font-weight: 700; margin: -0.3rem 0 0.8rem; }
   .qn { background: var(--cream); border: 1px solid var(--border); border-radius: 10px; padding: 0.4rem 0.7rem; margin: -0.4rem 0 0.9rem; font-size: 0.82rem; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
+  .vn { display: block; border: 1px solid var(--border); background: var(--cream); border-radius: 11px; padding: 0.35rem 0.8rem; margin: -0.4rem 0 0.9rem; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: var(--plum); cursor: pointer; }
   .mks { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
   .mks .mk { margin: 0; }
   .mk.ok { color: #3F7A34; }
@@ -651,6 +652,7 @@ function lessonCard(l, idx) {
 function itemHtml(it, num, ro) {
   const fb = S.wk.feedback;
   const mv = fb && fb.marks && fb.marks[it.id];
+  const tn = k => (fb && fb.voice && fb.voice[k] && (fb.marks[k] === 'half' || fb.marks[k] === 'bad')) ? `<button type="button" class="vn" data-act="tnote" data-item="${k}">ملاحظة صوتية 🎙️</button>` : '';
   const qn = k => (fb && fb.notes && fb.notes[k] && (fb.marks[k] === 'half' || fb.marks[k] === 'bad')) ? `<div class="qn">${esc(fb.notes[k])}</div>` : '';
   let h = `<div class="q">${it.type === 'record' ? '' : toAr(num) + '. '}${it.text}</div>`;
   if (it.audio) h += it.audio.map(a => `<div class="rec"><b>${a.label}</b><audio controls preload="none" src="${a.src}"></audio></div>`).join('');
@@ -661,7 +663,7 @@ function itemHtml(it, num, ro) {
   } else {
     h += it.slots.map((lb, i) => {
       const m = fb && fb.marks && fb.marks[it.id + (i + 1)];
-      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '') + qn(it.id + (i + 1));
+      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '') + qn(it.id + (i + 1)) + tn(it.id + (i + 1));
     }).join('');
   }
   if (it.type !== 'record' && mv && MARK[mv]) h += `<div class="mk ${mv}">${MARK[mv]}</div>` + qn(it.id);
@@ -867,6 +869,7 @@ function stopMic() {
 }
 // المشغّل يُنشأ عند الضغط على ▶ فقط ويُزال بعد الانتهاء، لأنه لو بقي بالصفحة يقطع التسجيل التالي في الآيفون
 function dropPlayers() {
+  stopTNote();
   document.querySelectorAll('audio').forEach(a => { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {} a.remove(); });
 }
 function playClip(slot, btn) {
@@ -876,6 +879,27 @@ function playClip(slot, btn) {
   const a = new Audio(S.local[slot]);
   a.onended = () => { btn.textContent = '▶'; dropPlayers(); };
   a.play().then(() => { btn.textContent = '⏹'; }).catch(() => {});
+}
+// ملاحظة المعلمة الصوتية: تنجلب وقت الضغط وتشتغل بدون ما تنحط في الصفحة
+function stopTNote() {
+  if (!S.tnote) return;
+  const { a, btn } = S.tnote; S.tnote = null;
+  a.pause(); btn.textContent = 'ملاحظة صوتية 🎙️';
+}
+async function playTNote(item, btn) {
+  if (S.tnote) { const same = S.tnote.btn === btn; stopTNote(); if (same) return; }
+  dropPlayers();
+  btn.disabled = true;
+  try {
+    const r = await rpc('get_tajweed_teacher_note', { p_code: S.code, p_week: S.week, p_item: item });
+    if (r.status !== 'ok') { btn.disabled = false; return; }
+    const a = new Audio('data:' + r.mime + ';base64,' + r.data);
+    a.onended = () => { if (S.tnote && S.tnote.a === a) stopTNote(); };
+    S.tnote = { a, btn };
+    await a.play();
+    btn.textContent = 'إيقاف ⏹';
+  } catch (e) { S.tnote = null; }
+  btn.disabled = false;
 }
 async function startMic(slot) {
   hwMsg('');
@@ -1019,7 +1043,7 @@ function stateSig() {
   return JSON.stringify([p.start, p.grades, p.level, p.name, w.window, w.sub && w.sub.status, w.sub && w.sub.edit_used, w.feedback, w.recs, w.meet, w.today, S.wk ? hwState() : '']);
 }
 async function refreshState() {
-  if (!S.code || S.busy || document.hidden || S.rec || S.up !== null) return;
+  if (!S.code || S.busy || document.hidden || S.rec || S.up !== null || S.tnote) return;
   S.busy = true;
   try {
     const p = await rpc('get_tajweed_page', { p_code: S.code });
@@ -1077,6 +1101,7 @@ $('weekBody').addEventListener('click', e => {
   else if (act === 'edit') { S.editing = true; S.answers = clone(S.wk.sub.final); renderWeek(); }
   else if (act === 'submit') { const miss = missingItems(); if (miss.length) { hwMsg('لم يتم حل:\n' + miss.join('\n')); const m = $('hwMsg'); if (m) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } (subStatus() === 'submitted' ? askConfirm('تسليم التعديل؟', submitHw, 'هذا التعديل الأخير، ولا يمكنك تعديل إجاباتك بعد ذلك.') : askConfirm('تسليم الواجب؟', submitHw)); }
   else if (act === 'play') playClip(+t.dataset.slot, t);
+  else if (act === 'tnote') playTNote(t.dataset.item, t);
   else if (act === 'mic') startMic(+t.dataset.slot);
   else if (act === 'stop') { if (S.rec) { S.rec.user = true; S.rec.mr.stop(); } }
   else if (act === 'del') deleteClip(+t.dataset.slot);
