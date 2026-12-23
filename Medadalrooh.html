@@ -12469,14 +12469,14 @@ const TJF_ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', '
 const TJF_ATT = [['live', 'حاضرة'], ['rec', 'تسجيل'], ['excused', 'بعذر'], ['absent', 'بدون عذر']];
 const TJF_ATT_PTS = { live: 1, rec: 0.5, excused: 0, absent: 0 };
 const TJF_HW = {   // أسئلة كل أسبوع (اختيار: صحيحة أو خاطئة فقط) ومقاطع التطبيق العملي إن وُجدت
-  1: { qs: [['q1', '١. آداب التلاوة'], ['q2', '٢. أركان القراءة'], ['q3', '٣. مرتبة التعليم'], ['q4', '٤. الفرق بين المراتب']], choice: ['q1', 'q2', 'q3'], slots: ['التحقيق', 'التدوير', 'الحدر'] },
+  1: { qs: [['q1', '١. آداب التلاوة'], ['q2', '٢. أركان القراءة'], ['q3', '٣. مرتبة التعليم'], ['q4', '٤. الفرق بين المراتب'], ['q5', '٥. تعريف القرآن'], ['q6', '٦. القراءة المخالفة للرسم'], ['q7', '٧. التحقيق والحدر'], ['q8', '٨. دليل فضل التلاوة']], choice: ['q1', 'q2', 'q3'], slots: ['التحقيق', 'التدوير', 'الحدر'] },
   2: { qs: [['q1', '١. أول من نظم في التجويد'], ['q2', '٢. الرواية المقروء بها اليوم'], ['q3', '٣. عدد الأحرف'], ['q4', '٤. القراءة والرواية والطريق'], ['p1', 'التطبيق العملي']], choice: ['q1', 'q2', 'q3'], slots: [] },
   3: { qs: [['q1', '١. حكم التجويد العملي'], ['q2', '٢. حكم تعلم التجويد العلمي'], ['q3', '٣. معنى اللحن الجلي'], ['q4', '٤. الجلي والخفي'], ['p1', 'التطبيق العملي']], choice: ['q1', 'q2', 'q3'], slots: [] },
   4: { qs: [['q1', '١. حكم الاستعاذة'], ['q2', '٢. صيغة الاستعاذة'], ['q3', '٣. أوجه الابتداء'], ['q4', '٤. الوصل بين الأنفال وبراءة']], choice: ['q1', 'q2', 'q3'], slots: ['التسجيل'] },
   5: { qs: [['q1', '١. حكم النون والميم المشددتين'], ['q2', '٢. مقدار الغنة'], ['q3', '٣. مراتب الغنة'], ['q4', '٤. مواضع الغنة الكاملة'], ['p1', 'التطبيق العملي']], choice: ['q1', 'q2'], slots: [] }
 };
 const tjfCfg = () => TJF_HW[TJF_WEEK] || TJF_HW[1];
-const tjfItems = () => tjfCfg().qs.map(q => q[0]);   // بنود الواجب، ويُضاف لها التطبيق العملي (المقاطع) كجزء واحد: متوسط تقييم المقاطع الموجودة
+const tjfItems = () => tjfCfg().qs.map(q => q[0]);   // بنود الواجب (الأسئلة، وخانة التطبيق العملي إن كانت كتابة)
 const TJF_MARKS = [['ok', 'صحيحة'], ['half', 'ناقصة'], ['bad', 'خاطئة']];
 const TJF_MARK_PTS = { ok: 1, half: 0.5, bad: 0 };
 const TJF_HW_MAX = 5;
@@ -12588,14 +12588,17 @@ function tjfParseNum(v) {
 function tjfKeys(code) {
   return tjfItems().concat((tjfRecs[code] || []).map(r => 'rec' + r.slot));
 }
-// الدرجة المقترحة: تظهر فقط لما كل البنود مقيّمة
+// الدرجة المقترحة: تظهر فقط لما كل البنود مقيّمة. التطبيق العملي خُمس الدرجة، والأسئلة تتقاسم الباقي بالتساوي
+const TJF_PRAC_SHARE = 0.2;
 function tjfSuggest(marks, code) {
-  const clips = (tjfRecs[code] || []).map(r => 'rec' + r.slot);
   if (!tjfKeys(code).every(k => marks[k])) return null;
   const pts = k => TJF_MARK_PTS[marks[k]] || 0;
-  const parts = tjfItems().map(pts);
-  if (clips.length) parts.push(clips.reduce((a, k) => a + pts(k), 0) / clips.length);
-  return Math.round(TJF_HW_MAX * parts.reduce((a, b) => a + b, 0) / parts.length * 2) / 2;
+  const qs = tjfItems().filter(k => k !== 'p1');
+  const qAvg = qs.reduce((a, k) => a + pts(k), 0) / qs.length;
+  const slots = tjfCfg().slots.length;
+  const prac = slots ? (tjfRecs[code] || []).reduce((a, r) => a + pts('rec' + r.slot), 0) / slots : tjfItems().includes('p1') ? pts('p1') : null;
+  const total = prac === null ? qAvg : qAvg * (1 - TJF_PRAC_SHARE) + prac * TJF_PRAC_SHARE;
+  return Math.round(TJF_HW_MAX * total * 2) / 2;
 }
 function tjfStatus(sub) {
   if (!sub || sub.status !== 'submitted') return ['', 'لم تسلّم'];
