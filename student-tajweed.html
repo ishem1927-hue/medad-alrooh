@@ -134,6 +134,7 @@
   .note { margin-top: 0.7rem; }
   .note b { display: block; font-size: 0.78rem; color: var(--plum); margin-bottom: 0.15rem; }
   .mk { font-size: 0.74rem; font-weight: 700; margin: -0.3rem 0 0.8rem; }
+  .qn { background: var(--cream); border: 1px solid var(--border); border-radius: 10px; padding: 0.4rem 0.7rem; margin: -0.4rem 0 0.9rem; font-size: 0.82rem; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
   .mks { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
   .mks .mk { margin: 0; }
   .mk.ok { color: #3F7A34; }
@@ -641,6 +642,7 @@ function lessonCard(l, idx) {
 function itemHtml(it, num, ro) {
   const fb = S.wk.feedback;
   const mv = fb && fb.marks && fb.marks[it.id];
+  const qn = k => (fb && fb.notes && fb.notes[k] && (fb.marks[k] === 'half' || fb.marks[k] === 'bad')) ? `<div class="qn">${esc(fb.notes[k])}</div>` : '';
   let h = `<div class="q">${it.type === 'record' ? '' : toAr(num) + '. '}${it.text}</div>`;
   if (it.audio) h += it.audio.map(a => `<div class="rec"><b>${a.label}</b><audio controls preload="none" src="${a.src}"></audio></div>`).join('');
   if (it.type === 'choice') {
@@ -650,10 +652,10 @@ function itemHtml(it, num, ro) {
   } else {
     h += it.slots.map((lb, i) => {
       const m = fb && fb.marks && fb.marks[it.id + (i + 1)];
-      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '');
+      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '') + qn(it.id + (i + 1));
     }).join('');
   }
-  if (it.type !== 'record' && mv && MARK[mv]) h += `<div class="mk ${mv}">${MARK[mv]}</div>`;
+  if (it.type !== 'record' && mv && MARK[mv]) h += `<div class="mk ${mv}">${MARK[mv]}</div>` + qn(it.id);
   return h;
 }
 

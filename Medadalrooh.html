@@ -178,6 +178,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   #tajweed .tjf-mk.ok.on { background: #DDF0D8; border-color: #8FC283; color: #3F7A34; font-weight: 800; }
   #tajweed .tjf-mk.half.on { background: #FDE8CC; border-color: #E5B173; color: #B5651D; font-weight: 800; }
   #tajweed .tjf-mk.bad.on { background: #FBE0DC; border-color: #E49A8F; color: #B3402F; font-weight: 800; }
+  #tajweed .tjf-qnote { width: 100%; box-sizing: border-box; min-height: 3rem; padding: 0.45rem; border: 1px solid #D6BEC8; border-radius: 10px; background: #F8F9F6; font-family: inherit; font-size: 0.82rem; color: #3E2A3D; resize: vertical; margin-bottom: 0.5rem; }
   #tajweed .tjf-note { width: 100%; box-sizing: border-box; min-height: 4rem; padding: 0.5rem; border: 1px solid #D6BEC8; border-radius: 10px; background: #F8F9F6; font-family: inherit; font-size: 0.84rem; color: #3E2A3D; resize: vertical; margin-bottom: 0.5rem; }
   #tajweed .tjf-row { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; font-size: 0.8rem; color: #3E2A3D; }
   #tajweed .tjf-b { border: 1px solid #D6BEC8; background: #F8F9F6; border-radius: 10px; padding: 0.3rem 0.65rem; font-family: inherit; font-size: 0.78rem; color: #3E2A3D; cursor: pointer; }
@@ -12630,7 +12631,7 @@ function tjfDraftFor(code, sub) {
     // لو الطالبة عدّلت بعد الرصد: الرصد القديم يُفرَّغ لين ترصدين من جديد
     const stale = sub && sub.edited_at && sub.graded_at && sub.graded_at < sub.edited_at;
     const g = (!stale && sub && sub.graded) || {};
-    tjfDraft[code] = { sig, marks: Object.assign({}, g.marks), note: g.note || '', grade: g.grade === undefined ? '' : g.grade };
+    tjfDraft[code] = { sig, marks: Object.assign({}, g.marks), notes: Object.assign({}, g.notes), note: g.note || '', grade: g.grade === undefined ? '' : g.grade };
   }
   return tjfDraft[code];
 }
@@ -12655,7 +12656,7 @@ function tjfRender() {
       if (open) {
         const f = sub.final || {};
         const d = tjfDraftFor(code, sub);
-        const mk = k => `<div class="tjf-marks">${TJF_MARKS.filter(([v]) => v !== 'half' || !tjfCfg().choice.includes(k)).map(([v, l]) => `<button class="tjf-mk ${v}${d.marks[k] === v ? ' on' : ''}" onclick="tjfMark('${code}','${k}','${v}')">${l}</button>`).join('')}</div>`;
+        const mk = k => `<div class="tjf-marks">${TJF_MARKS.filter(([v]) => v !== 'half' || !tjfCfg().choice.includes(k)).map(([v, l]) => `<button class="tjf-mk ${v}${d.marks[k] === v ? ' on' : ''}" onclick="tjfMark('${code}','${k}','${v}')">${l}</button>`).join('')}</div>${d.marks[k] === 'half' || d.marks[k] === 'bad' ? `<textarea class="tjf-qnote" maxlength="300" placeholder="ملاحظة على هذا السؤال" oninput="tjfDraft['${code}'].notes['${k}']=this.value">${tjEsc(d.notes[k] || '')}</textarea>` : ''}`;
         c += '<div class="tjf-ans">' + tjfCfg().qs.map(([q, l]) => `<div class="tjf-q">${l}</div><div class="tjf-a">${f[q] ? tjEsc(f[q]) : '—'}</div>${mk(q)}`).join('');
         c += (tjfCfg().slots.length ? '<div class="tjf-q">التطبيق العملي</div>' : '') + tjfCfg().slots.map((l, i) => {
           const rec = (tjfRecs[code] || []).find(x => x.slot === i + 1);
@@ -12674,6 +12675,7 @@ function tjfRender() {
 function tjfMark(code, k, v) {
   const d = tjfDraft[code]; if (!d) return;
   if (d.marks[k] === v) delete d.marks[k]; else d.marks[k] = v;
+  if (d.marks[k] !== 'half' && d.marks[k] !== 'bad') delete d.notes[k];
   tjfRender();
 }
 function tjfSetGrade(code, v) {
@@ -12687,6 +12689,9 @@ async function tjfRasd(id) {
   const d = code && tjfDraft[code];
   if (!d) return;
   const g = { marks: d.marks, note: d.note.trim() };
+  const notes = {};
+  Object.keys(d.notes).forEach(k => { const t = (d.notes[k] || '').trim(); if (t && (d.marks[k] === 'half' || d.marks[k] === 'bad')) notes[k] = t; });
+  if (Object.keys(notes).length) g.notes = notes;
   const auto = tjfSuggest(d.marks, code);
   if (d.grade !== '') g.grade = d.grade;
   else if (auto !== null) g.grade = auto;
