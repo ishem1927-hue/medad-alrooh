@@ -91,11 +91,25 @@
 
   .book { position: relative; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #fff; }
   .book img { display: block; width: 100%; }
-  .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: none; border-radius: 50%; background: rgba(238,224,230,0.92); color: var(--plum); font-size: 1.3rem; font-weight: 800; cursor: pointer; }
-  .nav.r { right: 8px; } .nav.l { left: 8px; }
-  .dots { display: flex; justify-content: center; gap: 0.35rem; margin-top: 0.6rem; }
-  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--edge); }
-  .dots i.on { background: var(--plum); }
+  .book.sheets { background: #FFF6F7; }
+  .sheet { position: relative; padding: 1.1rem 1rem 0.9rem 0.9rem; }
+  .sheet::before { content: ""; position: absolute; top: 1.2rem; right: 0; width: 12px; height: 46px; background: #A87C7D; border-radius: 10px 0 0 10px; }
+  .sh { padding-right: 0.4rem; }
+  .sh span { display: block; font-size: 0.82rem; color: var(--ink); }
+  .sh b { display: block; font-size: 1.2rem; font-weight: 800; color: #1c1620; margin-bottom: 0.5rem; }
+  .rule { height: 3px; border-top: 2px solid #2b2230; border-bottom: 1px solid #b9aeb3; margin-bottom: 0.7rem; }
+  .sb { padding-right: 0.4rem; }
+  .sb h3 { font-size: 0.98rem; font-weight: 800; color: #1c1620; margin: 0.2rem 0 0.4rem; }
+  .sb h3::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #1c1620; margin-left: 0.5rem; vertical-align: middle; }
+  .sb h4 { font-size: 0.9rem; font-weight: 800; color: #1c1620; margin: 0.9rem 0 0.3rem; }
+  .sb p, .sb .li { font-size: 0.88rem; line-height: 2; }
+  .sb p { margin-bottom: 0.4rem; }
+  .sb .ls { margin-bottom: 0.4rem; }
+  .sb .li { display: flex; gap: 0.4rem; }
+  .sb .n { flex: none; min-width: 1.3em; }
+  .sb .note { font-weight: 800; margin-top: 0.9rem; }
+  .pgbar { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 0.6rem; font-size: 0.85rem; font-weight: 800; color: var(--plum); }
+  .nav { width: 34px; height: 34px; border: none; border-radius: 50%; background: var(--rose); color: var(--plum); font-size: 1.3rem; font-weight: 800; cursor: pointer; }
   .zoom { position: fixed; inset: 0; z-index: 60; background: rgba(62,42,61,0.92); display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
   .zoom img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
   .zoom button { position: fixed; top: 0.8rem; left: 0.8rem; width: 40px; height: 40px; border: none; border-radius: 50%; background: var(--rose); color: var(--plum); font-size: 1.2rem; font-weight: 800; cursor: pointer; z-index: 61; }
@@ -233,7 +247,17 @@ const SAVED_KEY = 'madad_tj_code';
 const WEEKS_READY = 5;
 const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
 const LESSONS = {
-  1: { title: 'الدرس الأول', sub: 'مدخل إلى علم التجويد', pages: ['tajweed/lesson1.jpg'] },
+  // ملخص الدرس الأول: كل قسم في صفحة
+  1: { title: 'الدرس الأول', sub: 'مدخل إلى علم التجويد', sheets: [
+      "<h3>١. تعريف القرآن الكريم:</h3><p>القرآن الكريم هو: «كلام الله المنزَّل على رسوله محمد ﷺ، المتعبَّد بتلاوته، المتحدَّى بأقصر سورة منه، المنقول إلينا نقلًا متواترًا».</p><p>وكل جملة في التعريف تُخرج شيئًا:</p><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>«كلام الله»: لو وقفنا هنا لدخل معه التوراة والإنجيل، لأنهما كلام الله أيضًا.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>«المنزَّل على رسوله محمد ﷺ»: يُخرج ما أُنزل على غيره من الرسل. ولو وقفنا هنا لدخل في التعريف الحديث القدسي.</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>«المتعبَّد بتلاوته»: يُخرج الحديث القدسي. والحديث القدسي هو: ما يرويه النبي ﷺ عن ربه عز وجل، معناه من الله ولفظه من النبي ﷺ، ولا يُتعبَّد بتلاوته.</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>«المتحدَّى بأقصر سورة منه»: أي أن الله تحدّى العرب أن يأتوا بمثل القرآن، ثم بعشر سور، ثم بسورة واحدة، فعجزوا حتى عن أقصر سورة فيه، وهي سورة الكوثر (ثلاث آيات).</span></div><div class=\"li\"><span class=\"n\">٥.</span><span>«المنقول إلينا نقلًا متواترًا»: والتواتر هو نقل جماعة عن جماعة يستحيل تواطؤهم على الكذب.</span></div></div>",
+      "<h3>٢. فضل القرآن الكريم:</h3><p>وردت آيات وأحاديث في فضل القرآن الكريم منها:</p><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>﴿وَنَزَّلْنَا عَلَيْكَ الْكِتَابَ تِبْيَانًا لِكُلِّ شَيْءٍ وَهُدًى وَرَحْمَةً وَبُشْرَى لِلْمُسْلِمِينَ﴾ [النحل: ٨٩]</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>﴿قَدْ جَاءَكُمْ مِنَ اللَّهِ نُورٌ وَكِتَابٌ مُبِينٌ ۝ يَهْدِي بِهِ اللَّهُ مَنِ اتَّبَعَ رِضْوَانَهُ سُبُلَ السَّلَامِ وَيُخْرِجُهُمْ مِنَ الظُّلُمَاتِ إِلَى النُّورِ بِإِذْنِهِ وَيَهْدِيهِمْ إِلَى صِرَاطٍ مُسْتَقِيمٍ﴾ [المائدة: ١٥-١٦]</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>قال ﷺ: «مَثَلُ الْمُؤْمِنِ الَّذِي يَقْرَأُ الْقُرْآنَ كَالْأُتْرُجَّةِ طَعْمُهَا طَيِّبٌ وَرِيحُهَا طَيِّبٌ، وَالَّذِي لَا يَقْرَأُ كَالتَّمْرَةِ طَعْمُهَا طَيِّبٌ وَلَا رِيحَ لَهَا، وَمَثَلُ الْفَاجِرِ الَّذِي يَقْرَأُ الْقُرْآنَ كَالرَّيْحَانَةِ رِيحُهَا طَيِّبٌ وَطَعْمُهَا مُرٌّ، وَمَثَلُ الْفَاجِرِ الَّذِي لَا يَقْرَأُ الْقُرْآنَ كَمَثَلِ الْحَنْظَلَةِ طَعْمُهَا مُرٌّ وَرِيحُهَا مُرٌّ» (رواه البخاري ومسلم)</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>قال ﷺ: «يُقَالُ لِصَاحِبِ الْقُرْآنِ: اقْرَأْ وَارْتَقِ وَرَتِّلْ كَمَا كُنْتَ تُرَتِّلُ فِي الدُّنْيَا، فَإِنَّ مَنْزِلَتَكَ عِنْدَ آخِرِ آيَةٍ تَقْرَؤُهَا» (رواه الترمذي وأبو داود)</span></div></div>",
+      "<h3>٣. فضل تلاوة القرآن الكريم:</h3><p>وردت آيات وأحاديث في فضل تلاوة القرآن الكريم منها:</p><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>أمر الله تبارك وتعالى بها: ﴿فَاقْرَءُوا مَا تَيَسَّرَ مِنَ الْقُرْآنِ ﴾ [المزمل: ٢٠]</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>أمر النبي ﷺ بها: «اقْرَؤُوا الْقُرْآنَ؛ فَإِنَّهُ يَأْتِي يَوْمَ الْقِيَامَةِ شَفِيعًا لِأَصْحَابِهِ، اقْرَؤُوا الزَّهْرَاوَيْنِ: الْبَقَرَةَ وَسُورَةَ آلِ عِمْرَانَ؛ فَإِنَّهُمَا تَأْتِيَانِ يَوْمَ الْقِيَامَةِ كَأَنَّهُمَا غَمَامَتَانِ أَوْ كَأَنَّهُمَا غَيَايَتَانِ أَوْ كَأَنَّهُمَا فِرْقَانِ مِنْ طَيْرٍ صَوَافَّ، تُحَاجَّانِ عَنْ أَصْحَابِهِمَا، اقْرَؤُوا سُورَةَ الْبَقَرَةِ؛ فَإِنَّ أَخْذَهَا بَرَكَةٌ، وَتَرْكَهَا حَسْرَةٌ، وَلَا تَسْتَطِيعُهَا الْبَطَلَةُ». قال معاوية: بلغني أن البطلة: السحرة. (رواه مسلم)</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>قال ﷺ: «مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ، وَالْحَسَنَةُ بِعَشْرِ أَمْثَالِهَا، لَا أَقُولُ آلم حَرْفٌ، وَلَكِنْ أَلِفٌ حَرْفٌ، وَلَامٌ حَرْفٌ، وَمِيمٌ حَرْفٌ» (رواه الترمذي)</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>قال ﷺ: «الْمَاهِرُ بِالْقُرْآنِ مَعَ السَّفَرَةِ الْكِرَامِ الْبَرَرَةِ، وَالَّذِي يَقْرَأُ الْقُرْآنَ وَيَتَتَعْتَعُ فِيهِ وَهُوَ عَلَيْهِ شَاقٌّ لَهُ أَجْرَانِ» (رواه البخاري ومسلم)</span></div></div>",
+      "<h3>٤. أهمية تعلّم القرآن وتعليمه:</h3><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>حكم تعلّم القرآن وتعليمه وحفظه: فرض كفاية، أي واجب وجوبًا كفائيًا: إذا قام به من يكفي سقط الإثم عن الباقين، وإن لم يقم به أحد أثم الجميع.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>وفيه فضل عظيم وخيرية، قال ﷺ: «خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» (رواه البخاري)</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>وقال ﷺ: «إِنَّ الَّذِي لَيْسَ فِي جَوْفِهِ شَيْءٌ مِنَ الْقُرْآنِ كَالْبَيْتِ الْخَرِبِ» (رواه الترمذي)</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>وكان النبي ﷺ يتلقى القرآن من جبريل عليه السلام، ثم يعلّمه أصحابه.</span></div><div class=\"li\"><span class=\"n\">٥.</span><span>وقال ﷺ: «إِنَّ لِلَّهِ أَهْلِينَ مِنَ النَّاسِ». قِيلَ: مَنْ هُمْ يَا رَسُولَ اللَّهِ؟ قَالَ: «هُمْ أَهْلُ الْقُرْآنِ، أَهْلُ اللَّهِ وَخَاصَّتُهُ» (رواه أحمد وابن ماجه)</span></div></div>",
+      "<h3>٥. آداب تلاوة القرآن الكريم واستماعه:</h3><p>الآداب أمور مشروعة ومستحبة، وليست شروطًا لصحة القراءة. ولا ينبغي أن تُترك قراءة القرآن أو استماعه بسبب التقصير في شيء من الآداب. <b>أما مسّ المصحف فيكون بطهارة عند جمهور العلماء.</b></p><h4>أولًا: قبل القراءة</h4><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>استقبال القبلة ما أمكن.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>السواك تطهيرًا وتعظيمًا للقرآن.</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>الطهارة من الحدثين.</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>نظافة الثوب والبدن.</span></div></div><h4>ثانيًا: أثناء القراءة</h4><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>القراءة بخشوع وتفكّر وتدبّر.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>حضور القلب والتأثر بما يقرأ.</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>البكاء عند القراءة، فإن لم يبكِ فيتباكى.</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>تحسين الصوت بالقراءة ما استطاع، بحيث لا يخرج به إلى حد التمطيط.</span></div><div class=\"li\"><span class=\"n\">٥.</span><span>التأدب مع القرآن، فلا يضحك ولا يعبث.</span></div></div><h4>ثالثًا: عند الاستماع</h4><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>الإقبال بقلب خاشع.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>التفكّر في المعاني وتدبّر الآيات.</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>الاتعاظ بما فيها من الحِكَم والمواعظ.</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>حسن الاستماع والإنصات. قال تعالى: ﴿وَإِذَا قُرِئَ الْقُرْآنُ فَاسْتَمِعُوا لَهُ وَأَنْصِتُوا لَعَلَّكُمْ تُرْحَمُونَ﴾ [الأعراف: ٢٠٤]</span></div></div>",
+      "<h3>٦. كيفية قراءة القرآن الكريم:</h3><p>لقراءة القرآن كيفية ثابتة معينة شرعها الله وأمر بها، قال تعالى: ﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾ [المزمل: ٤]</p><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>أُنزلت هذه الكيفية على النبي ﷺ، وعلّمها أصحابه، وعلّمها الصحابة التابعين، حتى وصلت إلينا.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>نُقلت بأعلى درجات النقل، وهي المشافهة: أن يقرأ الطالب على معلّم مباشرة (حضوريًا أو عبر اتصال مباشر)، لا بالاستماع لتسجيل أو مقطع.</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>ولذلك أمر النبي ﷺ بأخذ القرآن عن المتقنين، فقال: «خُذُوا الْقُرْآنَ مِنْ أَرْبَعَةٍ: مِنْ عَبْدِ اللَّهِ بْنِ مَسْعُودٍ، وَسَالِمٍ، وَمُعَاذٍ، وَأُبَيِّ بْنِ كَعْبٍ» (رواه البخاري)</span></div><div class=\"li\"><span class=\"n\">٤.</span><span>وهذه الكيفية هي ما نسميه <b>التجويد</b>: أي كيفية قراءة القرآن كما نُقلت عن النبي ﷺ.</span></div></div>",
+      "<h3>٧. أركان القراءة الصحيحة:</h3><p>لما انتشر الإسلام وكثرت القراءات، وضع العلماء ابتداءً من القرن الثالث والرابع الهجريين ضوابط لمعرفة القراءة الصحيحة، وهي ثلاثة أركان:</p><h4>الركن الأول: موافقة وجه من وجوه اللغة العربية</h4><p>نزل القرآن بلسان العرب، قال تعالى: ﴿إِنَّا أَنْزَلْنَاهُ قُرْآنًا عَرَبِيًّا لَعَلَّكُمْ تَعْقِلُونَ﴾ [يوسف: ٢]</p><p>ولم تكن لهجات العرب واحدة، وكان هذا من أسباب تعدد القراءات. فيُشترط أن توافق القراءة وجهًا من وجوه العربية، ولو كان هذا الوجه أقل شهرة من غيره.</p><h4>الركن الثاني: موافقة رسم المصحف العثماني، ولو احتمالًا</h4><div class=\"ls\"><div class=\"li\"><span class=\"n\">١.</span><span>هو الرسم الذي كُتبت به المصاحف في زمن الخليفة عثمان بن عفان رضي الله عنه، حين كثر الاختلاف في القراءة، فجمع الناس على مصحف واحد، وكلّف لجنة من الصحابة بنسخه، وهم: زيد بن ثابت، وعبد الله بن الزبير، وسعيد بن العاص، وعبد الرحمن بن الحارث بن هشام رضي الله عنهم.</span></div><div class=\"li\"><span class=\"n\">٢.</span><span>ولا يجوز مخالفة هذا الرسم.</span></div><div class=\"li\"><span class=\"n\">٣.</span><span>مثال: قوله تعالى ﴿مَـٰلِكِ يَوْمِ الدِّينِ﴾ [الفاتحة: ٤]. كُتبت الكلمة في المصحف بحذف الألف (مَلِك)، فقراءة «مَلِكِ» موافقة للرسم تحقيقًا، وقراءة «مَالِكِ» موافقة له تقديرًا، لأن الألف محذوفة وتُكتب ألفًا صغيرة.</span></div></div><h4>الركن الثالث: صحة السند بالتواتر</h4><p>والتواتر: نقل جماعة عن جماعة يستحيل تواطؤهم على الكذب.</p><p class=\"note\">⚠️ ملاحظة مهمة: هذه أركان، فإذا اختل ركن منها لم تصحّ القراءة.</p>",
+      "<h3>٨. مراتب القراءة:</h3><p>مراتب القراءة مرتبطة بسرعة القراءة، وهي ثلاث:</p><p><b>١. التحقيق:</b> قراءة بتؤدة وطمأنينة، مع تدبّر المعاني ومراعاة أحكام التجويد، وتكون غالبًا في مقام التعليم. مثاله: المصحف المعلّم للشيخ المنشاوي أو الحصري. ويُنتبه فيها من التمطيط وإشباع الحركات.</p><p><b>٢. التدوير:</b> قراءة متوسطة بين الاطمئنان والسرعة، مع مراعاة أحكام التجويد. مثاله: قراءة أئمة الحرم.</p><p><b>٣. الحدر:</b> قراءة بسرعة مع المحافظة على أحكام التجويد. ومثاله: القراءة في صلاة التراويح. ويُنتبه فيها من الدمج واختلاس الحركات والحروف.</p><p>وهذه المراتب كلها جائزة، والجامع بينها: وضوح الآيات ومراعاة أحكام التجويد. أما الهَذّ (السرعة المفرطة التي تضيع معها الأحكام) فليست مرتبة من المراتب.</p>"
+  ] },
   2: { title: 'الدرس الثاني', sub: 'تاريخ علم التجويد', pages: ['tajweed/lesson2.jpg'] },
   3: { title: 'الدرس الثالث', sub: 'أقسام علم التجويد ومبادئه واللحن', pages: ['tajweed/lesson3.jpg'] },
   4: { title: 'الدرس الرابع', sub: 'الاستعاذة والبسملة', pages: ['tajweed/lesson4.jpg'] },
@@ -609,8 +633,9 @@ async function loadVideo() {
 }
 
 function lessonCard(l, idx) {
-  const multi = l.pages.length > 1;
-  return `<div class="card hidden" id="c_lesson"><div class="book" id="book"><img id="bookImg" src="${l.pages[idx]}" alt="" data-act="zoom">${multi ? '<button class="nav r" data-act="prev" type="button">›</button><button class="nav l" data-act="next" type="button">‹</button>' : ''}</div>${multi ? `<div class="dots">${l.pages.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>`;
+  if (!l.sheets) return `<div class="card hidden" id="c_lesson"><div class="book"><img src="${l.pages[idx]}" alt="" data-act="zoom"></div></div>`;
+  const n = l.sheets.length;
+  return `<div class="card hidden" id="c_lesson"><div class="book sheets" id="book"><div class="sheet"><div class="sh"><span>${l.title}:</span><b>${l.sub}</b></div><div class="rule"></div><div class="sb">${l.sheets[idx]}</div></div></div><div class="pgbar"><button class="nav" data-act="prev" type="button" aria-label="السابق">›</button><span>${toAr(idx + 1)} من ${toAr(n)}</span><button class="nav" data-act="next" type="button" aria-label="التالي">‹</button></div></div>`;
 }
 
 function itemHtml(it, num, ro) {
@@ -751,6 +776,13 @@ function renderWeek() {
 }
 
 /* ============ تفاعلات الصفحة ============ */
+// تقليب صفحات الملخص (بعد التقليب نرجع لأول الصفحة الجديدة)
+function flipPage(step) {
+  const n = LESSONS[S.week].sheets.length;
+  S.page = ((S.page || 0) + step + n) % n;
+  renderWeek();
+  $('c_lesson').scrollIntoView({ block: 'start' });
+}
 function scheduleSave() {
   clearTimeout(S.saveT);
   S.saveT = setTimeout(async () => {
@@ -1023,9 +1055,7 @@ $('weekBody').addEventListener('click', e => {
   else if (act === 'pick') { S.answers[t.dataset.q] = t.dataset.v; scheduleSave(); renderWeek(); }
   else if (act === 'zoom') openZoom(t.src);
   else if (act === 'prev' || act === 'next') {
-    const n = LESSONS[S.week].pages.length;
-    S.page = ((S.page || 0) + (act === 'next' ? 1 : n - 1)) % n;
-    renderWeek();
+    flipPage(act === 'next' ? 1 : -1);
   }
   else if (act === 'edit') { S.editing = true; S.answers = clone(S.wk.sub.final); renderWeek(); }
   else if (act === 'submit') { const miss = missingItems(); if (miss.length) { hwMsg('لم يتم حل:\n' + miss.join('\n')); const m = $('hwMsg'); if (m) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } (subStatus() === 'submitted' ? askConfirm('تسليم التعديل؟', submitHw, 'هذا التعديل الأخير، ولا يمكنك تعديل إجاباتك بعد ذلك.') : askConfirm('تسليم الواجب؟', submitHw)); }
@@ -1046,10 +1076,8 @@ $('weekBody').addEventListener('touchstart', e => { tx = e.target.closest('#book
 $('weekBody').addEventListener('touchend', e => {
   if (tx === null) return;
   const dx = e.changedTouches[0].clientX - tx; tx = null;
-  const n = LESSONS[S.week].pages.length;
-  if (n < 2 || Math.abs(dx) < 50) return;
-  S.page = ((S.page || 0) + (dx < 0 ? 1 : n - 1)) % n;
-  renderWeek();
+  if (!LESSONS[S.week].sheets || Math.abs(dx) < 50) return;
+  flipPage(dx < 0 ? 1 : -1);
 }, { passive: true });
 $('tabs').addEventListener('click', async e => {
   const t = e.target.closest('[data-act=tab]');
