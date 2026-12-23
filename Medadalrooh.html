@@ -2925,21 +2925,28 @@ function tjRepDefaultWeek() {
   const days = Math.floor((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(y, m - 1, d)) / 86400000);
   return Math.min(5, Math.max(1, Math.floor((days - 1) / 7) + 1));
 }
+// الواجب مفتوح للتعديل لين الاثنين ٧ مساءً بتوقيت مكة (١٦:٠٠ بالتوقيت العالمي)
+function tjRepHwOpen(wk) {
+  const st = tjStartFor((tjStudents[0] && tjStudents[0].level) || TJ_LEVELS[0]);
+  if (!st) return false;
+  const [y, m, d] = st.split('-').map(Number);
+  return Date.now() < Date.UTC(y, m - 1, d + 7 * (wk - 1) + 6, 16);
+}
 function tjRepSetWeek(n) { TJ_REP_WEEK = n; TJ_REP_SUBS = {}; TJ_REP_OK = false; tjRepRender(); tjRepLoad(); }
 async function tjRepLoad() {
   const wk = tjRepWeek();
   try {
-    const { data, error } = await supabaseClient.from('tajweed_submissions').select('code,status,edit_used,edited_at,graded_at,graded').eq('week', wk);
+    const { data, error } = await supabaseClient.from('tajweed_submissions').select('code,status,edited_at,graded_at,graded').eq('week', wk);
     if (error || wk !== tjRepWeek()) return;
     TJ_REP_SUBS = {}; (data || []).forEach(x => { TJ_REP_SUBS[x.code] = x; });
     TJ_REP_OK = true;
   } catch (e) { return; }
   if (tajweedView === 'home') tjRepRender();
 }
-// done: سلّمت واعتُمد رصدها | wait: ما سلّمت أو رصدتيها وطلبتي تعديل ولسه | review: سلّمت وما رصدتيها بعد (تنبيه فقط)
+// done: سلّمت واعتُمد رصدها | wait: ما سلّمت، أو فيها ملاحظات والواجب لسه مفتوح للتعديل | review: سلّمت وما رصدتيها بعد (تنبيه فقط)
 function tjRepGroups() {
   tjLoadCodes();
-  const done = [], wait = [], review = [];
+  const done = [], wait = [], review = [], wk = tjRepWeek();
   tjStudents.forEach(s => {
     const code = tjCodes.map[s.id] && tjCodes.map[s.id].code;
     if (!code) return;
@@ -2949,7 +2956,7 @@ function tjRepGroups() {
     const graded = sub.graded_at && (!sub.edited_at || sub.graded_at >= sub.edited_at);
     if (!graded) { review.push(name); return; }
     const marks = (sub.graded && sub.graded.marks) || {};
-    (!sub.edit_used && Object.values(marks).some(v => v !== 'ok') ? wait : done).push(name);
+    (tjRepHwOpen(wk) && Object.values(marks).some(v => v !== 'ok') ? wait : done).push(name);
   });
   const ar = (a, b) => a.localeCompare(b, 'ar');
   return { done: done.sort(ar), wait: wait.sort(ar), review: review.sort(ar) };
@@ -12608,7 +12615,7 @@ async function tjfLoadRemote() {
   const wk = TJF_WEEK;
   try {
     const [a, b, o, k, vn] = await Promise.all([
-      supabaseClient.from('tajweed_submissions').select('code,status,final,edit_used,edited_at,graded,graded_at').eq('week', wk),
+      supabaseClient.from('tajweed_submissions').select('code,status,final,edited_at,graded,graded_at').eq('week', wk),
       supabaseClient.from('tajweed_recordings').select('code,slot,duration').eq('week', wk).eq('state', 'final'),
       supabaseClient.from('tajweed_hw_open').select('week'),
       supabaseClient.from('tajweed_answer_key').select('week,item,ans'),

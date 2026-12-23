@@ -383,7 +383,7 @@ function canEdit() {
   if (S.preview) return true;
   if (hwState() !== 'active') return false;
   const st = subStatus();
-  if (st === 'submitted') return S.editing && !S.wk.sub.edit_used;
+  if (st === 'submitted') return S.editing;
   return true;
 }
 
@@ -695,7 +695,7 @@ function homeworkCard() {
   });
   if (st === 'active') {
     if (sub !== 'submitted') h += '<button type="button" class="btn" data-act="submit">تسليم الواجب</button>';
-    else if (!S.wk.sub.edit_used && !S.editing) h += '<button type="button" class="btn" data-act="edit">تعديل الإجابات</button>';
+    else if (!S.editing) h += '<button type="button" class="btn" data-act="edit">تعديل الإجابات</button>';
     else if (S.editing) h += '<button type="button" class="btn" data-act="submit">تسليم التعديل</button>';
   }
   h += `<div class="msg" id="hwMsg">${S.note || ''}</div></div>`;
@@ -754,14 +754,18 @@ function dayLabel(iso) {
   HIJRI.formatToParts(d).forEach(p => { h[p.type] = p.value; });
   return DAYS[d.getUTCDay()] + ' ' + toAr(h.day) + ' ' + h.month + ' ' + toAr(h.year) + 'هـ';
 }
-// بطاقة «المطلوب»: تظهر وقت الواجب مفتوح ولسه ما انسلّم، وآخر موعد هو يوم الاثنين اللي قبل قفل الواجب
+// بطاقة «المطلوب»: تظهر وقت الواجب مفتوح ولسه ما انسلّم. القفل الاثنين ٧ مساءً بتوقيت مكة، ومن قبله بـ٢٤ ساعة العدّ بالساعات
+const plural = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n <= 10 ? toAr(n) + ' ' + few : toAr(n) + ' ' + many;
+function leftChip(ms) {
+  if (ms <= 3600000) return 'باقي ' + plural(Math.max(1, Math.ceil(ms / 60000)), 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
+  if (ms <= 86400000) return 'باقي ' + plural(Math.ceil(ms / 3600000), 'ساعة', 'ساعتان', 'ساعات', 'ساعة');
+  const d = Math.floor(ms / 86400000);
+  return 'باقي ' + plural(d, 'يوم', 'يومان', 'أيام', 'يوم');
+}
 function nowCard() {
   if (hwRaw() !== 'active' || subStatus() === 'submitted') return '';
-  const lastIso = isoAdd(S.wk.window.week_start, 6);
-  const left = Math.round((new Date(lastIso + 'T00:00:00Z') - new Date(S.wk.today + 'T00:00:00Z')) / 86400000);
-  const when = dayLabel(lastIso);
-  const chip = left <= 0 ? 'آخر يوم' : left === 1 ? 'باقي يوم' : left === 2 ? 'باقي يومان' : 'باقي ' + toAr(left) + ' أيام';
-  return `<div class="now"><div class="nowT"><b>المطلوب: واجب الأسبوع ${ORD[S.week - 1]}</b><span>آخر موعد للتسليم: ${when}</span></div><div class="nowC">${chip}</div></div>`;
+  const when = dayLabel(isoAdd(S.wk.window.week_start, 6)) + ' الساعة ٧ مساءً';
+  return `<div class="now"><div class="nowT"><b>المطلوب: واجب الأسبوع ${ORD[S.week - 1]}</b><span>آخر موعد للتسليم: ${when}</span></div><div class="nowC">${leftChip(Date.parse(S.wk.window.hw_close) - nowMs())}</div></div>`;
 }
 
 function renderWeek() {
@@ -773,6 +777,7 @@ function renderWeek() {
   const l = LESSONS[S.week];
   // الواجب المقفول يختفي، إلا لو عند الطالبة إجابات محفوظة فتشوفها للقراءة فقط
   const locked = hwState() === 'locked' && !hasAnswers();
+  S.hwSeen = hwState();
   // نحفظ الزر اللي عليه التركيز عشان قارئ الشاشة ما يرجع لأول الصفحة بعد كل إعادة رسم
   const fa = document.activeElement, fk = fa && body.contains(fa) && fa.dataset.act ? ['act', 'id', 'q', 'v', 'slot'].filter(k => fa.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(fa.dataset[k])}"]`).join('') : '';
   const ov = body.querySelector('video.vid');
@@ -1040,7 +1045,7 @@ function openZoom(src) {
 /* تحديث البيانات تلقائيًا: فتح الواجب، الدرجات، الملاحظات */
 function stateSig() {
   const w = S.wk || {}, p = S.payload || {};
-  return JSON.stringify([p.start, p.grades, p.level, p.name, w.window, w.sub && w.sub.status, w.sub && w.sub.edit_used, w.feedback, w.recs, w.meet, w.today, S.wk ? hwState() : '']);
+  return JSON.stringify([p.start, p.grades, p.level, p.name, w.window, w.sub && w.sub.status, w.feedback, w.recs, w.meet, w.today, S.wk ? hwState() : '']);
 }
 async function refreshState() {
   if (!S.code || S.busy || document.hidden || S.rec || S.up !== null || S.tnote) return;
@@ -1058,6 +1063,14 @@ async function refreshState() {
   finally { S.busy = false; }
 }
 setInterval(refreshState, 60000);
+// عدّاد الواجب: نحدّث بطاقة «المطلوب» كل نصف دقيقة، ونعيد الرسم لو انفتح الواجب أو انقفل (إلا وقت الكتابة أو التسجيل)
+setInterval(() => {
+  if (!S.wk || document.hidden || $('portal').classList.contains('hidden')) return;
+  const typing = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
+  if (hwState() !== S.hwSeen && !S.rec && S.up === null && !typing) { renderAll(); return; }
+  const el = document.querySelector('#weekBody .now'), h = nowCard();
+  if (el && h) el.outerHTML = h; else if (el) el.remove();
+}, 30000);
 // رجع النت: نرسل الإجابات اللي ما انحفظت
 window.addEventListener('online', () => { if (S.wk && !S.preview && bakGet()) scheduleSave(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); checkNewVersion(); });
@@ -1099,7 +1112,7 @@ $('weekBody').addEventListener('click', e => {
     flipPage(act === 'next' ? 1 : -1);
   }
   else if (act === 'edit') { S.editing = true; S.answers = clone(S.wk.sub.final); renderWeek(); }
-  else if (act === 'submit') { const miss = missingItems(); if (miss.length) { hwMsg('لم يتم حل:\n' + miss.join('\n')); const m = $('hwMsg'); if (m) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } (subStatus() === 'submitted' ? askConfirm('تسليم التعديل؟', submitHw, 'هذا التعديل الأخير، ولا يمكنك تعديل إجاباتك بعد ذلك.') : askConfirm('تسليم الواجب؟', submitHw)); }
+  else if (act === 'submit') { const miss = missingItems(); if (miss.length) { hwMsg('لم يتم حل:\n' + miss.join('\n')); const m = $('hwMsg'); if (m) m.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } (subStatus() === 'submitted' ? askConfirm('تسليم التعديل؟', submitHw) : askConfirm('تسليم الواجب؟', submitHw)); }
   else if (act === 'play') playClip(+t.dataset.slot, t);
   else if (act === 'tnote') playTNote(t.dataset.item, t);
   else if (act === 'mic') startMic(+t.dataset.slot);
