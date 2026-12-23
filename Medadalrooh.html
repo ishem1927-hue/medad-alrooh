@@ -5245,29 +5245,16 @@ function openAlertsPanel() {
   showInfoModal(`🔔 تنبيهات الأسبوع ${weekLabel} — ${dayLabel}`, `<div style="max-height:55vh;overflow-y:auto;text-align:right;">${body}</div>`);
 }
 
-function buildExpandedWeeklyAlertsHTML() {
-  let html = '';
-  let hasAny = false;
+// كل مجموعات التنبيهات الموسّعة (الأسبوعية ثم الحلقة المباشرة) — مصدر واحد للعرضين: حسب اليوم وحسب الطالبة
+function collectExpandedAlerts() {
+  const groups = [];
   WEEK_NAMES.forEach((weekName, w) => {
     ATTEND_DAYS.forEach((day, d) => {
       if (!['sw', 'thu'].includes(day.type)) return;
       const list = alertListFor(w, d);
-      if (!list.length) return;
-      hasAny = true;
-      list.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
-      html += `<div style="font-weight:800;color:var(--wine);font-size:0.85rem;margin:0.7rem 0 0.3rem;">📅 الأسبوع ${weekName} — ${day.label}</div>`;
-      html += list.map(a => `<div style="display:flex;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;">
-        <span style="font-weight:700;color:var(--ink);">${firstTwoWords(a.studentName)}</span>
-        <span style="color:var(--wine);">${ALERT_LABELS[a.kind] || a.kind}</span>
-      </div>`).join('');
+      if (list.length) groups.push({ live: false, label: `الأسبوع ${weekName} — ${day.label}`, list });
     });
   });
-  if (!hasAny) html = '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات ✅</div>';
-  return html;
-}
-function buildExpandedLiveAlertsHTML() {
-  let html = '';
-  let hasAny = false;
   const weekLabels = WEEK_NAMES.concat(['الحلقة الختامية']);
   weekLabels.forEach((weekName, w) => {
     const isClosingRow = (w === weekLabels.length - 1);
@@ -5275,33 +5262,64 @@ function buildExpandedLiveAlertsHTML() {
     for (let h = 1; h <= HALQA_COUNT; h++) {
       const pCount = getHalqaPeriodsCount(String(h));
       for (let p = 1; p <= pCount; p++) {
-        const dayKey = liveKeyFor(h, p, isClosingRow);
-        const list = alertListFor(weekIdx, dayKey);
-        if (!list.length) continue;
-        hasAny = true;
-        list.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
-        const label = `${weekName} — ${getHalqaLabel(String(h))} — الفترة ${toAr(p)}`;
-        html += `<div style="font-weight:800;color:var(--wine);font-size:0.85rem;margin:0.7rem 0 0.3rem;">📅 ${label}</div>`;
-        html += list.map(a => `<div style="display:flex;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;">
-          <span style="font-weight:700;color:var(--ink);">${firstTwoWords(a.studentName)}</span>
-          <span style="color:var(--wine);">${ALERT_LABELS[a.kind] || a.kind}</span>
-        </div>`).join('');
+        const list = alertListFor(weekIdx, liveKeyFor(h, p, isClosingRow));
+        if (list.length) groups.push({ live: true, label: `${weekName} — ${getHalqaLabel(String(h))} — الفترة ${toAr(p)}`, list });
       }
     }
   });
-  if (!hasAny) html = '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات ✅</div>';
-  return html;
+  return groups;
 }
-function openExpandedAlertsPanel() {
-  const weeklyHTML = buildExpandedWeeklyAlertsHTML();
-  const liveHTML = buildExpandedLiveAlertsHTML();
-  const body = `
-    <div style="max-height:65vh;overflow-y:auto;text-align:right;">
-      <div style="font-weight:900;color:var(--wine);font-size:0.9rem;margin-bottom:0.4rem;">📆 المتابعة الأسبوعية</div>
-      ${weeklyHTML}
+
+const ALERT_HEAD_STYLE = 'font-weight:800;color:var(--wine);font-size:0.85rem;margin:0.7rem 0 0.3rem;';
+const ALERT_ROW_STYLE = 'display:flex;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;';
+const EMPTY_ALERTS_HTML = '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات ✅</div>';
+
+function alertRowHTML(nameHTML, kind) {
+  return `<div style="${ALERT_ROW_STYLE}"><span style="font-weight:700;color:var(--ink);">${nameHTML}</span><span style="color:var(--wine);">${ALERT_LABELS[kind] || kind}</span></div>`;
+}
+
+function buildAlertsByDayHTML(groups) {
+  const section = (live) => {
+    const items = groups.filter(g => g.live === live);
+    if (!items.length) return EMPTY_ALERTS_HTML;
+    return items.map(g => {
+      g.list.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
+      return `<div style="${ALERT_HEAD_STYLE}">📅 ${g.label}</div>` + g.list.map(a => alertRowHTML(firstTwoWords(a.studentName), a.kind)).join('');
+    }).join('');
+  };
+  return `<div style="font-weight:900;color:var(--wine);font-size:0.9rem;margin-bottom:0.4rem;">📆 المتابعة الأسبوعية</div>
+      ${section(false)}
       <div style="border-top:1px dashed var(--border);margin:1.1rem 0;"></div>
       <div style="font-weight:900;color:var(--wine);font-size:0.9rem;margin-bottom:0.4rem;">📱 الحلقة المباشرة</div>
-      ${liveHTML}
+      ${section(true)}`;
+}
+
+function buildAlertsByStudentHTML(groups) {
+  const byStudent = {};
+  groups.forEach(g => g.list.forEach(a => {
+    (byStudent[a.studentName] = byStudent[a.studentName] || []).push({ label: g.label, kind: a.kind });
+  }));
+  const names = Object.keys(byStudent).sort((a, b) => a.localeCompare(b, 'ar'));
+  if (!names.length) return EMPTY_ALERTS_HTML;
+  return names.map(name => `<div style="${ALERT_HEAD_STYLE}">${firstTwoWords(name)} <span style="font-weight:500;color:var(--muted);">(${toAr(byStudent[name].length)})</span></div>`
+    + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.label}</span><span style="color:var(--wine);">${ALERT_LABELS[x.kind] || x.kind}</span></div>`).join('')).join('');
+}
+
+let expandedAlertsMode = 'day';
+function setExpandedAlertsMode(mode) {
+  expandedAlertsMode = mode;
+  openExpandedAlertsPanel();
+}
+function openExpandedAlertsPanel() {
+  const groups = collectExpandedAlerts();
+  const tabStyle = (m) => `flex:1;padding:0.45rem;border:none;border-radius:8px;font-family:inherit;font-size:0.82rem;font-weight:700;cursor:pointer;${expandedAlertsMode === m ? 'background:var(--wine);color:#fff;' : 'background:transparent;color:var(--ink);'}`;
+  const body = `
+    <div style="display:flex;gap:4px;background:var(--border);border-radius:10px;padding:3px;margin-bottom:0.7rem;">
+      <button style="${tabStyle('day')}" onclick="setExpandedAlertsMode('day')">حسب اليوم</button>
+      <button style="${tabStyle('student')}" onclick="setExpandedAlertsMode('student')">حسب الطالبة</button>
+    </div>
+    <div style="max-height:60vh;overflow-y:auto;text-align:right;">
+      ${expandedAlertsMode === 'student' ? buildAlertsByStudentHTML(groups) : buildAlertsByDayHTML(groups)}
     </div>`;
   showInfoModal('🛎️ التنبيهات الموسّعة', body);
 }
