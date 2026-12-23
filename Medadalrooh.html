@@ -2270,6 +2270,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
 <div class="modal-overlay" id="eventOutModal" onclick="if(event.target===this)closeEventOutModal()">
   <div class="modal-card" style="max-width:360px;text-align:right;">
     <div class="modal-title" id="eventOutTitle">سبب الانسحاب من المسابقة</div>
+    <button class="copy-btn" style="width:100%;text-align:right;margin-bottom:0.6rem;" onclick="cancelEventAdd()">↩️ ما شاركت أصلًا (إضافة بالغلط)</button>
     <div id="eventOutChips" style="display:flex;flex-direction:column;gap:0.4rem;margin-bottom:0.6rem;"></div>
     <textarea id="eventOutReason" rows="2" placeholder="أو اكتبي سبب ثاني" style="width:100%;box-sizing:border-box;font-family:'Cairo';font-size:0.85rem;padding:0.5rem;border:1px solid var(--border);border-radius:10px;resize:none;margin-bottom:0.6rem;"></textarea>
     <div style="display:flex;gap:0.5rem;margin-bottom:0.8rem;">
@@ -7399,6 +7400,14 @@ function closeEventOutModal() {
   document.getElementById('eventOutModal').classList.remove('open');
   _eventOutId = null;
   renderEventScreenIfOpen();
+}
+// تراجع عن إضافة بالغلط: ترجع الطالبة "غير مشاركة" بدون سبب وبدون سجل انسحاب
+function cancelEventAdd() {
+  eventParticipants[_eventOutId] = false;
+  saveEventParticipants();
+  updateEventBadge();
+  closeEventOutModal();
+  renderCurriculumTab();
 }
 function confirmEventOut() {
   const text = document.getElementById('eventOutReason').value.trim();
