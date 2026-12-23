@@ -188,6 +188,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   #tajweed .tjf-grade { width: 4.2rem; padding: 0.3rem; border: 1px solid #D6BEC8; border-radius: 10px; background: #F8F9F6; font-family: inherit; text-align: center; color: #3E2A3D; }
   #tajweed .tjf-ans { border-top: 1px dashed #D6BEC8; margin-top: 0.4rem; padding-top: 0.5rem; }
   #tajweed .tjf-q { font-size: 0.82rem; font-weight: 800; line-height: 1.8; color: #3E2A3D; margin-top: 0.3rem; }
+  #tajweed .tjf-vn #tjfVT.red { color: #c0392b; font-weight: 700; }
   #tajweed .tjf-vn { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.5rem; font-size: 0.82rem; }
   #tajweed .tjf-vb { margin-bottom: 0.5rem; }
   #tajweed .tjf-key { background: #F4ECF0; border: 1px solid #D6BEC8; border-radius: 10px; padding: 0.4rem 0.6rem; margin: 0.2rem 0 0.4rem; font-size: 0.82rem; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
@@ -12777,7 +12778,7 @@ async function tjfPlay(code, slot, btn) {
 }
 
 // ملاحظة صوتية للمعلمة على مقطع الطالبة (أقصى مدة دقيقتان)
-const TJF_VOICE_MAX = 120, TJF_VOICE_MIN = 3;
+const TJF_VOICE_MAX = 300, TJF_VOICE_MIN = 3, TJF_VOICE_WARN = 15;
 async function tjfVoiceStart(code, item) {
   if (tjfVoiceRec) return;
   tjfStopAudio();
@@ -12799,7 +12800,10 @@ async function tjfVoiceStart(code, item) {
     const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(new Blob(chunks, { type })); });
     const { error } = await supabaseClient.from('tajweed_teacher_notes').upsert({ code, week: rec.week, item, mime: type, duration: Math.round(dur), data: url.slice(url.indexOf(',') + 1) });
     if (error) showToast('⚠️ تعذّر حفظ الملاحظة الصوتية، حاولي مرة ثانية');
-    else if (rec.week === TJF_WEEK) { (tjfVoice[code] = tjfVoice[code] || {})[item] = Math.round(dur); }
+    else {
+      if (rec.week === TJF_WEEK) (tjfVoice[code] = tjfVoice[code] || {})[item] = Math.round(dur);
+      if (rec.auto) showToast('وصلتي الحد الأقصى (٥ دقايق)، تم حفظ الملاحظة');
+    }
     if (tajweedView === 'follow') tjfRender();
   }, 120);
   tjfVoiceRec = rec;
@@ -12807,8 +12811,8 @@ async function tjfVoiceStart(code, item) {
   tjfRender();
   rec.timer = setInterval(() => {
     const t = (Date.now() - rec.t0) / 1000;
-    const el = document.getElementById('tjfVT'); if (el) el.textContent = Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-    if (t >= TJF_VOICE_MAX && mr.state !== 'inactive') mr.stop();
+    const el = document.getElementById('tjfVT'); if (el) { el.textContent = Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); el.classList.toggle('red', t >= TJF_VOICE_MAX - TJF_VOICE_WARN); }
+    if (t >= TJF_VOICE_MAX && mr.state !== 'inactive') { rec.auto = true; mr.stop(); }
   }, 250);
 }
 function tjfVoiceStop() { if (tjfVoiceRec && tjfVoiceRec.mr.state !== 'inactive') tjfVoiceRec.mr.stop(); }
