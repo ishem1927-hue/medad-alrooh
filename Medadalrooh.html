@@ -164,8 +164,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tj-wkrow { display: flex; gap: 0.25rem; margin-bottom: 0.8rem; }
   .tj-wkrow button { flex: 1; min-width: 0; padding: 0.25rem 0; border: 1px solid #D6BEC8; background: #F8F9F6; border-radius: 9px; font-family: inherit; font-size: 0.7rem; color: #8E7584; cursor: pointer; white-space: nowrap; }
   .tj-wkrow button.on { background: #EEE0E6; border-color: #D6BEC8; color: #3E2A3D; font-weight: 800; }
-  .tjr-alert { background: #FDE8CC; color: #B5651D; border-radius: 10px; padding: 0.4rem 0.65rem; font-size: 0.75rem; font-weight: 700; margin-bottom: 0.6rem; }
-  .tjr-sec { font-weight: 800; font-size: 0.8rem; color: #3E2A3D; margin: 0.6rem 0 0.35rem; }
+  .tjr-sec { display: block; width: fit-content; font-weight: 800; font-size: 0.8rem; border-radius: 10px; padding: 0.3rem 0.7rem; margin: 0.7rem 0 0.35rem; }
+  .tjr-sec.green { background: #E1F0DC; color: #3F7A34; }
+  .tjr-sec.orange { background: #FDE8CC; color: #B5651D; }
+  .tjr-sec.red { background: #F8DAD5; color: #B3402F; }
   .tjr-row { display: flex; gap: 0.4rem; font-size: 0.8rem; color: var(--ink); padding: 0.15rem 0; }
   .tjr-row span:first-child { color: #8E7584; min-width: 1.3rem; }
   #tajweed .tjf-wk.on { background: #EEE0E6; border-color: #D6BEC8; color: #3E2A3D; font-weight: 800; }
@@ -2943,7 +2945,7 @@ async function tjRepLoad() {
   } catch (e) { return; }
   if (tajweedView === 'home') tjRepRender();
 }
-// done: سلّمت واعتُمد رصدها | wait: ما سلّمت، أو فيها ملاحظات والواجب لسه مفتوح للتعديل | review: سلّمت وما رصدتيها بعد (تنبيه فقط)
+// done: سلّمت وانرصدت درجتها | wait: ما سلّمت، أو فيها ملاحظات والواجب لسه مفتوح للتعديل | review: سلّمت وما رصدتيها بعد (ما تنسخ للواتساب)
 function tjRepGroups() {
   tjLoadCodes();
   const done = [], wait = [], review = [], wk = tjRepWeek();
@@ -2961,9 +2963,9 @@ function tjRepGroups() {
   const ar = (a, b) => a.localeCompare(b, 'ar');
   return { done: done.sort(ar), wait: wait.sort(ar), review: review.sort(ar) };
 }
-function tjRepList(title, names) {
+function tjRepList(title, names, cls) {
   if (!names.length) return '';
-  return `<div class="tjr-sec">${title}</div>` + names.map((n, i) => `<div class="tjr-row"><span>${toAr(i + 1)}.</span><span>${tjEsc(n)}</span></div>`).join('');
+  return `<div class="tjr-sec ${cls}">${title}</div>` + names.map((n, i) => `<div class="tjr-row"><span>${toAr(i + 1)}.</span><span>${tjEsc(n)}</span></div>`).join('');
 }
 function tjRepRender() {
   const el = document.getElementById('tjRepCard');
@@ -2973,8 +2975,7 @@ function tjRepRender() {
   h += '<div class="tj-wkrow">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjRepSetWeek(${i + 1})">${l}</button>`).join('') + '</div>';
   if (TJ_REP_OK) {
     const g = tjRepGroups();
-    if (g.review.length) h += `<div class="tjr-alert">🔔 لم تُرصد بعد (${toAr(g.review.length)}): ${g.review.map(tjEsc).join('، ')}</div>`;
-    h += tjRepList('✅ تم التسليم والاعتماد', g.done) + tjRepList('⚠️ بانتظار التسليم أو التعديل', g.wait);
+    h += tjRepList('✅ تم رصد الدرجة', g.done, 'green') + tjRepList('تم التسليم ولم تُرصد درجة', g.review, 'orange') + tjRepList('⚠️ بانتظار التسليم أو التعديل', g.wait, 'red');
   }
   el.innerHTML = h;
 }
@@ -2982,7 +2983,7 @@ function tjRepCopy() {
   if (!TJ_REP_OK) return;
   const g = tjRepGroups();
   const sec = (t, a) => a.length ? `*${t}*\n` + a.map((n, i) => `${toAr(i + 1)}. ${n}`).join('\n') : '';
-  const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [sec('✅ تم التسليم والاعتماد', g.done), sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
+  const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [sec('✅ تم رصد الدرجة', g.done), sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => showToast('✅ تم نسخ التقرير')).catch(() => { prompt('انسخي التقرير:', text); });
   } else {
