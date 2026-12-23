@@ -12759,12 +12759,17 @@ function tjfSetAtt(id, k) {
 }
 function tjfTogglePart(id) { const r = tjfRow(id); r.part = r.part ? 0 : 1; tjfSave(); tjfRender(); }
 function tjfToggle(id) { tjfOpenId = tjfOpenId === id ? null : id; tjfRender(); }
+// يوقف أي صوت شغّال في شاشة المتابعة (مقطع طالبة أو ملاحظة صوتية) ويشيل مشغّله
+function tjfStopAudio() {
+  document.querySelectorAll('#tjPanel_follow audio').forEach(a => { a.pause(); a.remove(); });
+}
 async function tjfPlay(code, slot, btn) {
   btn.disabled = true;
   const { data, error } = await supabaseClient.from('tajweed_recordings').select('mime,data').eq('code', code).eq('week', TJF_WEEK).eq('slot', slot).single();
   btn.disabled = false;
   const box = document.getElementById('tjfA_' + code + '_' + slot);
   if (error || !data || !box) return;
+  tjfStopAudio();
   const a = document.createElement('audio');
   a.controls = true; a.autoplay = true;
   a.src = 'data:' + data.mime + ';base64,' + data.data;
@@ -12772,9 +12777,10 @@ async function tjfPlay(code, slot, btn) {
 }
 
 // ملاحظة صوتية للمعلمة على مقطع الطالبة (أقصى مدة دقيقتان)
-const TJF_VOICE_MAX = 120;
+const TJF_VOICE_MAX = 120, TJF_VOICE_MIN = 3;
 async function tjfVoiceStart(code, item) {
   if (tjfVoiceRec) return;
+  tjfStopAudio();
   if (!window.MediaRecorder || !navigator.mediaDevices) { showToast('التسجيل غير متاح على هذا الجهاز'); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
@@ -12789,6 +12795,7 @@ async function tjfVoiceStart(code, item) {
     tjfVoiceRec = null;
     const type = mr.mimeType || mt || 'audio/webm';
     const dur = Math.min((Date.now() - rec.t0) / 1000, TJF_VOICE_MAX);
+    if (dur < TJF_VOICE_MIN) { showToast('التسجيل قصير جدًا، ما انحفظ'); if (tajweedView === 'follow') tjfRender(); return; }
     const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(new Blob(chunks, { type })); });
     const { error } = await supabaseClient.from('tajweed_teacher_notes').upsert({ code, week: rec.week, item, mime: type, duration: Math.round(dur), data: url.slice(url.indexOf(',') + 1) });
     if (error) showToast('⚠️ تعذّر حفظ الملاحظة الصوتية، حاولي مرة ثانية');
@@ -12811,14 +12818,15 @@ async function tjfVoicePlay(code, item, btn) {
   btn.disabled = false;
   const box = document.getElementById('tjfV_' + code + '_' + item);
   if (error || !data || !box) return;
+  tjfStopAudio();
   const a = document.createElement('audio');
   a.controls = true; a.autoplay = true;
   a.src = 'data:' + data.mime + ';base64,' + data.data;
   box.innerHTML = ''; box.appendChild(a);
 }
 async function tjfVoiceDel(code, item, silent) {
-  const { error } = await supabaseClient.from('tajweed_teacher_notes').delete().eq('code', code).eq('week', TJF_WEEK).eq('item', item);
-  if (error) { showToast('⚠️ تعذّر الحذف، حاولي مرة ثانية'); return; }
+  const { data, error } = await supabaseClient.from('tajweed_teacher_notes').delete().eq('code', code).eq('week', TJF_WEEK).eq('item', item).select('item');
+  if (error || !data || !data.length) { showToast('⚠️ تعذّر الحذف، حاولي مرة ثانية'); return; }
   if (tjfVoice[code]) delete tjfVoice[code][item];
   if (!silent) tjfRender();
 }
