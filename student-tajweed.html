@@ -136,7 +136,7 @@
   .mk { font-size: 0.74rem; font-weight: 700; margin: -0.3rem 0 0.8rem; }
   .qn { background: #fdf1e3; border-right: 4px solid #c27a1a; border-radius: 0; padding: 0.4rem 0.7rem; margin: -0.4rem 0 0.9rem; font-size: 0.82rem; line-height: 1.9; color: #4a2c05; white-space: pre-wrap; word-break: break-word; }
   .qn b { display: block; font-size: 0.74rem; color: #7a4a0a; }
-  .vn { display: block; border: 1px solid var(--border); background: var(--cream); border-radius: 11px; padding: 0.35rem 0.8rem; margin: -0.4rem 0 0.9rem; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: var(--plum); cursor: pointer; }
+  .vn { display: block; border: 1px solid #e6b36b; background: #fff; border-radius: 10px; padding: 0.3rem 0.9rem; margin-top: 0.4rem; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: #4a2c05; cursor: pointer; }
   .mks { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
   .mks .mk { margin: 0; }
   .mk.ok { color: #3F7A34; }
@@ -653,8 +653,11 @@ function lessonCard(l, idx) {
 function itemHtml(it, num, ro) {
   const fb = S.wk.feedback;
   const mv = fb && fb.marks && fb.marks[it.id];
-  const tn = k => (fb && fb.voice && fb.voice[k] && (fb.marks[k] === 'half' || fb.marks[k] === 'bad')) ? `<button type="button" class="vn" data-act="tnote" data-item="${k}">ملاحظة صوتية 🎙️</button>` : '';
-  const qn = k => (fb && fb.notes && fb.notes[k] && (fb.marks[k] === 'half' || fb.marks[k] === 'bad')) ? `<div class="qn"><b>ملاحظة المعلمة</b>${esc(fb.notes[k])}</div>` : '';
+  const qn = k => {
+    if (!fb || !fb.marks || (fb.marks[k] !== 'half' && fb.marks[k] !== 'bad')) return '';
+    const t = fb.notes && fb.notes[k], v = fb.voice && fb.voice[k];
+    return (t || v) ? `<div class="qn"><b>ملاحظة المعلمة</b>${t ? esc(t) : ''}${v ? `<button type="button" class="vn" data-act="tnote" data-item="${k}">${TN_LABEL}</button>` : ''}</div>` : '';
+  };
   let h = `<div class="q">${it.type === 'record' ? '' : toAr(num) + '. '}${it.text}</div>`;
   if (it.audio) h += it.audio.map(a => `<div class="rec"><b>${a.label}</b><audio controls preload="none" src="${a.src}"></audio></div>`).join('');
   if (it.type === 'choice') {
@@ -664,7 +667,7 @@ function itemHtml(it, num, ro) {
   } else {
     h += it.slots.map((lb, i) => {
       const m = fb && fb.marks && fb.marks[it.id + (i + 1)];
-      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '') + qn(it.id + (i + 1)) + tn(it.id + (i + 1));
+      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '') + qn(it.id + (i + 1));
     }).join('');
   }
   if (it.type !== 'record' && mv && MARK[mv]) h += `<div class="mk ${mv}">${MARK[mv]}</div>` + qn(it.id);
@@ -887,10 +890,11 @@ function playClip(slot, btn) {
   a.play().then(() => { btn.textContent = '⏹'; }).catch(() => {});
 }
 // ملاحظة المعلمة الصوتية: تنجلب وقت الضغط وتشتغل بدون ما تنحط في الصفحة
+const TN_LABEL = 'تشغيل الملاحظة الصوتية 🎙️';
 function stopTNote() {
   if (!S.tnote) return;
   const { a, btn } = S.tnote; S.tnote = null;
-  a.pause(); btn.textContent = 'ملاحظة صوتية 🎙️';
+  a.pause(); btn.textContent = TN_LABEL;
 }
 async function playTNote(item, btn) {
   if (S.tnote) { const same = S.tnote.btn === btn; stopTNote(); if (same) return; }
