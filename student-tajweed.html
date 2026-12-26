@@ -157,8 +157,12 @@
   .fine { margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted); text-align: center; }
   .grT { font-weight: 800; font-size: 0.9rem; margin-bottom: 0.6rem; }
   .gr { display: flex; gap: 0.5rem; }
-  .gr div { flex: 1; text-align: center; background: var(--cream); border-radius: 12px; padding: 0.55rem 0.2rem; font-size: 0.76rem; color: var(--muted); font-weight: 700; }
+  .gr div { flex: 1; border: 1.5px solid transparent; text-align: center; background: var(--cream); border-radius: 12px; padding: 0.55rem 0.2rem; font-size: 0.76rem; color: var(--muted); font-weight: 700; }
   .gr b { display: block; font-size: 1.05rem; color: var(--plum); font-weight: 800; }
+  .gr .ok { background: #fbfdf8; border-color: #a9cf8c; color: #2d5a14; }
+  .gr .half { background: #fdfbe6; border-color: #d9cf5a; color: #5c5410; }
+  .gr .bad { background: #fff7f7; border-color: #e59a9a; color: #7a1f1f; }
+  .gr .ok b { color: #2d5a14; } .gr .half b { color: #5c5410; } .gr .bad b { color: #7a1f1f; }
   .now { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; padding: 0.7rem 0.8rem; border-radius: 16px; background: var(--plum); color: #fff; }
   .nowT { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
   .nowT b { font-size: clamp(0.72rem, 3.4vw, 0.9rem); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -762,8 +766,10 @@ function gradesCard() {
   const g = (S.payload.grades && S.payload.grades[S.week]) || {};
   const fb = S.wk.feedback;
   const hw = fb && fb.grade !== undefined ? fb.grade : null;
-  const v = (x, max) => (x === undefined || x === null || x === '') ? '—' : toAr(x).replace('.', '٫') + ' / ' + toAr(max);
-  return `<div class="card gcard"><div class="grT">الدرجات 📊</div><div class="gr"><div>الحضور<b>${v(g.att, 1)}</b></div><div>المشاركة<b>${v(g.part, 1)}</b></div><div>الواجب<b>${v(hw, HW_MAX)}</b></div></div></div>`;
+  const empty = x => x === undefined || x === null || x === '';
+  const v = (x, max) => empty(x) ? '—' : toAr(x).replace('.', '٫') + ' / ' + toAr(max);
+  const c = (x, max) => empty(x) || +x <= 0 ? 'bad' : +x >= max ? 'ok' : 'half';
+  return `<div class="card gcard"><div class="grT">الدرجات 📊</div><div class="gr"><div class="${c(g.att, 1)}">الحضور<b>${v(g.att, 1)}</b></div><div class="${c(g.part, 1)}">المشاركة<b>${v(g.part, 1)}</b></div><div class="${c(hw, HW_MAX)}">الواجب<b>${v(hw, HW_MAX)}</b></div></div></div>`;
 }
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
