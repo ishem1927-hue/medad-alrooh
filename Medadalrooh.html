@@ -12668,7 +12668,7 @@ function tjfStatus(sub) {
   if (!sub || sub.status !== 'submitted') return ['', 'لم تسلّم'];
   const graded = sub.graded_at && (!sub.edited_at || sub.graded_at >= sub.edited_at);
   if (graded) return ['green', 'تم الرصد ✓'];
-  return sub.edited_at ? ['orange', 'تم تعديل الإجابات'] : ['red', 'تم التسليم'];
+  return sub.graded_at ? ['orange', 'تم تعديل الإجابات'] : ['red', 'تم التسليم'];
 }
 function tjfDraftFor(code, sub) {
   const sig = (sub && sub.edited_at || '') + '|' + (sub && sub.graded_at || '');
