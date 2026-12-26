@@ -133,6 +133,18 @@
   .note { background: var(--cream); border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.8rem; margin-bottom: 0.9rem; font-size: 0.86rem; line-height: 1.9; white-space: pre-wrap; word-break: break-word; }
   .note { margin-top: 0.7rem; }
   .note b { display: block; font-size: 0.78rem; color: var(--plum); margin-bottom: 0.15rem; }
+  .ab { border: 1.5px solid; border-radius: 12px; padding: 0.5rem 0.6rem; margin-bottom: 0.9rem; }
+  .ab.ok { background: #fbfdf8; border-color: #a9cf8c; }
+  .ab.half { background: #fdfbe6; border-color: #d9cf5a; }
+  .ab.bad { background: #fff7f7; border-color: #e59a9a; }
+  .ab .ta { background: transparent; border: 0; padding: 0; margin-bottom: 0.3rem; }
+  .ab .opts { margin-bottom: 0.4rem; }
+  .ab .rec { background: transparent; border: 0; padding: 0; margin-bottom: 0.3rem; }
+  .ab + .qn, .ab + .vn { margin-top: -0.5rem; }
+  .bd { display: inline-block; font-size: 0.74rem; font-weight: 700; border-radius: 6px; padding: 1px 10px; border: 1px solid; }
+  .bd.ok { background: #e3f1dc; color: #2d5a14; border-color: #a9cf8c; }
+  .bd.half { background: #f6f0b5; color: #5c5410; border-color: #d9cf5a; }
+  .bd.bad { background: #fceeee; color: #7a1f1f; border-color: #e59a9a; }
   .mk { font-size: 0.74rem; font-weight: 700; margin: -0.3rem 0 0.8rem; }
   .qn { background: #fdf1e3; border-right: 4px solid #c27a1a; border-radius: 0; padding: 0.4rem 0.7rem; margin: -0.4rem 0 0.9rem; font-size: 0.82rem; line-height: 1.9; color: #4a2c05; white-space: pre-wrap; word-break: break-word; }
   .qn b { display: block; font-size: 0.74rem; color: #7a4a0a; }
@@ -140,7 +152,7 @@
   .mks { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
   .mks .mk { margin: 0; }
   .mk.ok { color: #3F7A34; }
-  .mk.half { color: #B5651D; }
+  .mk.half { color: #6B6100; }
   .mk.bad { color: #B3402F; }
   .fine { margin-top: 0.5rem; font-size: 0.74rem; color: var(--muted); text-align: center; }
   .grT { font-weight: 800; font-size: 0.9rem; margin-bottom: 0.6rem; }
@@ -650,6 +662,9 @@ function lessonCard(l, idx) {
   return `<div class="card hidden" id="c_lesson"><div class="book sheets" id="book"><div class="sheet"><div class="sh"><span>${l.title}:</span><b>${l.sub}</b></div><div class="rule"></div><div class="sb">${l.sheets[idx]}</div></div></div><div class="pgbar"><button class="nav" data-act="prev" type="button" aria-label="السابق">›</button><span>${toAr(idx + 1)} من ${toAr(n)}</span><button class="nav" data-act="next" type="button" aria-label="التالي">‹</button></div></div>`;
 }
 
+// مربع الإجابة يتلوّن بلون العلامة ومستطيلها تحته داخل المربع
+const MARK_SHORT = { ok: 'صحيحة', half: 'ناقصة', bad: 'خاطئة' };
+const marked = (inner, m) => MARK_SHORT[m] ? `<div class="ab ${m}">${inner}<span class="bd ${m}">${MARK_SHORT[m]}</span></div>` : inner;
 function itemHtml(it, num, ro) {
   const fb = S.wk.feedback;
   const mv = fb && fb.marks && fb.marks[it.id];
@@ -661,16 +676,16 @@ function itemHtml(it, num, ro) {
   let h = `<div class="q">${it.type === 'record' ? '' : toAr(num) + '. '}${it.text}</div>`;
   if (it.audio) h += it.audio.map(a => `<div class="rec"><b>${a.label}</b><audio controls preload="none" src="${a.src}"></audio></div>`).join('');
   if (it.type === 'choice') {
-    h += `<div class="opts">${it.opts.map(o => `<button type="button" class="o${S.answers[it.id] === o ? ' on' : ''}" data-act="pick" data-q="${it.id}" data-v="${o}" aria-pressed="${S.answers[it.id] === o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}</div>`;
+    h += marked(`<div class="opts">${it.opts.map(o => `<button type="button" class="o${S.answers[it.id] === o ? ' on' : ''}" data-act="pick" data-q="${it.id}" data-v="${o}" aria-pressed="${S.answers[it.id] === o}" ${ro ? 'disabled' : ''}>${o}</button>`).join('')}</div>`, mv);
   } else if (it.type === 'text') {
-    h += `<textarea class="ta" rows="${it.rows}" data-q="${it.id}" aria-label="${feedbackLabel(it)}" ${ro ? 'disabled' : ''}></textarea>`;
+    h += marked(`<textarea class="ta" rows="${it.rows}" data-q="${it.id}" aria-label="${feedbackLabel(it)}" ${ro ? 'disabled' : ''}></textarea>`, mv);
   } else {
     h += it.slots.map((lb, i) => {
       const m = fb && fb.marks && fb.marks[it.id + (i + 1)];
-      return slotHtml(i + 1, lb, ro) + (m && MARK[m] ? `<div class="mk ${m}">${MARK[m]}</div>` : '') + qn(it.id + (i + 1));
+      return marked(slotHtml(i + 1, lb, ro), m) + qn(it.id + (i + 1));
     }).join('');
   }
-  if (it.type !== 'record' && mv && MARK[mv]) h += `<div class="mk ${mv}">${MARK[mv]}</div>` + qn(it.id);
+  if (it.type !== 'record') h += qn(it.id);
   return h;
 }
 
