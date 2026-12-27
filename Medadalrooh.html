@@ -7090,7 +7090,7 @@ function dk(week, id) { return `g_w${week}_${id}`; }
 
 // عند تفعيل طالبة (من غير نشيطة إلى نشيطة): مسح أي بيانات خطة/مقرر قديمة عالقة
 // من دورة سابقة (نفس رقم الأسبوع + رقم الطالبة = نفس المفتاح بدون تمييز دورة)
-// يمسح: حفظ + نوع + تلاوة + تقسيم الأيام (dayPlan) + التقييم لأسابيع الطالبة الأربعة كلها (بغض النظر عن الأسبوع المفتوح بالشاشة)
+// يمسح: حفظ + نوع + تقسيم الأيام (dayPlan) + التقييم لأسابيع الطالبة الأربعة كلها (بغض النظر عن الأسبوع المفتوح بالشاشة)
 // لا يمسح: الكبرى والتعاهد (تُحسب تلقائيًا من الأرشيف، غير مرتبطة بالأسبوع)
 function clearStaleWeeklyPlan(s) {
   let changed = false;
@@ -7210,9 +7210,6 @@ function renderMissingStats() {
         const missingPlans = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(currentWeek, s.id); return !sd.hifz || !sd.hifz.trim(); })());
         cols += buildMissingStatsCol('📋 الخطط', missingPlans);
 
-        const missingTilawah = maqAllStudents.filter(s => inHalqaPeriod(s) && !isFlexPath(s) && (() => { const sd = getStudentData(currentWeek, s.id); return !(sd.tilawah && sd.tilawah.trim()); })());
-        cols += buildMissingStatsCol('📖 مقرر التلاوة', missingTilawah);
-
         if (currentWeek === 0) {
           const hasKubraHere = maqAllStudents.some(s => inHalqaPeriod(s) && !isFlexPath(s) && getKubra(s.id).hasKubra);
           if (hasKubraHere) {
@@ -7250,7 +7247,7 @@ function renderMissingStats() {
 
 function getStudentData(week, id) {
   const key = dk(week, id);
-  if (!maqData[key]) maqData[key] = { hifz: '', type: '', tilawah: '', dayPlan: ['','','',''] };
+  if (!maqData[key]) maqData[key] = { hifz: '', type: '', dayPlan: ['','','',''] };
   if (!maqData[key].dayPlan) maqData[key].dayPlan = ['','','',''];
   return maqData[key];
 }
@@ -7261,10 +7258,10 @@ function getRatingFieldName() {
   return liveClosingActive ? 'ratingClosing' : 'rating';
 }
 
-// "إعادة" يدوية (زر 🔁 فوق حقل التلاوة، من الأسبوع الثاني): تعليم الأسبوع الحالي كإعادة + نسخ خطة الحفظ الأسبوعية
+// "إعادة" يدوية (زر 🔁 فوق صندوق التسميع، من الأسبوع الثاني): تعليم الأسبوع الحالي كإعادة + نسخ خطة الحفظ الأسبوعية
 // (المقرر + تقسيم الأيام) من آخر أسبوع حقيقي (مو إعادة) قبله — لو تكررت الإعادة أسابيع متتالية، ترجع دايمًا لآخر خطة حقيقية فعلية.
 // لو عندها خطة مسجلة لهذا الأسبوع تطلع رسالة تأكيد قبل الاستبدال. الضغطة الثانية تلغي العلامة وتمسح الخطة المنسوخة.
-// العلامة نفسها (type = 'eada') تستثني تلاوة هذا الأسبوع من المراجعة التراكمية بالأسبوع اللي بعده.
+// العلامة نفسها (type = 'eada') تستثني مقرر هذا الأسبوع من المراجعة التراكمية بالأسبوع اللي بعده.
 function toggleEadaWeek(id) {
   if (currentWeek === 0) return;
   const s = maqAllStudents.find(x => x.id === id);
@@ -7548,21 +7545,21 @@ function getKubra(id) {
 function buildCumulativeReview(id, upToWeek) {
   if (upToWeek <= 0) return [];
   const firstD = maqData[dk(0, id)];
-  const firstTilawah = firstD && firstD.tilawah ? firstD.tilawah.trim() : '';
-  if (!firstTilawah) return [];
-  let lastTilawah = '';
+  const firstHifz = firstD && firstD.hifz ? firstD.hifz.trim() : '';
+  if (!firstHifz) return [];
+  let lastHifz = '';
   let lastWeekIdx = -1;
   for (let w = upToWeek - 1; w >= 0; w--) {
     const d = maqData[dk(w, id)];
-    if (d && d.tilawah && d.tilawah.trim() && d.type !== 'eada') { lastTilawah = d.tilawah.trim(); lastWeekIdx = w; break; }
+    if (d && d.hifz && d.hifz.trim() && d.type !== 'eada') { lastHifz = d.hifz.trim(); lastWeekIdx = w; break; }
   }
-  if (!lastTilawah) return [];
+  if (!lastHifz) return [];
 
   // لو المرجع كله من أسبوع وحد بس (نفس أسبوع البداية)، نعرض النص المكتوب زي ما هو بدون أي تحليل لبداية/نهاية
-  if (lastWeekIdx === 0) return [compactRangeText(firstTilawah)];
+  if (lastWeekIdx === 0) return [compactRangeText(firstHifz)];
 
-  const start = getWeek1StartPoint(firstTilawah);
-  const end = getWeek4EndPoint(lastTilawah);
+  const start = getWeek1StartPoint(firstHifz);
+  const end = getWeek4EndPoint(lastHifz);
   const startText = start.isStart ? start.surah : `${start.surah} ${toAr(start.ayah)}`;
   const endText = end.isWhole ? end.surah : `${end.surah} ${toAr(end.ayah)}`;
   return [compactRangeText(`${startText} - ${endText}`)];
@@ -7825,7 +7822,7 @@ function showCopyNotice(groups) {
 function copySatSection(halqaId, periodId, label) {
   var grp = maqAllStudents.filter(function(s){ return getStudentHalqaId(s.id) === halqaId && getStudentPeriod(s.id) === periodId; });
   if (!grp.length) { showToast('لا توجد طالبات بهذي الفترة'); return; }
-  var missAttend = [], missRating = [], missTilawah = [], diffTilawah = [];
+  var missAttend = [], missRating = [];
   var lines = ['*'+label+'*',''];
   grp.forEach(function(s, i){
     var att = getAttendVal(currentWeek, liveAttendKey(), s.name);
@@ -7844,12 +7841,6 @@ function copySatSection(halqaId, periodId, label) {
           symbol = '🌟'.repeat(parseInt(copySatRatingVal,10));
         }
       }
-      // 📖 التلاوة: ناقصة، أو مكتوبة بس تختلف عن الخطة (ما تنطبق على الختامية ولا المسار المرن)
-      if (!liveClosingActive && !isFlexPath(s)) {
-        var tl = sd.tilawah ? sd.tilawah.trim() : '';
-        if (!tl) missTilawah.push(s.name);
-        else if (sd.hifz && sd.hifz.trim() && !sameQuranPlanText(tl, sd.hifz)) diffTilawah.push(s.name);
-      }
     } else if (att === 'absent') {
       symbol = EMOJIS.absent;
     } else { // excused
@@ -7860,9 +7851,7 @@ function copySatSection(halqaId, periodId, label) {
   var txt = lines.join('\n');
   var groups = [
     { label: '☑️ ناقص تحضير', names: missAttend },
-    { label: '⭐ ناقص تقييم', names: missRating },
-    { label: '📖 ناقص مقرر التلاوة', names: missTilawah },
-    { label: '⚠️ التلاوة تختلف عن الخطة', names: diffTilawah }
+    { label: '⭐ ناقص تقييم', names: missRating }
   ].filter(function(g){ return g.names.length; });
   var onCopied = function(){ if (groups.length) showCopyNotice(groups); else showToast('تم النسخ ✅'); };
   if (navigator.clipboard) { navigator.clipboard.writeText(txt).then(onCopied).catch(function(){ prompt('',txt); }); } else { prompt('',txt); }
@@ -7929,7 +7918,7 @@ function renderSatView() {
               +'</div>';
           }
 
-          // 🔁 إعادة: زر يدوي فوق حقل التلاوة — من الأسبوع الثاني (الأسبوع الأول ما قبله أسبوع ينسخ منه)
+          // 🔁 إعادة: زر يدوي فوق صندوق التسميع — من الأسبوع الثاني (الأسبوع الأول ما قبله أسبوع ينسخ منه)
           if (!isClosing && currentWeek > 0) {
             var isEadaWeek = sd.type === 'eada';
             out += '<div class="sat-options" style="margin-bottom:0.5rem;">'
@@ -7937,26 +7926,15 @@ function renderSatView() {
               +'</div>';
           }
 
-          // 📖 تلاوة: حقل مستقل تمامًا (tilawah) يُكتب يدويًا هنا بس — الحلقات ١-٤ (مو الختامية)
-          if (!isClosing) {
-            var curSd = getStudentData(currentWeek, s.id);
-            var curTilawah = curSd && curSd.tilawah ? curSd.tilawah : '';
-            out += '<div class="maq-field-group" style="margin-bottom:0.5rem;">'
-              +'<div class="maq-field-label" style="color:var(--wine);">📖 تلاوة (الأسبوع '+toAr(currentWeek+1)+')</div>'
-              +'<textarea class="maq-field-input" rows="1" style="resize:none;line-height:1.4;" placeholder="مقرر التلاوة"'
-              +' onblur="onTilawahBlur('+s.id+', this.value)">'+curTilawah+'</textarea>'
-              +'</div>';
-          }
-
-          // 🎙️ تسميع: نفس نص "تلاوة" اللي كُتب بالأسبوع السابق (الحلقات ٢-٤)، أو بالأسبوع الحالي نفسه (الختامية)
+          // 🎙️ تسميع: مقرر الأسبوع السابق (الحلقات ٢-٤)، أو مقرر الأسبوع الحالي نفسه (الختامية)
           if (isClosing) {
             var curSd2 = getStudentData(currentWeek, s.id);
-            var curTilawah2 = curSd2 && curSd2.tilawah ? curSd2.tilawah.trim() : '';
-            if (curTilawah2) out += box('🎙️ تسميع (الأسبوع '+toAr(currentWeek+1)+')', curTilawah2);
+            var curHifz2 = curSd2 && curSd2.hifz ? curSd2.hifz.trim() : '';
+            if (curHifz2) out += box('🎙️ تسميع (الأسبوع '+toAr(currentWeek+1)+')', curHifz2);
           } else if (currentWeek > 0) {
             var prevSd = getStudentData(currentWeek - 1, s.id);
-            var prevTilawah = prevSd && prevSd.tilawah ? prevSd.tilawah.trim() : '';
-            if (prevTilawah) {
+            var prevHifz = prevSd && prevSd.hifz ? prevSd.hifz.trim() : '';
+            if (prevHifz) {
               var isExcluded = prevSd && prevSd.type === 'eada';
               out += '<div class="maq-field-group" style="margin-bottom:0.5rem;">'
                 +'<div class="maq-field-label" style="color:var(--wine);display:flex;align-items:center;gap:0.4rem;">'
@@ -7964,7 +7942,7 @@ function renderSatView() {
                   +'<span onclick="togglePrevMaqExclude('+s.id+')" title="استثناء من المراجعة التراكمية (تحتاج إعادة)" style="cursor:pointer;font-size:1.05em;'+(isExcluded?'filter:none;':'filter:grayscale(1);opacity:0.45;')+'">🔄</span>'
                   +(isExcluded ? '<span style="font-size:0.72rem;color:#c0392b;">(إعادة — مستثنى)</span>' : '')
                 +'</div>'
-                +'<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--ink);min-height:2rem;">'+prevTilawah+'</div>'
+                +'<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0.5rem 0.7rem;font-size:0.82rem;color:var(--ink);min-height:2rem;">'+prevHifz+'</div>'
                 +'</div>';
             }
           }
@@ -8219,27 +8197,11 @@ function arabicDigitsToInt(str) {
   for (const ch of str) { if (map[ch] === undefined) return NaN; n = n*10 + map[ch]; }
   return n;
 }
-// التلاوة الفاضية تتعبى من خطة نفس الأسبوع (ما نكتب فوق تلاوة مكتوبة)
-function autoFillTilawahFromHifz(sd) {
-  const h = sd.hifz ? sd.hifz.trim() : '';
-  if (h && !(sd.tilawah && sd.tilawah.trim())) sd.tilawah = h;
-}
-// مقارنة التلاوة بالخطة بدون اهتمام بالمسافات وأشكال الأرقام والفواصل
-function sameQuranPlanText(a, b) {
-  return squashForMatch2(toArabicDigits(a || '')) === squashForMatch2(toArabicDigits(b || ''));
-}
-function onTilawahBlur(id, val) {
-  const sd = getStudentData(currentWeek, id);
-  sd.tilawah = normalizeQuranText(val);
-  saveMaqData();
-}
-
 function onDailyFieldBlur(id, val) {
   const sd = getStudentData(currentWeek, id);
   const normalized = normalizeQuranText(val);
   if (currentDay === 5) {
     sd.hifz = normalized;
-    autoFillTilawahFromHifz(sd);
   } else {
     if (!sd.dayPlan) sd.dayPlan = ['','','',''];
     sd.dayPlan[currentDay - 1] = normalized;
@@ -8655,7 +8617,6 @@ function runWaPlanPasteApply() {
       return;
     }
     sd.hifz = newHifz;
-    autoFillTilawahFromHifz(sd);
     sd.dayPlan = newDays;
     if (!sd.type) sd.type = 'jadeed';
     applied.push(stu.name);
@@ -8806,7 +8767,6 @@ function resolveWaPlanPasteConflict(i, choice) {
   if (choice === 'new') {
     const sd = getStudentData(currentWeek, c.stu.id);
     sd.hifz = c.newHifz;
-    autoFillTilawahFromHifz(sd);
     sd.dayPlan = c.newDays;
     if (!sd.type) sd.type = 'jadeed';
     saveMaqData();
@@ -9462,7 +9422,7 @@ function commitWaPlanReviewCard(i) {
   const sdKeySnap = dk(currentWeek, item.stu.id);
   const prevSdSnap = maqData[sdKeySnap] ? JSON.parse(JSON.stringify(maqData[sdKeySnap])) : null;
   const prevKubraSnap = kubraSplits['k' + item.stu.id] ? kubraSplits['k' + item.stu.id].slice() : null;
-  // ملاحظة: استيراد الحلقة المباشرة يلمس بس "تقسيم الأيام" و"المراجعة الكبرى" — ما يسجل حضور، ولا مقرر (hifz)، ولا تلاوة، ولا نجوم (هذي كلها تبقى يدوية بيد المعلمة)
+  // ملاحظة: استيراد الحلقة المباشرة يلمس بس "تقسيم الأيام" و"المراجعة الكبرى" — ما يسجل حضور، ولا مقرر (hifz)، ولا نجوم (هذي كلها تبقى يدوية بيد المعلمة)
   if (item.plan) {
     // نقرأ القيم من خانات التعديل (بعد أي تصحيح سويتيه وقت المراجعة) بدل القيم الخام الملصوقة مباشرة
     const editedPlan = Object.assign({}, item.plan, {
@@ -9546,13 +9506,13 @@ function renderWaPlanApprovalLog() {
   box.innerHTML = html;
 }
 
-// تراجع حقيقي عن اعتماد بطاقة — يرجّع كل القيم القديمة فعليًا (حضور، مقرر/تلاوة، كبرى، تقييم) ويرجّع البطاقة لقائمة المراجعة
+// تراجع حقيقي عن اعتماد بطاقة — يرجّع كل القيم القديمة فعليًا (حضور، مقرر، كبرى، تقييم) ويرجّع البطاقة لقائمة المراجعة
 function undoWaPlanApproval(logId) {
   const idx = waPlanApprovalLog.findIndex(e => e.id === logId);
   if (idx === -1) return;
   const entry = waPlanApprovalLog[idx];
 
-  // استرجاع بيانات المقرر/التلاوة/التقييم لنفس الأسبوع والمجموعة
+  // استرجاع بيانات المقرر/التقييم لنفس الأسبوع والمجموعة
   const key = dk(entry.week, entry.studentId);
   if (entry.prevSd) maqData[key] = entry.prevSd; else delete maqData[key];
   saveMaqData();
@@ -10653,17 +10613,17 @@ function closeDoneModal() {
 // يرجع { text } لو انحسب، أو { reason } (بالعربي) لو ما انحسب — نفس الدالة تستخدمها التعبئة والفحص عشان ما يختلفون أبدًا
 function computeCycleHifzSummary(s) {
   const firstD = maqData[dk(0, s.id)];
-  const firstTilawah = firstD && firstD.tilawah ? firstD.tilawah.trim() : '';
-  if (!firstTilawah) return { reason: 'ما انكتب لها تلاوة بالأسبوع الأول' };
-  let lastTilawah = '', lastWeekIdx = -1;
+  const firstHifz = firstD && firstD.hifz ? firstD.hifz.trim() : '';
+  if (!firstHifz) return { reason: 'ما انكتب لها مقرر بالأسبوع الأول' };
+  let lastHifz = '', lastWeekIdx = -1;
   for (let w = 3; w >= 0; w--) {
     const d = maqData[dk(w, s.id)];
-    if (d && d.tilawah && d.tilawah.trim() && d.type !== 'eada') { lastTilawah = d.tilawah.trim(); lastWeekIdx = w; break; }
+    if (d && d.hifz && d.hifz.trim() && d.type !== 'eada') { lastHifz = d.hifz.trim(); lastWeekIdx = w; break; }
   }
-  if (!lastTilawah) return { reason: 'ما فيه تلاوة مكتوبة بأي أسبوع (أو كلها إعادة)' };
-  if (lastWeekIdx === 0) return { text: compactRangeText(firstTilawah) };
-  const start = getWeek1StartPoint(firstTilawah);
-  const end = getWeek4EndPoint(lastTilawah);
+  if (!lastHifz) return { reason: 'ما فيه مقرر مكتوب بأي أسبوع (أو كلها إعادة)' };
+  if (lastWeekIdx === 0) return { text: compactRangeText(firstHifz) };
+  const start = getWeek1StartPoint(firstHifz);
+  const end = getWeek4EndPoint(lastHifz);
   const startText = start.isStart ? start.surah : `${start.surah} ${toAr(start.ayah)}`;
   const endText = end.isWhole ? end.surah : `${end.surah} ${toAr(end.ayah)}`;
   return { text: compactRangeText(`${startText} - ${endText}`) };
