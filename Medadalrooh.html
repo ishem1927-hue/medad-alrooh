@@ -178,23 +178,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   #tajweed .tjf-marks { display: flex; gap: 0.25rem; margin-bottom: 0.5rem; }
   #tajweed .tjf-mk { border: 1px solid #D6BEC8; background: #F8F9F6; border-radius: 9px; padding: 0.15rem 0.6rem; font-family: inherit; font-size: 0.74rem; color: #8E7584; cursor: pointer; }
   #tajweed .tjf-mk.ok.on { background: #DDF0D8; border-color: #8FC283; color: #3F7A34; font-weight: 800; }
-  #tajweed .tjf-mk.half.on { background: #FDE8CC; border-color: #E5B173; color: #B5651D; font-weight: 800; }
+  #tajweed .tjf-mk.half.on { background: #F6F0B5; border-color: #D9CF5A; color: #5C5410; font-weight: 800; }
   #tajweed .tjf-mk.bad.on { background: #FBE0DC; border-color: #E49A8F; color: #B3402F; font-weight: 800; }
-  #tajweed .tjf-qnote { width: 100%; box-sizing: border-box; min-height: 3rem; padding: 0.45rem; border: 1px solid #D6BEC8; border-radius: 10px; background: #F8F9F6; font-family: inherit; font-size: 0.82rem; color: #3E2A3D; resize: vertical; margin-bottom: 0.5rem; }
+  #tajweed .tjf-qnote { width: 100%; box-sizing: border-box; min-height: 3rem; padding: 0.45rem; border: 1.5px solid #E6B36B; border-radius: 10px; background: #FDF1E3; font-family: inherit; font-size: 0.82rem; color: #7A4A0A; resize: vertical; margin-bottom: 0.5rem; }
   #tajweed .tjf-note { width: 100%; box-sizing: border-box; min-height: 4rem; padding: 0.5rem; border: 1px solid #D6BEC8; border-radius: 10px; background: #F8F9F6; font-family: inherit; font-size: 0.84rem; color: #3E2A3D; resize: vertical; margin-bottom: 0.5rem; }
   #tajweed .tjf-row { display: flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; font-size: 0.8rem; color: #3E2A3D; }
   #tajweed .tjf-b { border: 1px solid #D6BEC8; background: #F8F9F6; border-radius: 10px; padding: 0.3rem 0.65rem; font-family: inherit; font-size: 0.78rem; color: #3E2A3D; cursor: pointer; }
   #tajweed .tjf-b.on { background: #EEE0E6; border-color: #D6BEC8; color: #6B2F4E; font-weight: 800; }
   #tajweed .tjf-grade { width: 4.2rem; padding: 0.3rem; border: 1px solid #D6BEC8; border-radius: 10px; background: #F8F9F6; font-family: inherit; text-align: center; color: #3E2A3D; }
   #tajweed .tjf-ans { border-top: 1px dashed #D6BEC8; margin-top: 0.4rem; padding-top: 0.5rem; }
-  #tajweed .tjf-q { font-size: 0.82rem; font-weight: 800; line-height: 1.8; color: #3E2A3D; margin-top: 0.3rem; }
+  #tajweed .tjf-q { font-size: 0.82rem; font-weight: 800; line-height: 1.8; color: #3E2A3D; background: #E9E6E8; border-radius: 10px; padding: 0.35rem 0.6rem; margin: 0.6rem 0 0.4rem; }
   #tajweed .tjf-vn #tjfVT.red { color: #c0392b; font-weight: 700; }
   #tajweed .tjf-vn { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.5rem; font-size: 0.82rem; }
   #tajweed .tjf-vb { margin-bottom: 0.5rem; }
-  #tajweed .tjf-key { background: #F4ECF0; border: 1px solid #D6BEC8; border-radius: 10px; padding: 0.4rem 0.6rem; margin: 0.2rem 0 0.4rem; font-size: 0.82rem; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
-  #tajweed .tjf-key b { display: block; font-size: 0.74rem; color: #6B2F4E; }
+  #tajweed .tjf-key { background: #E6F5F3; border: 1.5px solid #6DBDB2; border-radius: 10px; padding: 0.4rem 0.6rem; margin: 0.2rem 0 0.4rem; font-size: 0.82rem; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+  #tajweed .tjf-key b { display: block; font-size: 0.74rem; color: #0F5A52; }
   #tajweed .tjf-a b { display: block; font-size: 0.74rem; color: #1F4373; }
-  #tajweed .tjf-a { background: #fff; border: 1.5px solid #8AA6C9; border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.84rem; line-height: 1.8; margin-bottom: 0.4rem; white-space: pre-wrap; word-break: break-word; }
+  #tajweed .tjf-a { background: #F1F6FC; border: 1.5px solid #8AA6C9; border-radius: 10px; padding: 0.4rem 0.6rem; font-size: 0.84rem; line-height: 1.8; margin-bottom: 0.4rem; white-space: pre-wrap; word-break: break-word; }
   #tajweed .tjf-rec { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; font-size: 0.82rem; }
   #tajweed .tjf-rec b { min-width: 3.5rem; }
   #tajweed .tjf-rec audio { width: 100%; height: 34px; }
@@ -12627,8 +12627,8 @@ async function tjfLoadRemote() {
   const wk = TJF_WEEK;
   try {
     const [a, b, o, k, vn] = await Promise.all([
-      supabaseClient.from('tajweed_submissions').select('code,status,final,edited_at,graded,graded_at').eq('week', wk),
-      supabaseClient.from('tajweed_recordings').select('code,slot,duration').eq('week', wk).eq('state', 'final'),
+      supabaseClient.from('tajweed_submissions').select('code,status,final,edited_at,graded,graded_at,graded_snap').eq('week', wk),
+      supabaseClient.from('tajweed_recordings').select('code,slot,duration,created_at').eq('week', wk).eq('state', 'final'),
       supabaseClient.from('tajweed_hw_open').select('week'),
       supabaseClient.from('tajweed_answer_key').select('week,item,ans'),
       supabaseClient.from('tajweed_teacher_notes').select('code,item,duration').eq('week', wk)
@@ -12671,12 +12671,33 @@ function tjfStatus(sub) {
   if (graded) return ['green', 'تم الرصد ✓'];
   return sub.graded_at ? ['orange', 'تم تعديل الإجابات'] : ['red', 'تم التسليم'];
 }
+// الأسئلة اللي تغيّرت إجاباتها بعد الرصد (null = ما عندنا نسخة وقت الرصد، فيعتبر كل شي تغيّر)
+function tjfChanged(sub, code) {
+  const snap = sub && sub.graded_snap;
+  if (!snap) return null;
+  const a = snap.a || {}, cur = sub.final || {};
+  const ch = [...new Set([...Object.keys(a), ...Object.keys(cur)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(cur[k]));
+  const ms = t => t ? new Date(t).getTime() : null;
+  [1, 2, 3].forEach(n => {
+    const r = (tjfRecs[code] || []).find(x => x.slot === n);
+    if (ms(snap.r && snap.r[n]) !== ms(r && r.created_at)) ch.push('rec' + n);
+  });
+  return ch;
+}
 function tjfDraftFor(code, sub) {
   const sig = (sub && sub.edited_at || '') + '|' + (sub && sub.graded_at || '');
   if (!tjfDraft[code] || tjfDraft[code].sig !== sig) {
-    // لو الطالبة عدّلت بعد الرصد: الرصد القديم يُفرَّغ لين ترصدين من جديد
     const stale = sub && sub.edited_at && sub.graded_at && sub.graded_at < sub.edited_at;
-    const g = (!stale && sub && sub.graded) || {};
+    let g = (!stale && sub && sub.graded) || {};
+    // لو الطالبة عدّلت بعد الرصد: العلامات تبقى للأسئلة اللي ما تغيّرت، وتتفرّغ علامة اللي تغيّر بس
+    if (stale && sub.graded) {
+      const ch = tjfChanged(sub, code);
+      if (ch) {
+        const drop = o => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !ch.includes(k)));
+        g = Object.assign({}, sub.graded, { marks: drop(sub.graded.marks), notes: drop(sub.graded.notes) });
+        if (ch.length) delete g.grade;
+      }
+    }
     const kept = tjfStoreGet()[TJF_WEEK + '|' + code];
     if (kept && kept.sig === sig) tjfDraft[code] = kept;
     else tjfDraft[code] = { sig, marks: Object.assign({}, g.marks), notes: Object.assign({}, g.notes), note: g.note || '', grade: g.grade === undefined ? '' : g.grade };
