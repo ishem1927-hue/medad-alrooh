@@ -6755,6 +6755,13 @@ function portalBuildAllPages() {
   const rows = live ? doneRows.concat(Object.assign({}, live, {
     rosterNames: students.filter(s => s.name && s.active !== false && !(s.joinCycle > currentCycleNumber)).map(s => s.name)
   })) : doneRows;
+  // مواعيد عدّادات صفحة الطالبة: نهاية الدورة الجارية وبداية أقرب دورة قادمة (من جدول الدورات)
+  const isoDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
+  const nextRow = scheduleRows.filter(r => !r.done && portalCycleNum(r) > currentCycleNumber && isoDate(r.startDate)).sort((a, b) => portalCycleNum(a) - portalCycleNum(b))[0];
+  const sched = {
+    cur: live && isoDate(live.endDate) ? { cycle: currentCycleNumber, start: isoDate(live.startDate), end: live.endDate } : null,
+    next: nextRow ? { cycle: portalCycleNum(nextRow), start: nextRow.startDate } : null
+  };
   const repAtt = {};
   const repLines = {};
   rows.forEach(r => { repLines[r.id] = portalReportLinesByStudent(r); if (r.done && !r.attendPct) repAtt[r.id] = portalAttendanceFromReports(r, repLines[r.id]); });
@@ -6787,6 +6794,7 @@ function portalBuildAllPages() {
       cycles: cycles.slice().reverse().map(c => ({ cycle: c.cycle, emoji: c.emoji, hifz: c.hifz, kubra: c.kubra, taahud: c.taahud, att: c.att, weekly: c.weekly })),
       // الاستبيان يبقى على آخر دورة منتهية
       last: lastDone ? { cycle: lastDone.cycle } : null,
+      sched,
       ratings: cycles.slice().reverse().map(c => {
         const a = c.done ? getArchive(s.id, c.cycle) : { ratings: liveRatings(s.id), teacher: getStudentTeacherName(s.id) };
         return { cycle: c.cycle, r: a.ratings, teacher: a.teacher || (c.cycle <= PORTAL_FIRST_CYCLES_LAST ? PORTAL_FIRST_CYCLES_TEACHER : ''), msg: (getTeacherNote(s.id, c.cycle) || '').trim() };

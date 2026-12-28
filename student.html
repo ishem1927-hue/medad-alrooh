@@ -72,13 +72,25 @@
   .name { font-size: 1.05rem; font-weight: 600; color: #fff; }
   .hdr { display: flex; align-items: center; gap: 0.7rem; }
   .hdr .meta { color: #fff; }
-  .jrbn { display: block; width: 100%; margin: 0.9rem 0 0; padding: 0.65rem 0.9rem 0.75rem; border-radius: 14px; border: 1.5px solid var(--cream); background: var(--cream); color: var(--deep); font-family: 'Cairo'; text-align: center; cursor: pointer; }
-  .jrbn.open { box-shadow: 0 0 0 2px #fff; }
-  .jrbt { display: block; font-size: 0.95rem; font-weight: 600; color: var(--wine); }
-  .jrbr { display: block; font-size: 1.3rem; font-weight: 600; margin: 0.15rem 0 0.4rem; }
-  .jrbs { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; font-weight: 600; }
+  .jrbn { display: block; width: 100%; margin: 0 0 0.7rem; padding: 0.4rem 0.7rem 0.45rem; border-radius: 10px; border: 0.5px solid var(--tile-bd); background: var(--wine-soft); color: var(--deep); font-family: 'Cairo'; cursor: pointer; }
+  .jrbn.open { border-color: var(--wine); }
+  .jrbl { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8rem; }
+  .jrbl b { font-weight: 600; font-size: 0.85rem; }
+  .dring { flex: none; margin-inline-start: auto; text-align: center; max-width: 5.2rem; }
+  .dring .dr { position: relative; width: 64px; height: 64px; margin: 0 auto; }
+  .dring svg { display: block; }
+  .dr-t { fill: none; stroke: rgba(255,255,255,0.28); stroke-width: 5; }
+  .dr-p { fill: none; stroke: #FCFAFB; stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 32px 32px; }
+  .dr-x { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; color: #fff; }
+  .dr-x small { font-size: 0.62rem; } .dr-x b { font-size: 1.2rem; font-weight: 600; }
+  .dcap { font-size: 0.62rem; color: #fff; margin-top: 0.15rem; line-height: 1.25; }
+  .nxc { margin: 1rem 0 0; padding: 0.7rem 0.9rem; border-radius: 14px; border: 1.5px dashed var(--wine); text-align: center; color: var(--deep); }
+  .nxc .nt { font-size: 1rem; font-weight: 600; }
+  .nxc .nd { font-size: 0.8rem; color: var(--muted, #7a6470); margin-top: 0.1rem; }
+  .nxc .nr { font-size: 0.88rem; font-weight: 600; margin-top: 0.5rem; }
+  .regbtn { display: block; margin-top: 0.5rem; padding: 0.6rem; border-radius: 12px; background: var(--rose); color: #fff; font-size: 0.92rem; font-weight: 600; text-decoration: none; }
   #jrCard { background: var(--surface); border: 1.5px solid var(--deep); }
-  .jrb { flex: 1; height: 0.65rem; border-radius: 999px; background: var(--box); border: 1px solid var(--deep); overflow: hidden; }
+  .jrb { display: block; height: 0.3rem; margin-top: 0.3rem; border-radius: 999px; background: var(--tile-bd); overflow: hidden; }
   .jrb i { display: block; height: 100%; background: var(--wine); }
   .jrseg { display: flex; gap: 4px; background: var(--box); border-radius: 10px; padding: 3px; margin-bottom: 0.8rem; }
   .jrm { flex: 1; border: none; background: transparent; font-family: 'Cairo'; font-size: 0.88rem; font-weight: 600; color: var(--deep); padding: 0.45rem; border-radius: 8px; cursor: pointer; }
@@ -179,6 +191,7 @@
     #portal { display: grid; grid-template-columns: 320px minmax(0, 1fr); column-gap: 1.6rem; align-items: start; }
     #portal > * { grid-column: 2; }
     #portal > .ptop { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 1rem; margin: 0; padding: 1.6rem 1.3rem; border-radius: 24px; }
+    .ptop .dring { margin-inline-start: 0; }
     .ptop .hdr { flex-direction: column; text-align: center; gap: 0.7rem; margin-top: 0.4rem; }
     .ptop .av { width: 104px; height: 104px; font-size: 2.4rem; }
     .ptop { display: flex; flex-direction: column; min-height: calc(100vh - 2rem); box-sizing: border-box; }
@@ -443,7 +456,7 @@ function jrLeftText(n) {
   return n === 1 ? w[0] : n === 2 ? w[1] : n <= 10 ? `${toAr(n)} ${w[2]}` : `${toAr(n)} ${w[3]}`;
 }
 function jrBanner() {
-  return `<button type="button" class="jrbn" id="jrToggle" aria-label="رحلتي في الحفظ"><span class="jrbt">رحلتي في الحفظ</span><span class="jrbr" id="jrLeft"></span><span class="jrbs"><span class="jrb"><i id="jrFill"></i></span><span id="jrPct"></span></span></button>`;
+  return `<button type="button" class="jrbn" id="jrToggle" aria-label="رحلتي في الحفظ"><span class="jrbl"><b>رحلتي في الحفظ</b><span id="jrLeft"></span><span id="jrPct"></span></span><span class="jrb"><i id="jrFill"></i></span></button>`;
 }
 function journeyCard() {
   return `<div class="card hidden" id="jrCard">
@@ -537,7 +550,9 @@ function placePortalSide() {
 wideMQ.addEventListener('change', placePortalSide);
 
 // زر الفعالية يظهر بس لما تكون مفتوحة والطالبة من المشاركات
+const SHOW_EVENT_BTN = false; // الفعالية مخفية عن الطالبات حاليًا (غيّريها true لإرجاعها)
 async function showEventButton() {
+  if (!SHOW_EVENT_BTN) return;
   try { if (await rpc('photo_can', { p_code: currentCode })) $('evBox').classList.remove('hidden'); } catch (e) {}
 }
 
@@ -545,14 +560,15 @@ function drawHome(p) {
   let html = `<div class="ptop"><div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
-  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>${jrBanner()}${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}${journeyCard()}`;
+  const liveC = (Array.isArray(p.cycles) ? p.cycles : []).find(c => isLiveCycle(p, c));
+  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div>${daysRing(p, liveC)}</div>${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}${jrBanner()}${journeyCard()}`;
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
     docItems = Array.isArray(p.docs) ? p.docs : [];
     // أزرار صغيرة: خمس دورات بالسطر (الأحدث أول)، وتفتح تلقائيًا على الأحدث. لو زادت عن سطرين يظهر سهم للمزيد
     const MAX_SHOWN = 10;
-    const live = hist.find(c => c.done === false);
-    const past = hist.filter(c => c.done !== false);
+    const live = liveC;
+    const past = hist.filter(c => c !== liveC);
     if (live) html += `<div class="dlbl">🌟 دورتي الحالية</div><div class="cpanel" id="cp${live.cycle}">${cycleSections(p, live)}</div>`;
     if (past.length) html += `<button type="button" class="dlbl dtog" id="pastToggle">💡 دوراتي السابقة</button><div id="pastBox" class="hidden"><div class="tgrid">` +
       past.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">${toAr(c.cycle)}</span></button>`).join('') +
@@ -561,7 +577,7 @@ function drawHome(p) {
   }
 
   html += `<div class="grow"></div>` + rect('tipToggle', '🌟', 'كيف أكون متميزة؟') + tipCard() +
-    `<div id="evBox" class="hidden">${rect('evBtn', '📸', 'الفعالية')}</div>` +
+    `<div id="evBox" class="hidden">${rect('evBtn', '📸', 'الفعالية')}</div>` + nextCycleBlock(p) +
     `<span id="pfootMark" hidden></span><div class="icons">` + `<button type="button" class="icbtn" id="svToggle" aria-label="شاركينا رأيك">💬</button>` +
     `<a class="icbtn" href="${STORE_URL}" target="_blank" rel="noopener" aria-label="متجر مداد الروح">🛒</a>` +
     `<a class="icbtn" href="${WA_URL}" target="_blank" rel="noopener" aria-label="تواصل مع إدارة مداد الروح عبر واتساب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg></a></div>`;
@@ -622,6 +638,34 @@ function weeklyHtml(c) {
 }
 
 // أقسام الدورة (كل قسم زر ينفتح، وفتح قسم يقفل الباقي)
+// الدورة الجارية = أي دورة رقمها بعد آخر دورة منتهية (p.last)، أو كل الدورات لو ما عندها منتهية
+function isLiveCycle(p, c) { return c.cycle > (p.last ? p.last.cycle : 0); }
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+function muscatDayNum(iso) { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; }
+function muscatToday() { return muscatDayNum(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Muscat' })); }
+function dateAr(iso) { const [y, m, d] = iso.split('-').map(Number); return `${toAr(d)} ${MONTHS_AR[m - 1]} ${toAr(y)}`; }
+// دائرة باقي على نهاية الدورة الجارية (بجانب الاسم)
+function daysRing(p, live) {
+  const cur = p.sched && p.sched.cur;
+  if (!live || !cur || !cur.end) return '';
+  const left = muscatDayNum(cur.end) - muscatToday();
+  if (left < 0) return '';
+  const total = cur.start ? muscatDayNum(cur.end) - muscatDayNum(cur.start) + 1 : 0;
+  const frac = total > 0 ? Math.min(1, Math.max(0, (total - left) / total)) : 0;
+  const c = 2 * Math.PI * 28;
+  const unit = left === 1 ? 'يوم' : left === 2 ? 'يومان' : left <= 10 ? 'أيام' : 'يوم';
+  const txt = left === 0 ? '<small>اليوم</small><b>آخر</b><small>يوم</small>' : `<small>باقي</small><b>${toAr(left)}</b><small>${unit}</small>`;
+  return `<div class="dring"><div class="dr"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle class="dr-t" cx="32" cy="32" r="28"/><circle class="dr-p" cx="32" cy="32" r="28" stroke-dasharray="${(c * frac).toFixed(1)} ${c.toFixed(1)}"/></svg><div class="dr-x">${txt}</div></div><div class="dcap">على نهاية مداد التلقين ${toAr(cur.cycle)}</div></div>`;
+}
+// عدّاد بداية الدورة القادمة (أسفل الصفحة) مع زر التسجيل
+function nextCycleBlock(p) {
+  const nx = p.sched && p.sched.next;
+  if (!nx || !nx.start) return '';
+  const days = muscatDayNum(nx.start) - muscatToday();
+  if (days < 0) return '';
+  const when = days === 0 ? 'تبدأ اليوم' : days === 1 ? 'تبدأ غدًا' : days === 2 ? 'تبدأ بعد يومين' : `تبدأ بعد ${toAr(days)} ${days <= 10 ? 'أيام' : 'يومًا'}`;
+  return `<div class="nxc"><div class="nt">مداد التلقين ${toAr(nx.cycle)} ${when}</div><div class="nd">${dateAr(nx.start)}</div><div class="nr">باب التسجيل مفتوح للدورة القادمة</div><a class="regbtn" href="${STORE_URL}" target="_blank" rel="noopener">سجّلي الآن</a></div>`;
+}
 function cycleSecs(p, c) {
   const n = c.cycle;
   const certs = docItems.filter(d => d.k === 'cert' && d.cycle === n).sort((a, b) => b.juz - a.juz);
@@ -631,7 +675,7 @@ function cycleSecs(p, c) {
   const hasWeekly = c.weekly && Array.isArray(c.weekly.weeks) && c.weekly.weeks.length;
   const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا توجد</div>') + `</div>`;
   const secs = [];
-  const isLive = c.done === false;
+  const isLive = isLiveCycle(p, c);
   const NA = txt => `<div class="empty" style="text-align:center">${txt}</div>`;
   secs.push(['doc' + n, '📄', 'المستندات', isLive ? NA('غير متوفرة حاليًا') : `<div class="dgrid">` +
     col('🌟 بطاقة التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
