@@ -779,7 +779,7 @@ function dayLabel(iso) {
   HIJRI.formatToParts(d).forEach(p => { h[p.type] = p.value; });
   return DAYS[d.getUTCDay()] + ' ' + toAr(h.day) + ' ' + h.month + ' ' + toAr(h.year) + 'هـ';
 }
-// بطاقة «المطلوب»: تظهر وقت الواجب مفتوح ولسه ما انسلّم. القفل الاثنين ٧ مساءً بتوقيت مكة، ومن قبله بـ٢٤ ساعة العدّ بالساعات
+// بطاقة «المطلوب»: ثابتة دائمًا لكل الطالبات (سلّمت أو لا). القفل الاثنين ٧ مساءً بتوقيت مكة، ومن قبله بـ٢٤ ساعة العدّ بالساعات. والواجب مقفل أو لسه ما انفتح تظهر شرطات
 const plural = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n <= 10 ? toAr(n) + ' ' + few : toAr(n) + ' ' + many;
 function leftChip(ms) {
   if (ms <= 3600000) return 'باقي ' + plural(Math.max(1, Math.ceil(ms / 60000)), 'دقيقة', 'دقيقتان', 'دقائق', 'دقيقة');
@@ -788,9 +788,9 @@ function leftChip(ms) {
   return 'باقي ' + plural(d, 'يوم', 'يومان', 'أيام', 'يوم');
 }
 function nowCard() {
-  if (hwRaw() !== 'active' || subStatus() === 'submitted') return '';
-  const when = dayLabel(isoAdd(S.wk.window.week_start, 6)) + ' الساعة ٧ مساءً';
-  return `<div class="now"><div class="nowT"><b>المطلوب: واجب الأسبوع ${ORD[S.week - 1]}</b><span>آخر موعد للتسليم: ${when}</span></div><div class="nowC">${leftChip(Date.parse(S.wk.window.hw_close) - nowMs())}</div></div>`;
+  const on = hwRaw() === 'active';
+  const when = on ? dayLabel(isoAdd(S.wk.window.week_start, 6)) + ' الساعة ٧ مساءً' : '—';
+  return `<div class="now"><div class="nowT"><b>المطلوب: ${on ? 'واجب الأسبوع ' + ORD[S.week - 1] : '—'}</b><span>آخر موعد للتسليم: ${when}</span></div><div class="nowC">${on ? leftChip(Date.parse(S.wk.window.hw_close) - nowMs()) : '—'}</div></div>`;
 }
 
 function renderWeek() {
@@ -1094,8 +1094,8 @@ setInterval(() => {
   if (!S.wk || document.hidden || $('portal').classList.contains('hidden')) return;
   const typing = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
   if (hwState() !== S.hwSeen && !S.rec && S.up === null && !typing) { renderAll(); return; }
-  const el = document.querySelector('#weekBody .now'), h = nowCard();
-  if (el && h) el.outerHTML = h; else if (el) el.remove();
+  const el = document.querySelector('#weekBody .now');
+  if (el) el.outerHTML = nowCard();
 }, 30000);
 // رجع النت: نرسل الإجابات اللي ما انحفظت
 window.addEventListener('online', () => { if (S.wk && !S.preview && bakGet()) scheduleSave(); });
