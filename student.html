@@ -72,17 +72,17 @@
   .name { font-size: 1.05rem; font-weight: 600; color: #fff; }
   .hdr { display: flex; align-items: center; gap: 0.7rem; }
   .hdr .meta { color: #fff; }
-  .ring { flex: none; margin-inline-start: auto; width: 46px; height: 46px; padding: 0; border: none; border-radius: 50%; background: var(--cream); cursor: pointer; }
-  .ring.open { box-shadow: 0 0 0 2px #fff; }
-  .ring svg { display: block; }
-  .rg-t { fill: none; stroke: #EAD8E1; stroke-width: 4; }
-  .rg-p { fill: none; stroke: var(--wine); stroke-width: 4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 23px 23px; }
-  .rg-x { fill: var(--deep); font-family: 'Cairo'; font-size: 11px; font-weight: 600; }
+  .jrbn { display: block; width: 100%; margin: 0.9rem 0 0; padding: 0.65rem 0.9rem 0.75rem; border-radius: 14px; border: 1.5px solid var(--cream); background: var(--cream); color: var(--deep); font-family: 'Cairo'; text-align: center; cursor: pointer; }
+  .jrbn.open { box-shadow: 0 0 0 2px #fff; }
+  .jrbt { display: block; font-size: 0.95rem; font-weight: 600; color: var(--wine); }
+  .jrbr { display: block; font-size: 1.3rem; font-weight: 600; margin: 0.15rem 0 0.4rem; }
+  .jrbs { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; font-weight: 600; }
   #jrCard { background: var(--surface); border: 1.5px solid var(--deep); }
-  .jrt { text-align: center; font-weight: 600; font-size: 1rem; color: var(--deep); margin-bottom: 0.5rem; }
-  .jrs { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; color: var(--deep); margin-bottom: 0.4rem; }
-  .jrb { height: 0.65rem; border-radius: 999px; background: var(--box); border: 1px solid var(--deep); overflow: hidden; margin-bottom: 0.8rem; }
+  .jrb { flex: 1; height: 0.65rem; border-radius: 999px; background: var(--box); border: 1px solid var(--deep); overflow: hidden; }
   .jrb i { display: block; height: 100%; background: var(--wine); }
+  .jrseg { display: flex; gap: 4px; background: var(--box); border-radius: 10px; padding: 3px; margin-bottom: 0.8rem; }
+  .jrm { flex: 1; border: none; background: transparent; font-family: 'Cairo'; font-size: 0.88rem; font-weight: 600; color: var(--deep); padding: 0.45rem; border-radius: 8px; cursor: pointer; }
+  .jrm.on { background: var(--wine); color: #fff; }
   .jrl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem 0.7rem; }
   .jri { display: flex; align-items: center; gap: 0.5rem; border: none; background: transparent; padding: 0.2rem 0; font-family: 'Cairo'; font-size: 0.88rem; color: var(--ink); text-align: right; cursor: pointer; }
   .jq { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 6px; border: 1.5px solid var(--deep); background: var(--box); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; line-height: 1; color: #fff; }
@@ -180,8 +180,6 @@
     #portal > .ptop { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 1rem; margin: 0; padding: 1.6rem 1.3rem; border-radius: 24px; }
     .ptop .hdr { flex-direction: column; text-align: center; gap: 0.7rem; margin-top: 0.4rem; }
     .ptop .av { width: 104px; height: 104px; font-size: 2.4rem; }
-    .ptop .ring { margin-inline-start: 0; width: 72px; height: 72px; }
-    .ptop .ring svg { width: 100%; height: 100%; }
     .ptop { display: flex; flex-direction: column; min-height: calc(100vh - 2rem); box-sizing: border-box; }
     .pfoot { margin-top: auto; padding-top: 1.4rem; display: flex; flex-direction: column; align-items: center; }
     .pfoot .icons { margin: 0 0 0.9rem; gap: 0.7rem; }
@@ -238,6 +236,8 @@ let currentCode = '';
 let answers = {};
 let myProfile = {};
 let myJourney = new Set();
+let myJuz = new Set();
+let myMode = 'surah';
 let isPreview = false;
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -275,6 +275,8 @@ async function login(saved, preview) {
       history.pushState({ in: 1 }, '');
       myProfile = r.profile || {};
       myJourney = new Set(Array.isArray(r.journey) ? r.journey : []);
+      myJuz = new Set(Array.isArray(r.journey_juz) ? r.journey_juz : []);
+      myMode = r.journey_mode === 'juz' ? 'juz' : 'surah';
       isPreview = !!preview;
       renderPortal(r.payload, !!r.survey_done);
       $('welcome').classList.add('hidden');
@@ -431,25 +433,36 @@ function profileCard(pr) {
 
 // رحلتي في الحفظ: علامات الطالبة على السور (خاصة بها ولا تؤثر على سجلها)
 const SURAHS = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
-function jrPct() { return Math.round(myJourney.size * 100 / 114); }
-function jrRingSvg() {
-  const c = 2 * Math.PI * 19;
-  return `<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle class="rg-t" cx="23" cy="23" r="19"/><circle class="rg-p" cx="23" cy="23" r="19" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - jrPct() / 100)).toFixed(1)}"/><text class="rg-x" x="23" y="27" text-anchor="middle">${toAr(jrPct())}٪</text></svg>`;
+const JR_TOTAL = { surah: 114, juz: 30 };
+function jrSet() { return myMode === 'juz' ? myJuz : myJourney; }
+function jrPct() { return Math.round(jrSet().size * 100 / JR_TOTAL[myMode]); }
+// عدد المتبقي مع الوحدة بصيغتها الصحيحة (جزء واحد، جزآن، ٣ أجزاء، ١١ جزءًا…)
+function jrLeftText(n) {
+  const w = myMode === 'juz' ? ['جزء واحد', 'جزآن', 'أجزاء', 'جزءًا'] : ['سورة واحدة', 'سورتان', 'سور', 'سورة'];
+  return n === 1 ? w[0] : n === 2 ? w[1] : n <= 10 ? `${toAr(n)} ${w[2]}` : `${toAr(n)} ${w[3]}`;
 }
-function jrRing() { return `<button type="button" class="ring" id="jrToggle" aria-label="رحلتي في الحفظ">${jrRingSvg()}</button>`; }
+function jrBanner() {
+  return `<button type="button" class="jrbn" id="jrToggle" aria-label="رحلتي في الحفظ"><span class="jrbt">رحلتي في الحفظ</span><span class="jrbr" id="jrLeft"></span><span class="jrbs"><span class="jrb"><i id="jrFill"></i></span><span id="jrPct"></span></span></button>`;
+}
 function journeyCard() {
-  return `<div class="card hidden" id="jrCard"><div class="jrt">رحلتي في الحفظ</div>
-      <div class="jrs"><span id="jrLeft"></span><span id="jrPct"></span></div>
-      <div class="jrb"><i id="jrFill"></i></div>
-      <div class="jrl">${SURAHS.map((n, i) => `<button type="button" class="jri${myJourney.has(i + 1) ? ' on' : ''}" data-s="${i + 1}"><span class="jq"></span><span>${toAr(i + 1)}. ${n}</span></button>`).join('')}</div>
+  return `<div class="card hidden" id="jrCard">
+      <div class="jrseg"><button type="button" class="jrm" data-m="juz">حسب الأجزاء</button><button type="button" class="jrm" data-m="surah">حسب السور</button></div>
+      <div class="jrl" id="jrList"></div>
       <div class="msg" id="jrMsg"></div></div>`;
 }
+function paintJrList() {
+  document.querySelectorAll('.jrm').forEach(b => b.classList.toggle('on', b.dataset.m === myMode));
+  const set = jrSet();
+  const items = myMode === 'juz'
+    ? Array.from({ length: 30 }, (_, i) => `الجزء ${toAr(i + 1)}`)
+    : SURAHS.map((n, i) => `${toAr(i + 1)}. ${n}`);
+  $('jrList').innerHTML = items.map((t, i) => `<button type="button" class="jri${set.has(i + 1) ? ' on' : ''}" data-s="${i + 1}"><span class="jq"></span><span>${t}</span></button>`).join('');
+}
 function paintJourney() {
-  const left = 114 - myJourney.size;
-  $('jrLeft').textContent = left === 0 ? 'ما شاء الله، ختمتِ القرآن 🤍' : `متبقي للختمة ${toAr(left)} سورة`;
+  const left = JR_TOTAL[myMode] - jrSet().size;
+  $('jrLeft').textContent = left === 0 ? 'ما شاء الله، ختمتِ القرآن 🤍' : `باقي ${jrLeftText(left)}`;
   $('jrPct').textContent = toAr(jrPct()) + '٪';
   $('jrFill').style.width = jrPct() + '%';
-  $('jrToggle').innerHTML = jrRingSvg();
 }
 let jrTimer = null;
 async function saveJourney() {
@@ -457,22 +470,29 @@ async function saveJourney() {
   if (isPreview) return;
   const msg = $('jrMsg');
   try {
-    const r = await rpc('save_hifz_journey', { p_code: currentCode, p_surahs: [...myJourney].sort((a, b) => a - b) });
+    const r = await rpc('save_hifz_journey_v2', { p_code: currentCode, p_surahs: [...myJourney].sort((a, b) => a - b), p_juz: [...myJuz].sort((a, b) => a - b), p_mode: myMode });
     if (msg) msg.textContent = r.status === 'ok' ? '' : r.status === 'locked' ? 'محاولات كثيرة، جرّبي بعد عشر دقائق.' : 'تعذّر الحفظ، حاولي مرة ثانية.';
   } catch (e) {
     if (msg) msg.textContent = 'تعذّر الاتصال، حاولي مرة ثانية.';
   }
 }
+function queueJourneySave() { clearTimeout(jrTimer); jrTimer = setTimeout(saveJourney, 600); }
 function wireJourney() {
+  paintJrList();
   paintJourney();
   $('jrToggle').addEventListener('click', () => foldSections('jrCard'));
-  document.querySelectorAll('.jri').forEach(b => b.addEventListener('click', () => {
-    const n = +b.dataset.s;
-    if (myJourney.has(n)) myJourney.delete(n); else myJourney.add(n);
-    b.classList.toggle('on', myJourney.has(n));
-    paintJourney();
-    clearTimeout(jrTimer); jrTimer = setTimeout(saveJourney, 600);
+  document.querySelectorAll('.jrm').forEach(b => b.addEventListener('click', () => {
+    if (myMode === b.dataset.m) return;
+    myMode = b.dataset.m;
+    paintJrList(); paintJourney(); queueJourneySave();
   }));
+  $('jrList').addEventListener('click', e => {
+    const b = e.target.closest('.jri'); if (!b) return;
+    const n = +b.dataset.s, set = jrSet();
+    if (set.has(n)) set.delete(n); else set.add(n);
+    b.classList.toggle('on', set.has(n));
+    paintJourney(); queueJourneySave();
+  });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && jrTimer) saveJourney(); });
 
@@ -524,7 +544,7 @@ function drawHome(p) {
   let html = `<div class="ptop"><div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
-  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div>${jrRing()}</div>${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}${journeyCard()}`;
+  html += `<div class="hdr"><div class="av" data-initial="${esc(initial)}">${myProfile.photo ? '<img alt="">' : esc(initial)}</div><div><div class="name">أهلًا ${esc(p.name || p.display)}</div>${p.joinCycle ? `<div class="meta">دورة الانضمام: مداد التلقين (${toAr(p.joinCycle)}) ${esc(p.joinEmoji || '')}</div>` : ''}</div></div>${jrBanner()}${rect('profToggle', '🪪', 'بياناتي')}</div>${profileCard(myProfile)}${journeyCard()}`;
   const hist = Array.isArray(p.cycles) ? p.cycles : [];
   if (hist.length) {
     docItems = Array.isArray(p.docs) ? p.docs : [];
