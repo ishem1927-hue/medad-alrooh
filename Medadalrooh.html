@@ -2964,20 +2964,20 @@ function tjRepGroups() {
     const marks = (sub.graded && sub.graded.marks) || {};
     if (tjRepHwOpen(wk) && Object.values(marks).some(v => v !== 'ok')) { wait.push(name); return; }
     const pg = tjGradesFor(s.id, wk);
-    done.push({ name, hw: sub.graded && sub.graded.grade !== undefined ? sub.graded.grade : null, part: pg && pg.part ? pg.part : 0 });
+    done.push({ name, hw: sub.graded && sub.graded.grade !== undefined ? sub.graded.grade : null, part: pg && pg.part ? pg.part : 0, att: pg && pg.att ? pg.att : 0 });
   });
   const ar = (a, b) => a.localeCompare(b, 'ar');
   return { done: done.sort((a, b) => ar(a.name, b.name)), wait: wait.sort(ar), review: review.sort(ar) };
 }
-// درجات الطالبة تحت اسمها في التقرير: الواجب والمشاركة (المشاركة غير المسجلة = ٠)
-function tjRepNum(v, max) { return (v === null ? '—' : toAr(v).replace('.', '٫')) + '/' + toAr(max); }
+// درجات الطالبة تحت اسمها في التقرير: الواجب والمشاركة والحضور بأرقام إنجليزية (غير المسجل = 0)
+function tjRepNum(v, max) { return (v === null ? '—' : v) + '/' + max; }
+function tjRepLines(x) { return [['✍️ الواجب', tjRepNum(x.hw, TJF_HW_MAX)], ['🗣️ المشاركة', tjRepNum(x.part, 1)], ['📅 الحضور', tjRepNum(x.att, 1)]]; }
 function tjRepDone(items) {
-  if (!items.length) return '';
-  return '<div class="tjr-sec green">✅ تم رصد الدرجة</div>' + items.map((x, i) => `<div class="tjr-row"><span>${toAr(i + 1)}.</span><span>${tjEsc(x.name)}<small class="tjr-sub">📝 الواجب: ${tjRepNum(x.hw, TJF_HW_MAX)}</small><small class="tjr-sub">🗣️ المشاركة: ${tjRepNum(x.part, 1)}</small></span></div>`).join('');
+  return items.map((x, i) => `<div class="tjr-row"><span>${i + 1}.</span><span><b>${tjEsc(x.name)}</b>${tjRepLines(x).map(l => `<small class="tjr-sub">• ${l[0]}: ${l[1]}</small>`).join('')}</span></div>`).join('');
 }
 function tjRepList(title, names, cls) {
   if (!names.length) return '';
-  return `<div class="tjr-sec ${cls}">${title}</div>` + names.map((n, i) => `<div class="tjr-row"><span>${toAr(i + 1)}.</span><span>${tjEsc(n)}</span></div>`).join('');
+  return `<div class="tjr-sec ${cls}">${title}</div>` + names.map((n, i) => `<div class="tjr-row"><span>${i + 1}.</span><span>${tjEsc(n)}</span></div>`).join('');
 }
 function tjRepRender() {
   const el = document.getElementById('tjRepCard');
@@ -2994,8 +2994,8 @@ function tjRepRender() {
 function tjRepCopy() {
   if (!TJ_REP_OK) return;
   const g = tjRepGroups();
-  const sec = (t, a) => a.length ? `*${t}*\n` + a.map((n, i) => `${toAr(i + 1)}. ${n}`).join('\n') : '';
-  const done = g.done.length ? '*✅ تم رصد الدرجة*\n' + g.done.map((x, i) => `${toAr(i + 1)}. ${x.name}\n   📝 الواجب: ${tjRepNum(x.hw, TJF_HW_MAX)}\n   🗣️ المشاركة: ${tjRepNum(x.part, 1)}`).join('\n') : '';
+  const sec = (t, a) => a.length ? `*${t}*\n` + a.map((n, i) => `${i + 1}. ${n}`).join('\n') : '';
+  const done = g.done.map((x, i) => `${i + 1}. *${x.name}*\n` + tjRepLines(x).map(l => `   • ${l[0]}: ${l[1]}`).join('\n')).join('\n\n');
   const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [done, sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => showToast('✅ تم نسخ التقرير')).catch(() => { prompt('انسخي التقرير:', text); });
