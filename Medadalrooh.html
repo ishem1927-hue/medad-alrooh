@@ -2996,7 +2996,7 @@ function tjRepCopy() {
   const g = tjRepGroups();
   const sec = (t, a) => a.length ? `*${t}*\n` + a.map((n, i) => `${i + 1}. ${n}`).join('\n') : '';
   const done = g.done.map((x, i) => `${i + 1}. *${x.name}*\n` + tjRepLines(x).map(l => `   • ${l[0]}: ${l[1]}`).join('\n')).join('\n\n');
-  const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [done, sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
+  const text = `> *تقرير الأسبوع ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [done, sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => showToast('✅ تم نسخ التقرير')).catch(() => { prompt('انسخي التقرير:', text); });
   } else {
