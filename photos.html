@@ -25,9 +25,18 @@
   .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.6rem; }
   .ph { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:0.35rem; display:flex; flex-direction:column; gap:0.35rem; text-align:center; }
   .ph img { width:100%; aspect-ratio:3/4; object-fit:cover; border-radius:10px; background:var(--soft); cursor:zoom-in; }
-  .heart { background:transparent; color:var(--wine); font-size:1.5rem; line-height:1; padding:0.25rem; }
-  .heart.on { background:var(--wine); color:#fff; }
-  .heart:disabled.on { opacity:1; }
+  .like { display:flex; align-items:center; justify-content:center; gap:0.4rem; background:var(--surface); color:var(--wine); border:1px solid var(--wine); }
+  .like svg { width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
+  .like.on { background:#1877F2; border-color:#1877F2; color:#fff; }
+  .who { font-weight:700; font-size:0.85rem; }
+  #modal { position:fixed; inset:0; background:rgba(40,25,35,0.5); display:none; align-items:center; justify-content:center; z-index:10; padding:1.5rem; -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); }
+  .modal-card { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:1.5rem 1.3rem; max-width:360px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,0.25); text-align:center; }
+  .modal-title { font-weight:800; font-size:1.1rem; margin-bottom:0.5rem; }
+  .modal-text { color:var(--muted); font-size:0.88rem; margin-bottom:1.3rem; line-height:1.6; }
+  .modal-actions { display:flex; gap:0.6rem; }
+  .modal-actions button { flex:1; font-size:0.88rem; border:1px solid var(--border); border-radius:10px; }
+  .modal-actions .cancel { background:var(--soft); color:var(--ink); }
+  .modal-actions .confirm { background:var(--red); border-color:var(--red); }
   .tag { font-weight:700; font-size:0.85rem; color:var(--muted); padding:0.45rem; }
   .tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.5rem; }
   .row { display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding:0.45rem 0; border-bottom:1px solid var(--border); font-size:0.88rem; }
@@ -41,6 +50,7 @@
 <div class="wrap" id="app"></div>
 <div id="viewer"><img alt="الصورة"></div>
 <input type="file" id="file" accept="image/*" hidden>
+<div id="modal"></div>
 <script>
 const URL_ = 'https://btosiqsrpvrjajwhyrph.supabase.co';
 const KEY = 'sb_publishable_-YU0y8Hdj6N_sPKRRtYYoA_PdJ2q7Po';
@@ -56,11 +66,49 @@ function el(tag, props, ...kids) {
 }
 const button = (text, onclick, cls) => el('button', { textContent: text, onclick, className: cls || '' });
 
-async function rpc(fn, body) {
+// نافذة التنبيه: مع onYes تظهر «إلغاء / تأكيد»، وبدونها «حسنًا»
+function ask(title, text, onYes) {
+  const modal = document.getElementById('modal');
+  const close = () => { modal.style.display = 'none'; };
+  modal.replaceChildren(el('div', { className: 'modal-card' },
+    el('div', { className: 'modal-title', textContent: title }),
+    el('div', { className: 'modal-text', textContent: text }),
+    el('div', { className: 'modal-actions' }, onYes
+      ? [button('إلغاء', close, 'cancel'), button('تأكيد', () => { close(); onYes(); }, 'confirm')]
+      : button('حسنًا', close, 'cancel'))));
+  modal.style.display = 'flex';
+}
+
+// دخول الإدارة يبقى محفوظًا في الجهاز حتى الضغط على «خروج»
+const SAVED = 'madad_photos_admin';
+async function signIn(grant, body) {
+  const r = await fetch(URL_ + '/auth/v1/token?grant_type=' + grant, {
+    method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  if (!r.ok) return r.status;
+  const j = await r.json();
+  token = j.access_token;
+  try { localStorage.setItem(SAVED, j.refresh_token); } catch (e) {}
+  return 200;
+}
+async function restore() {
+  let saved = null;
+  try { saved = localStorage.getItem(SAVED); } catch (e) {}
+  if (!saved) return false;
+  const status = await signIn('refresh_token', { refresh_token: saved });
+  if (status === 400 || status === 401 || status === 403) forget();
+  return status === 200;
+}
+function forget() { token = ''; try { localStorage.removeItem(SAVED); } catch (e) {} }
+
+async function rpc(fn, body, retried) {
   const headers = { apikey: KEY, 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
   const r = await fetch(URL_ + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body || {}) });
-  if (r.status === 401 && token) { logout(); throw new Error('session'); }
+  if (r.status === 401 && token) {
+    if (!retried && await restore()) return rpc(fn, body, true);
+    logout(); throw new Error('session');
+  }
   if (!r.ok) throw new Error('rpc ' + r.status);
   const t = await r.text();
   return t ? JSON.parse(t) : null;
@@ -71,11 +119,15 @@ async function run(work) {
   busy = true;
   document.body.style.cursor = 'wait';
   try { await work(); }
-  catch (e) { if (e.message !== 'session') alert('تعذّر الاتصال، حاولي مرة ثانية'); }
+  catch (e) { if (e.message !== 'session') ask('تنبيه', 'تعذّر الاتصال، يرجى المحاولة مرة أخرى'); }
   finally { busy = false; document.body.style.cursor = ''; }
 }
 
 function logout() {
+  if (token && adminData) {
+    fetch(URL_ + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token } }).catch(() => {});
+    forget();
+  }
   name = ''; token = ''; state = null; pending = null; adminData = null; preview = false;
   showLogin();
 }
@@ -89,19 +141,14 @@ function showLogin() {
   const go = () => run(async () => {
     const v = who.value.trim();
     if (v.includes('@')) {
-      const r = await fetch(URL_ + '/auth/v1/token?grant_type=password', {
-        method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: v, password: pass.value })
-      });
-      if (!r.ok) { err.textContent = 'الإيميل أو كلمة المرور غير صحيحة'; return; }
-      token = (await r.json()).access_token;
+      if (await signIn('password', { email: v, password: pass.value }) !== 200) { err.textContent = 'الإيميل أو كلمة المرور غير صحيحة'; return; }
       try { await loadAdmin(); }
-      catch (e) { token = ''; err.textContent = 'هذا الحساب ما له صلاحية'; }
+      catch (e) { forget(); err.textContent = 'هذا الحساب لا يملك صلاحية الدخول'; }
       return;
     }
     if (v.split(/\s+/).length < 3) { err.textContent = 'اكتبي اسمك الثلاثي'; return; }
     const s = await rpc('photo_state', { p_name: v });
-    if (!s.ok) { err.textContent = 'الاسم غير موجود، اكتبيه مثل المسجل'; return; }
+    if (!s.ok) { err.textContent = 'تعذّر الدخول، يرجى التواصل مع الإدارة'; return; }
     name = v; state = s; showStudent();
   });
   who.onkeydown = pass.onkeydown = e => { if (e.key === 'Enter') go(); };
@@ -129,21 +176,29 @@ function showStudent() {
   if (state.uploaded) {
     kids.push(el('div', { className: 'grid' }, state.photos.map(p => {
       const img = el('img', { src: p.thumb, alt: 'صورة', onclick: () => openPhoto('photo_full', { p_name: name, p_id: p.id }) });
+      const who = el('div', { className: 'who', textContent: p.who });
+      const on = state.liked.includes(p.id);
       let foot = null;
       if (p.mine) foot = el('div', { className: 'tag', textContent: 'صورتي' });
-      else if (state.open || state.voted === p.id) {
-        const on = state.voted === p.id;
-        foot = button(on ? '♥' : '♡', () => vote(p.id), 'heart' + (on ? ' on' : ''));
-        foot.disabled = !!state.voted || !state.open;
-        foot.setAttribute('aria-label', 'لايك');
+      else if (state.open || on) {
+        foot = likeButton(on, () => like(p.id, on));
+        foot.disabled = !state.open || (!on && state.liked.length >= 3);
       }
-      return el('div', { className: 'ph' }, img, foot);
+      return el('div', { className: 'ph' }, img, who, foot);
     })));
   }
   kids.push(el('div', { style: 'margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:0.5rem' },
     button('تحديث', () => run(refreshStudent), 'light'),
     preview ? button('لوحة التحكم ⚙️', backToAdmin, 'light') : button('خروج', logout, 'light')));
   app.replaceChildren(...kids);
+}
+
+function likeButton(on, onclick) {
+  const b = button('', onclick, 'like' + (on ? ' on' : ''));
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1.3 2.6 3.3L13 9h5.5c1.3 0 2.2 1.200 1.9 2.4l-1.7 7c-.2 1-1 1.6-2 1.6H7"/></svg>';
+  b.append('أعجبني');
+  b.setAttribute('aria-pressed', on);
+  return b;
 }
 
 function shrink(img, max, quality) {
@@ -166,23 +221,23 @@ fileInput.onchange = () => {
     URL.revokeObjectURL(url);
     showStudent();
   };
-  img.onerror = () => { URL.revokeObjectURL(url); alert('ما قدرنا نفتح الصورة، جربي صورة ثانية'); };
+  img.onerror = () => { URL.revokeObjectURL(url); ask('تنبيه', 'تعذّر فتح الصورة، يرجى المحاولة مرة أخرى'); };
   img.src = url;
 };
 
 function sendPhoto() {
-  if (!confirm('ما تقدرين تغيرين الصورة بعد الإرسال، ترسلينها؟')) return;
-  run(async () => {
+  ask('إرسال الصورة', 'لن تتمكني من تغيير الصورة بعد إرسالها، هل تريدين الإرسال؟', () => run(async () => {
     const r = await rpc('photo_upload', { p_name: name, p_thumb: pending.thumb, p_full: pending.full });
-    if (r === 'bad') { alert('الصورة ما انرفعت، جربي صورة ثانية'); return; }
+    if (r === 'bad') { ask('تنبيه', 'لم تُرفع الصورة، يرجى المحاولة مرة أخرى'); return; }
     pending = null;
     await refreshStudent();
-  });
+  }));
 }
 
-function vote(id) {
-  if (!confirm('لك لايك واحد وما يتغير، تعطينه لهذي الصورة؟')) return;
-  run(async () => { await rpc('photo_vote', { p_name: name, p_id: id }); await refreshStudent(); });
+function like(id, on) {
+  const send = () => run(async () => { await rpc('photo_vote', { p_name: name, p_id: id }); await refreshStudent(); });
+  if (on) send();
+  else ask('تأكيد الإعجاب', 'لكِ ثلاثة إعجابات، هل تمنحين إعجابًا لهذه الصورة؟', send);
 }
 
 function openPhoto(fn, body) {
@@ -208,7 +263,7 @@ function pickStudent() {
     el('optgroup', { label: groupLabel(g) }, adminData.students.filter(s => s.grp === g).map(s => el('option', { value: s.name, textContent: s.name })))));
   list.onchange = () => run(async () => {
     const s = await rpc('photo_state', { p_name: list.value });
-    if (!s.ok) { alert('ما قدرنا ندخل باسمها'); return; }
+    if (!s.ok) { ask('تنبيه', 'تعذّر الدخول باسم هذه الطالبة'); return; }
     preview = true; name = list.value; state = s; pending = null; showStudent();
   });
   app.replaceChildren(
@@ -227,9 +282,8 @@ function groupLabel(g) {
   return names[g.replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))] || names[g] || ('المجموعة ' + g);
 }
 
-function action(p_action, p_id, question) {
-  if (!confirm(question)) return;
-  run(async () => { await rpc('photo_admin_action', { p_action, p_id }); await loadAdmin(); });
+function action(p_action, p_id, title, question) {
+  ask(title, question, () => run(async () => { await rpc('photo_admin_action', { p_action, p_id }); await loadAdmin(); }));
 }
 
 function showAdmin() {
@@ -246,25 +300,27 @@ function showAdmin() {
     el('div', { className: 'head', textContent: 'لوحة التحكم ⚙️' }),
     el('div', { className: 'tabs' },
       d.open
-        ? button('قفل الفعالية 🔒', () => action('close', null, 'تقفلين الفعالية؟'))
-        : button('فتح الفعالية 🔓', () => action('open', null, 'تفتحين الفعالية؟')),
+        ? button('قفل الفعالية 🔒', () => action('close', null, 'قفل الفعالية', 'هل تريدين قفل الفعالية؟'))
+        : button('فتح الفعالية 🔓', () => action('open', null, 'فتح الفعالية', 'هل تريدين فتح الفعالية؟')),
       button('واجهة الطالبات 👩‍🎓', pickStudent)),
     el('div', { className: 'tabs' }, groups.map(g => button(groupLabel(g), () => { adminTab = g; showAdmin(); }, g === adminTab ? '' : 'light'))),
     el('div', { className: 'grid' }, photos.map(s => el('div', { className: 'ph' },
       el('img', { src: s.thumb, alt: 'صورة ' + s.name, onclick: () => openPhoto('photo_admin_full', { p_id: s.photo }) }),
       el('div', { style: 'font-weight:700;font-size:0.82rem', textContent: s.name }),
       el('div', { style: 'color:var(--wine);font-weight:800', textContent: s.likes + ' ♥' }),
-      button('حذف الصورة 🗑️', () => action('del_photo', s.photo, 'حذف صورة ' + s.name + ' وأصواتها؟'), 'del')))),
-    section('صوّتت', list.filter(s => s.voted).map(s => line(s.name + ' ← ' + owner(s.voted),
-      button('حذف الصوت', () => action('del_vote', s.sid, 'حذف صوت ' + s.name + '؟'), 'del')))),
-    section('ما صوّتت', list.filter(s => !s.voted).map(s => line(s.name))),
-    section('ما رفعت صورة', list.filter(s => !s.photo).map(s => line(s.name))),
+      button('حذف الصورة 🗑️', () => action('del_photo', s.photo, 'حذف الصورة', 'هل تريدين حذف صورة ' + s.name + ' وما عليها من إعجابات؟'), 'del')))),
+    section('أعجبت', list.filter(s => s.liked.length).map(s => el('div', {},
+      s.liked.map(id => line(s.name + ' ← ' + owner(id),
+        button('حذف الإعجاب', () => action('del_vote', s.sid + '|' + id, 'حذف الإعجاب', 'هل تريدين حذف إعجاب ' + s.name + '؟'), 'del')))))),
+    section('لم تعجب', list.filter(s => !s.liked.length).map(s => line(s.name))),
+    section('لم ترفع صورة', list.filter(s => !s.photo).map(s => line(s.name))),
     el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:0.5rem' },
       button('تحديث', () => run(loadAdmin), 'light'), button('خروج', logout, 'light'))
   );
 }
 
 showLogin();
+run(async () => { if (await restore()) await loadAdmin(); });
 </script>
 </body>
 </html>
