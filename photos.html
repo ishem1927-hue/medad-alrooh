@@ -13,7 +13,7 @@
   .head { background:var(--wine); color:#fff; border-radius:16px; padding:0.9rem; text-align:center; font-weight:800; font-size:1.05rem; }
   .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:0.9rem; }
   .grow { flex:1; display:flex; flex-direction:column; justify-content:center; gap:0.8rem; }
-  input[type=text], input[type=password], select { width:100%; font:inherit; font-size:16px; padding:0.8rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); text-align:center; }
+  input[type=email], input[type=password], select { width:100%; font:inherit; font-size:16px; padding:0.8rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); text-align:center; }
   button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:0.7rem 1rem; background:var(--wine); color:#fff; cursor:pointer; }
   button:disabled { opacity:0.55; }
   button.light { background:var(--soft); color:var(--wine); }
@@ -57,7 +57,7 @@ const KEY = 'sb_publishable_-YU0y8Hdj6N_sPKRRtYYoA_PdJ2q7Po';
 const app = document.getElementById('app');
 const viewer = document.getElementById('viewer');
 const fileInput = document.getElementById('file');
-let name = '', token = '', state = null, pending = null, adminData = null, adminTab = null, preview = false, busy = false;
+let code = '', token = '', state = null, pending = null, adminData = null, adminTab = null, preview = false, busy = false;
 
 function el(tag, props, ...kids) {
   const n = Object.assign(document.createElement(tag), props || {});
@@ -128,40 +128,38 @@ function logout() {
     fetch(URL_ + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token } }).catch(() => {});
     forget();
   }
-  name = ''; token = ''; state = null; pending = null; adminData = null; preview = false;
+  token = ''; state = null; pending = null; adminData = null; preview = false;
   showLogin();
 }
 
-// الدخول: الاسم للطالبة، والإيميل يُظهر خانة كلمة المرور للإدارة
+// شاشة دخول الإدارة، والطالبات يدخلن من صفحتهن
 function showLogin() {
-  const who = el('input', { type: 'text', placeholder: 'اسمك الثلاثي', autocomplete: 'off' });
-  const pass = el('input', { type: 'password', placeholder: 'كلمة المرور', hidden: true });
+  const who = el('input', { type: 'email', placeholder: 'الإيميل', autocomplete: 'username' });
+  const pass = el('input', { type: 'password', placeholder: 'كلمة المرور', autocomplete: 'current-password' });
   const err = el('div', { className: 'err' });
-  who.oninput = () => { pass.hidden = !who.value.includes('@'); err.textContent = ''; };
+  who.oninput = () => { err.textContent = ''; };
   const go = () => run(async () => {
-    const v = who.value.trim();
-    if (v.includes('@')) {
-      if (await signIn('password', { email: v, password: pass.value }) !== 200) { err.textContent = 'الإيميل أو كلمة المرور غير صحيحة'; return; }
-      try { await loadAdmin(); }
-      catch (e) { forget(); err.textContent = 'هذا الحساب لا يملك صلاحية الدخول'; }
-      return;
-    }
-    if (v.split(/\s+/).length < 3) { err.textContent = 'اكتبي اسمك الثلاثي'; return; }
-    const s = await rpc('photo_state', { p_name: v });
-    if (!s.ok) { err.textContent = 'تعذّر الدخول، يرجى التواصل مع الإدارة'; return; }
-    name = v; state = s; showStudent();
+    if (await signIn('password', { email: who.value.trim(), password: pass.value }) !== 200) { err.textContent = 'الإيميل أو كلمة المرور غير صحيحة'; return; }
+    try { await loadAdmin(); }
+    catch (e) { forget(); err.textContent = 'هذا الحساب لا يملك صلاحية الدخول'; }
   });
   who.onkeydown = pass.onkeydown = e => { if (e.key === 'Enter') go(); };
   app.replaceChildren(
     el('div', { className: 'head', textContent: 'فعالية التصوير 📷' }),
-    el('div', { className: 'grow' }, who, pass, button('دخول', go), err)
+    el('div', { className: 'grow' }, who, pass, button('دخول', go), err,
+      button('أنا طالبة: الدخول من صفحتي', toPortal, 'light'))
   );
+}
+const toPortal = () => { location.href = 'student.html'; };
+
+async function openStudent() {
+  const s = await rpc('photo_state', { p_code: code });
+  if (!s.ok) { showLogin(); ask('تنبيه', 'تعذّر الدخول، يرجى التواصل مع الإدارة'); return; }
+  state = s; showStudent();
 }
 
 async function refreshStudent() {
-  state = await rpc('photo_state', { p_name: name });
-  if (!state.ok) { logout(); return; }
-  showStudent();
+  await openStudent();
 }
 
 function showStudent() {
@@ -175,7 +173,7 @@ function showStudent() {
   }
   if (state.uploaded) {
     kids.push(el('div', { className: 'grid' }, state.photos.map(p => {
-      const img = el('img', { src: p.thumb, alt: 'صورة', onclick: () => openPhoto('photo_full', { p_name: name, p_id: p.id }) });
+      const img = el('img', { src: p.thumb, alt: 'صورة', onclick: () => openPhoto('photo_full', { p_code: code, p_id: p.id }) });
       const who = el('div', { className: 'who', textContent: p.who });
       const on = state.liked.includes(p.id);
       let foot = null;
@@ -189,7 +187,7 @@ function showStudent() {
   }
   kids.push(el('div', { style: 'margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:0.5rem' },
     button('تحديث', () => run(refreshStudent), 'light'),
-    preview ? button('لوحة التحكم ⚙️', backToAdmin, 'light') : button('خروج', logout, 'light')));
+    preview ? button('لوحة التحكم ⚙️', backToAdmin, 'light') : button('رجوع لصفحتي', toPortal, 'light')));
   app.replaceChildren(...kids);
 }
 
@@ -227,7 +225,7 @@ fileInput.onchange = () => {
 
 function sendPhoto() {
   ask('إرسال الصورة', 'لن تتمكني من تغيير الصورة بعد إرسالها، هل تريدين الإرسال؟', () => run(async () => {
-    const r = await rpc('photo_upload', { p_name: name, p_thumb: pending.thumb, p_full: pending.full });
+    const r = await rpc('photo_upload', { p_code: code, p_thumb: pending.thumb, p_full: pending.full });
     if (r === 'bad') { ask('تنبيه', 'لم تُرفع الصورة، يرجى المحاولة مرة أخرى'); return; }
     pending = null;
     await refreshStudent();
@@ -235,7 +233,7 @@ function sendPhoto() {
 }
 
 function like(id, on) {
-  const send = () => run(async () => { await rpc('photo_vote', { p_name: name, p_id: id }); await refreshStudent(); });
+  const send = () => run(async () => { await rpc('photo_vote', { p_code: code, p_id: id }); await refreshStudent(); });
   if (on) send();
   else ask('تأكيد الإعجاب', 'لكِ ثلاثة إعجابات، هل تمنحين إعجابًا لهذه الصورة؟', send);
 }
@@ -260,11 +258,11 @@ async function loadAdmin() {
 function pickStudent() {
   const groups = [...new Set(adminData.students.map(s => s.grp))].sort();
   const list = el('select', {}, el('option', { value: '', textContent: 'اختاري الطالبة' }), groups.map(g =>
-    el('optgroup', { label: groupLabel(g) }, adminData.students.filter(s => s.grp === g).map(s => el('option', { value: s.name, textContent: s.name })))));
+    el('optgroup', { label: groupLabel(g) }, adminData.students.filter(s => s.grp === g).map(s => el('option', { value: s.code || '', textContent: s.name })))));
   list.onchange = () => run(async () => {
-    const s = await rpc('photo_state', { p_name: list.value });
+    const s = await rpc('photo_state', { p_code: list.value });
     if (!s.ok) { ask('تنبيه', 'تعذّر الدخول باسم هذه الطالبة'); return; }
-    preview = true; name = list.value; state = s; pending = null; showStudent();
+    preview = true; code = list.value; state = s; pending = null; showStudent();
   });
   app.replaceChildren(
     el('div', { className: 'head', textContent: 'واجهة الطالبات 👩‍🎓' }),
@@ -273,7 +271,7 @@ function pickStudent() {
 }
 
 function backToAdmin() {
-  preview = false; name = ''; state = null; pending = null;
+  preview = false; code = ''; state = null; pending = null;
   run(loadAdmin);
 }
 
@@ -319,8 +317,15 @@ function showAdmin() {
   );
 }
 
-showLogin();
-run(async () => { if (await restore()) await loadAdmin(); });
+// زر «الفعالية» بصفحة الطالبة يفتح ‎#s، وغيره تتقدم فيه جلسة الإدارة المحفوظة
+let saved = '';
+try { saved = localStorage.getItem('madad_code') || ''; } catch (e) {}
+app.replaceChildren(el('div', { className: 'head', textContent: 'فعالية التصوير 📷' }));
+run(async () => {
+  if (!(saved && location.hash === '#s') && await restore()) return loadAdmin();
+  if (saved) { code = saved; return openStudent(); }
+  showLogin();
+}).then(() => { if (!app.querySelector('input, button')) showLogin(); });
 </script>
 </body>
 </html>
