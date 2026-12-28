@@ -87,8 +87,7 @@
   .nxc { margin: 1rem 0 0; padding: 0.7rem 0.9rem; border-radius: 14px; border: 1.5px dashed var(--wine); text-align: center; color: var(--deep); }
   .nxc .nt { font-size: 1rem; font-weight: 600; }
   .nxc .nd { font-size: 0.8rem; color: var(--muted, #7a6470); margin-top: 0.1rem; }
-  .nxc .nr { font-size: 0.88rem; font-weight: 600; margin-top: 0.5rem; }
-  .regbtn { display: block; margin-top: 0.5rem; padding: 0.6rem; border-radius: 12px; background: var(--rose); color: #fff; font-size: 0.92rem; font-weight: 600; text-decoration: none; }
+  .regbtn { display: block; margin-top: 0.7rem; padding: 0.6rem; border-radius: 12px; background: var(--rose); color: #fff; font-size: 0.92rem; font-weight: 600; text-decoration: none; }
   #jrCard { background: var(--surface); border: 1.5px solid var(--deep); }
   .jrb { display: block; height: 0.3rem; margin-top: 0.3rem; border-radius: 999px; background: var(--tile-bd); overflow: hidden; }
   .jrb i { display: block; height: 100%; background: var(--wine); }
@@ -121,7 +120,7 @@
   .tip { padding: 0.45rem 0; font-size: 0.88rem; line-height: 1.7; color: var(--deep); }
   .tip + .tip { border-top: 0.5px solid var(--tile-bd); }
   .scard { background: var(--surface); border: 1.5px solid var(--deep); }
-  .cpanel { padding: 0.2rem 0 0.1rem; }
+  .cpanel { padding: 0.2rem 0.8rem 0.1rem 0; margin-inline-start: 0.5rem; border-inline-start: 2.5px solid var(--tile-bd); }
   .tile.on { background: var(--wine); border-color: var(--wine); color: #fff; }
   .tgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin-bottom: 0.7rem; }
   .tgrid .tile { flex: 0 0 calc((100% - 1.6rem) / 5); }
@@ -331,14 +330,14 @@ function logout() {
 const EV_MARK = { x: '⚪', '✓': '✓' };
 const EV_NAMES = ['الحلقة الثانية', 'الحلقة الثالثة', 'الحلقة الرابعة', 'الحلقة الختامية'];
 function rect(id, icon, title) {
-  return `<button type="button" class="rect" id="${id}"><span class="ri">${icon}</span><span class="rt">${title}</span></button>`;
+  return `<button type="button" class="rect" id="${id}"><span class="rt">${title}</span><span class="ri">${icon}</span></button>`;
 }
 function evRows(e) {
   const hasR = Array.isArray(e.r) && e.r.some(Boolean);
-  return (e.teacher ? `<div class="ev-t">👩‍🏫 معلمة الحلقة: ${esc(e.teacher)}</div>` : '') +
+  return (e.teacher ? `<div class="ev-t">معلمة الحلقة: ${esc(e.teacher)} 👩‍🏫</div>` : '') +
     (hasR ? `<div class="ev"><span>الحلقة الأولى</span><span class="st">✓</span></div>` +
       EV_NAMES.map((n, i) => `<div class="ev"><span>${n}</span>${EV_MARK[e.r[i]] ? `<span class="st">${EV_MARK[e.r[i]]}</span>` : e.r[i] ? `<span class="st">${'🌟'.repeat(+e.r[i])}</span>` : '<span class="no">—</span>'}</div>`).join('') : '') +
-    (e.msg ? `<div class="ev-msg"><div class="sec-title">💌 رسالة المعلمة</div><div class="sec-text">${esc(e.msg)}</div></div>` : '');
+    (e.msg ? `<div class="ev-msg"><div class="sec-title">رسالة المعلمة 💌</div><div class="sec-text">${esc(e.msg)}</div></div>` : '');
 }
 
 // ---------- بياناتي: القوائم والصورة والحفظ ----------
@@ -516,7 +515,7 @@ function renderPortal(p, surveyDone) { portalSurveyDone = surveyDone; drawHome(p
 // فتح قسم يقفل الباقي
 const TIPS = ['الحضور اليومي وعدم الغياب', 'إنجاز بطاقة الحفظ اليومي كاملة', 'إنجاز بطاقة المراجعة يوم الخميس', 'إنجاز التحديات يوميًا'];
 function tipCard() {
-  return `<div class="card hidden" id="tipCard">${TIPS.map(t => `<div class="tip">🏷️ ${t}</div>`).join('')}</div>`;
+  return `<div class="card hidden" id="tipCard">${TIPS.map(t => `<div class="tip">${t} 🏷️</div>`).join('')}</div>`;
 }
 const HOME_FOLD = [['profCard', 'profToggle'], ['jrCard', 'jrToggle'], ['tipCard', 'tipToggle']];
 // قسم واحد مفتوح بس في كل الصفحة: فتح أي قسم يقفل غيره، والضغط على المفتوح يقفله، وبدون وسيط يقفل الكل
@@ -557,7 +556,7 @@ async function showEventButton() {
 }
 
 function drawHome(p) {
-  let html = `<div class="ptop"><div class="topbar"><div class="t">🎙️ مداد التلقين</div>${TOPBAR_OUT}</div>`;
+  let html = `<div class="ptop"><div class="topbar"><div class="t">مداد التلقين 🎙️</div>${TOPBAR_OUT}</div>`;
 
   const initial = String(p.name || p.display || '').trim().charAt(0);
   const liveC = (Array.isArray(p.cycles) ? p.cycles : []).find(c => isLiveCycle(p, c));
@@ -569,9 +568,9 @@ function drawHome(p) {
     const MAX_SHOWN = 10;
     const live = liveC;
     const past = hist.filter(c => c !== liveC);
-    if (live) html += `<div class="dlbl">🌟 دورتي الحالية</div><div class="cpanel" id="cp${live.cycle}">${cycleSections(p, live)}</div>`;
-    if (past.length) html += `<button type="button" class="dlbl dtog" id="pastToggle">💡 دوراتي السابقة</button><div id="pastBox" class="hidden"><div class="tgrid">` +
-      past.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">${toAr(c.cycle)}</span></button>`).join('') +
+    if (live) html += `<div class="dlbl">دورتي الحالية 🌟</div><div class="cpanel" id="cp${live.cycle}">${cycleSections(p, live)}</div>`;
+    if (past.length) html += `<button type="button" class="dlbl dtog" id="pastToggle">دوراتي السابقة 💡</button><div id="pastBox" class="hidden"><div class="tgrid">` +
+      past.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="tn">${toAr(c.cycle)}</span><span class="te">${esc(c.emoji || '📘')}</span></button>`).join('') +
       (past.length > MAX_SHOWN ? `<button type="button" class="tmore" id="tmore" aria-label="المزيد من الدورات">▾</button>` : '') + `</div>` +
       past.map((x, i) => `<div class="cpanel${i === 0 ? '' : ' hidden'}" id="cp${x.cycle}">${cycleSections(p, x)}</div>`).join('') + `</div>`;
   }
@@ -632,7 +631,7 @@ function drawHome(p) {
 const WEEK_NAMES = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
 function weeklyHtml(c) {
   const w = c.weekly;
-  return w.weeks.map(x => `<div class="wcard"><div class="wt"><span>الأسبوع ${WEEK_NAMES[x.n - 1] || toAr(x.n)}</span>${x.star ? `<span>${esc(w.star || '⭐')} متميزة</span>` : ''}</div><div class="ws">${x.s.map(g => `<span>${esc(g)}</span>`).join('')}</div></div>`).join('') +
+  return w.weeks.map(x => `<div class="wcard"><div class="wt"><span>الأسبوع ${WEEK_NAMES[x.n - 1] || toAr(x.n)}</span>${x.star ? `<span>متميزة ${esc(w.star || '⭐')}</span>` : ''}</div><div class="ws">${x.s.map(g => `<span>${esc(g)}</span>`).join('')}</div></div>`).join('') +
     (c.att != null ? `<div class="pct"><div class="pn">${toAr(c.att)}٪</div><div class="pl">نسبة حضورك للدورة كاملة</div></div>` : '') +
     (w.legend && w.legend.length ? `<div class="lg">${w.legend.map(l => `<span><b>${esc(l[0])}</b> ${esc(l[1])}</span>`).join('')}</div>` : '');
 }
@@ -663,8 +662,9 @@ function nextCycleBlock(p) {
   if (!nx || !nx.start) return '';
   const days = muscatDayNum(nx.start) - muscatToday();
   if (days < 0) return '';
-  const when = days === 0 ? 'تبدأ اليوم' : days === 1 ? 'تبدأ غدًا' : days === 2 ? 'تبدأ بعد يومين' : `تبدأ بعد ${toAr(days)} ${days <= 10 ? 'أيام' : 'يومًا'}`;
-  return `<div class="nxc"><div class="nt">مداد التلقين ${toAr(nx.cycle)} ${when}</div><div class="nd">${dateAr(nx.start)}</div><div class="nr">باب التسجيل مفتوح للدورة القادمة</div><a class="regbtn" href="${STORE_URL}" target="_blank" rel="noopener">سجّلي الآن</a></div>`;
+  const left = days === 0 ? 'تبدأ اليوم' : days === 1 ? 'باقي يوم' : days === 2 ? 'باقي يومان' : `باقي ${toAr(days)} ${days <= 10 ? 'أيام' : 'يوم'}`;
+  const title = days === 0 ? `بداية مداد التلقين ${toAr(nx.cycle)} اليوم` : `${left} على بداية مداد التلقين ${toAr(nx.cycle)}`;
+  return `<div class="nxc"><div class="nt">${title}</div><div class="nd">${dateAr(nx.start)}</div><a class="regbtn" href="${STORE_URL}" target="_blank" rel="noopener">سجّلي الآن</a></div>`;
 }
 function cycleSecs(p, c) {
   const n = c.cycle;
@@ -678,10 +678,10 @@ function cycleSecs(p, c) {
   const isLive = isLiveCycle(p, c);
   const NA = txt => `<div class="empty" style="text-align:center">${txt}</div>`;
   secs.push(['doc' + n, '📄', 'المستندات', isLive ? NA('غير متوفرة حاليًا') : `<div class="dgrid">` +
-    col('🌟 بطاقة التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
-    col('🎓 شهادة الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) + `</div>`]);
+    col('بطاقة التميز 🌟', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
+    col('شهادة الحفظ 🎓', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) + `</div>`]);
   if (isLive) secs.push(['hifz' + n, '📖', 'المقرر', NA('غير متوفر حاليًا')]);
-  else if (mq.length) secs.push(['hifz' + n, '📖', 'المقرر', mq.map(x => `<div class="mq"><div class="ml">${x[0]} ${x[1]}</div><div class="sec-text">${esc(x[2])}</div></div>`).join('')]);
+  else if (mq.length) secs.push(['hifz' + n, '📖', 'المقرر', mq.map(x => `<div class="mq"><div class="ml">${x[1]} ${x[0]}</div><div class="sec-text">${esc(x[2])}</div></div>`).join('')]);
   if (ev) secs.push(['ev' + n, '⭐', 'تقييم الحلقات المباشرة', evRows(ev)]);
   if (hasWeekly) secs.push(['wk' + n, '📅', 'التقارير الأسبوعية', weeklyHtml(c)]);
   return secs;
@@ -719,7 +719,7 @@ function openDocModal(d, p) {
   const msg = esc(text).replace(/\*(.+?)\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
   const ov = document.createElement('div');
   ov.className = 'dov';
-  ov.innerHTML = `<div class="dbox"><button type="button" class="x">✕</button><p>${msg}</p><div class="dbtns"><button type="button" class="go alt" id="docView">👁️ عرض</button><button type="button" class="go" id="docGet">⬇️ تحميل</button></div></div>`;
+  ov.innerHTML = `<div class="dbox"><button type="button" class="x">✕</button><p>${msg}</p><div class="dbtns"><button type="button" class="go alt" id="docView">عرض 👁️</button><button type="button" class="go" id="docGet">تحميل ⬇️</button></div></div>`;
   document.body.appendChild(ov);
   // نجهّز المستند أول ما تنفتح النافذة عشان الضغط يكون فوري (قائمة المشاركة تحتاج ضغطة مباشرة)
   ready.catch(() => {});
@@ -733,14 +733,14 @@ function openDocModal(d, p) {
     btn.disabled = false;
   };
   const view = ov.querySelector('#docView'), get = ov.querySelector('#docGet');
-  view.addEventListener('click', () => guard(view, '👁️ عرض', r => {
+  view.addEventListener('click', () => guard(view, 'عرض 👁️', r => {
     const v = document.createElement('div');
     v.className = 'dov dview';
     v.innerHTML = `<button type="button" class="x">✕</button><img src="${r.imgUrl}" alt="">`;
     v.addEventListener('click', e => { if (e.target.tagName !== 'IMG') v.remove(); });
     document.body.appendChild(v);
   }));
-  get.addEventListener('click', () => guard(get, '⬇️ تحميل', async r => {
+  get.addEventListener('click', () => guard(get, 'تحميل ⬇️', async r => {
     const file = new File([r.file], fname, { type: r.file.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
