@@ -6772,8 +6772,9 @@ function portalBuildAllPages() {
       // نسبة الحضور ما تظهر إلا بعد انتهاء الدورة لأنها قبلها ناقصة
       const att = !r.done ? null : (ed && ed.att != null) ? ed.att : ((r.attendPct && r.attendPct[s.id] != null) ? r.attendPct[s.id] : (repAtt[r.id] && repAtt[r.id][s.id] != null ? repAtt[r.id][s.id] : null));
       const star = cycleStarOf(s, n);
-      const kt = computeArchiveKubraTaahud(s.id, n, s.joinCycle);
-      const hifz = (getArchive(s.id, n).hifz || '').trim() || (r.done ? '' : computeCycleHifzSummary(s).text || '');
+      // الدورة الجارية: المقرر والكبرى والتعاهد غير متوفرة في صفحة الطالبة لين تنتهي
+      const kt = r.done ? computeArchiveKubraTaahud(s.id, n, s.joinCycle) : {};
+      const hifz = r.done ? (getArchive(s.id, n).hifz || '').trim() : '';
       cycles.push({ done: r.done, cycle: n, emoji: getCycleEmoji(n) || '', hifz: compactRangeText(hifz), kubra: kt.kubra || '', taahud: kt.taahud || '', att, star,
         weekly: repLines[r.id][s.id] ? portalWeeklyFor(r, repLines[r.id][s.id], cycleTaahudWeeks(s, n)) : null });
     });

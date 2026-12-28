@@ -99,6 +99,7 @@
   .rect.open + .card { border-top: none; border-radius: 0 0 14px 14px; margin-bottom: 0.7rem; }
   .ptop .rect { margin: 0.9rem 0 0; background: var(--cream); border-color: var(--cream); }
   .ptop .rect.open { margin: 0.9rem 0 0; border-radius: 14px; background: var(--cream); border-color: var(--cream); color: var(--deep); }
+  .dtog { width: 100%; font-family: 'Cairo'; cursor: pointer; }
   .dlbl { display: flex; align-items: center; justify-content: center; height: 2.7rem; margin: 1.6rem 0 0.55rem; border-radius: 14px; border: 1.5px solid var(--deep); background: var(--box); color: var(--deep); font-weight: 600; font-size: 1rem; }
   .grow { flex: 1; min-height: 1.2rem; }
   .icons { margin-top: 2.8rem; display: flex; justify-content: center; gap: 1.1rem; margin-bottom: 0.9rem; }
@@ -550,10 +551,13 @@ function drawHome(p) {
     docItems = Array.isArray(p.docs) ? p.docs : [];
     // أزرار صغيرة: خمس دورات بالسطر (الأحدث أول)، وتفتح تلقائيًا على الأحدث. لو زادت عن سطرين يظهر سهم للمزيد
     const MAX_SHOWN = 10;
-    html += `<div class="dlbl">💡 دوراتي السابقة</div><div class="tgrid">` +
-      hist.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">${toAr(c.cycle)}</span></button>`).join('') +
-      (hist.length > MAX_SHOWN ? `<button type="button" class="tmore" id="tmore" aria-label="المزيد من الدورات">▾</button>` : '') + `</div>` +
-      hist.map((x, i) => `<div class="cpanel${i === 0 ? '' : ' hidden'}" id="cp${x.cycle}">${cycleSections(p, x)}</div>`).join('');
+    const live = hist.find(c => c.done === false);
+    const past = hist.filter(c => c.done !== false);
+    if (live) html += `<div class="dlbl">🌟 دورتي الحالية</div><div class="cpanel" id="cp${live.cycle}">${cycleSections(p, live)}</div>`;
+    if (past.length) html += `<button type="button" class="dlbl dtog" id="pastToggle">💡 دوراتي السابقة</button><div id="pastBox" class="hidden"><div class="tgrid">` +
+      past.map((c, i) => `<button type="button" class="tile${i === 0 ? ' on' : ''}${i >= MAX_SHOWN ? ' hidden xtra' : ''}" data-c="${c.cycle}"><span class="te">${esc(c.emoji || '📘')}</span><span class="tn">${toAr(c.cycle)}</span></button>`).join('') +
+      (past.length > MAX_SHOWN ? `<button type="button" class="tmore" id="tmore" aria-label="المزيد من الدورات">▾</button>` : '') + `</div>` +
+      past.map((x, i) => `<div class="cpanel${i === 0 ? '' : ' hidden'}" id="cp${x.cycle}">${cycleSections(p, x)}</div>`).join('') + `</div>`;
   }
 
   html += `<div class="grow"></div>` + rect('tipToggle', '🌟', 'كيف أكون متميزة؟') + tipCard() +
@@ -593,11 +597,13 @@ function drawHome(p) {
   $('pfSave').addEventListener('click', saveProfile);
   document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => {
     foldSections();
-    document.querySelectorAll('.cpanel').forEach(x => x.classList.add('hidden'));
+    document.querySelectorAll('#pastBox .cpanel').forEach(x => x.classList.add('hidden'));
     document.querySelectorAll('.tile').forEach(x => x.classList.remove('on'));
     $('cp' + t.dataset.c).classList.remove('hidden');
     t.classList.add('on');
   }));
+  const pt = $('pastToggle');
+  if (pt) pt.addEventListener('click', () => { foldSections(); $('pastBox').classList.toggle('hidden'); });
   const tm = $('tmore');
   if (tm) tm.addEventListener('click', () => { document.querySelectorAll('.xtra').forEach(x => x.classList.remove('hidden')); tm.remove(); });
   hist.forEach(c => wireCycle(p, c.cycle));
@@ -625,10 +631,13 @@ function cycleSecs(p, c) {
   const hasWeekly = c.weekly && Array.isArray(c.weekly.weeks) && c.weekly.weeks.length;
   const col = (title, list, fn) => `<div><div class="dh">${title}</div>` + (list.length ? list.map(fn).join('') : '<div class="empty" style="text-align:center">لا توجد</div>') + `</div>`;
   const secs = [];
-  secs.push(['doc' + n, '📄', 'المستندات', `<div class="dgrid">` +
+  const isLive = c.done === false;
+  const NA = txt => `<div class="empty" style="text-align:center">${txt}</div>`;
+  secs.push(['doc' + n, '📄', 'المستندات', isLive ? NA('غير متوفرة حاليًا') : `<div class="dgrid">` +
     col('🌟 بطاقة التميز', cards, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">بطاقة تميز دورة ${toAr(d.cycle)}</button>`) +
     col('🎓 شهادة الحفظ', certs, d => `<button type="button" class="drow" data-i="${docItems.indexOf(d)}">شهادة ختم الجزء ${juzNameAr(d.juz)}</button>`) + `</div>`]);
-  if (mq.length) secs.push(['hifz' + n, '📖', 'المقرر', mq.map(x => `<div class="mq"><div class="ml">${x[0]} ${x[1]}</div><div class="sec-text">${esc(x[2])}</div></div>`).join('')]);
+  if (isLive) secs.push(['hifz' + n, '📖', 'المقرر', NA('غير متوفر حاليًا')]);
+  else if (mq.length) secs.push(['hifz' + n, '📖', 'المقرر', mq.map(x => `<div class="mq"><div class="ml">${x[0]} ${x[1]}</div><div class="sec-text">${esc(x[2])}</div></div>`).join('')]);
   if (ev) secs.push(['ev' + n, '⭐', 'تقييم الحلقات المباشرة', evRows(ev)]);
   if (hasWeekly) secs.push(['wk' + n, '📅', 'التقارير الأسبوعية', weeklyHtml(c)]);
   return secs;
