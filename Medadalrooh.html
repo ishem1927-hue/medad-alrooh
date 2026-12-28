@@ -170,6 +170,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tjr-sec.red { background: #F8DAD5; color: #B3402F; }
   .tjr-row { display: flex; gap: 0.4rem; font-size: 0.8rem; color: var(--ink); padding: 0.15rem 0; }
   .tjr-row span:first-child { color: #8E7584; min-width: 1.3rem; }
+  .tjr-sub { display: block; font-size: 0.74rem; color: #8E7584; padding-top: 0.05rem; }
   #tajweed .tjf-wk.on { background: #EEE0E6; border-color: #D6BEC8; color: #3E2A3D; font-weight: 800; }
   #tajweed .tjf-chip { font-size: 0.72rem; font-weight: 800; padding: 0.1rem 0.65rem; border-radius: 9px; background: #D6BEC8; color: #8E7584; }
   #tajweed .tjf-chip.red { background: #FBE0DC; color: #B3402F; }
@@ -2961,10 +2962,18 @@ function tjRepGroups() {
     const graded = sub.graded_at && (!sub.edited_at || sub.graded_at >= sub.edited_at);
     if (!graded) { review.push(name); return; }
     const marks = (sub.graded && sub.graded.marks) || {};
-    (tjRepHwOpen(wk) && Object.values(marks).some(v => v !== 'ok') ? wait : done).push(name);
+    if (tjRepHwOpen(wk) && Object.values(marks).some(v => v !== 'ok')) { wait.push(name); return; }
+    const pg = tjGradesFor(s.id, wk);
+    done.push({ name, hw: sub.graded && sub.graded.grade !== undefined ? sub.graded.grade : null, part: pg && pg.part ? pg.part : 0 });
   });
   const ar = (a, b) => a.localeCompare(b, 'ar');
-  return { done: done.sort(ar), wait: wait.sort(ar), review: review.sort(ar) };
+  return { done: done.sort((a, b) => ar(a.name, b.name)), wait: wait.sort(ar), review: review.sort(ar) };
+}
+// درجات الطالبة تحت اسمها في التقرير: الواجب والمشاركة (المشاركة غير المسجلة = ٠)
+function tjRepNum(v, max) { return (v === null ? '—' : toAr(v).replace('.', '٫')) + '/' + toAr(max); }
+function tjRepDone(items) {
+  if (!items.length) return '';
+  return '<div class="tjr-sec green">✅ تم رصد الدرجة</div>' + items.map((x, i) => `<div class="tjr-row"><span>${toAr(i + 1)}.</span><span>${tjEsc(x.name)}<small class="tjr-sub">📝 الواجب: ${tjRepNum(x.hw, TJF_HW_MAX)}</small><small class="tjr-sub">🗣️ المشاركة: ${tjRepNum(x.part, 1)}</small></span></div>`).join('');
 }
 function tjRepList(title, names, cls) {
   if (!names.length) return '';
@@ -2978,7 +2987,7 @@ function tjRepRender() {
   h += '<div class="tj-wkrow">' + TJF_ORD.slice(0, 5).map((l, i) => `<button class="${wk === i + 1 ? 'on' : ''}" onclick="tjRepSetWeek(${i + 1})">${l}</button>`).join('') + '</div>';
   if (TJ_REP_OK) {
     const g = tjRepGroups();
-    h += tjRepList('✅ تم رصد الدرجة', g.done, 'green') + tjRepList('تم التسليم ولم تُرصد درجة', g.review, 'orange') + tjRepList('⚠️ بانتظار التسليم أو التعديل', g.wait, 'red');
+    h += tjRepDone(g.done) + tjRepList('تم التسليم ولم تُرصد درجة', g.review, 'orange') + tjRepList('⚠️ بانتظار التسليم أو التعديل', g.wait, 'red');
   }
   el.innerHTML = h;
 }
@@ -2986,7 +2995,8 @@ function tjRepCopy() {
   if (!TJ_REP_OK) return;
   const g = tjRepGroups();
   const sec = (t, a) => a.length ? `*${t}*\n` + a.map((n, i) => `${toAr(i + 1)}. ${n}`).join('\n') : '';
-  const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [sec('✅ تم رصد الدرجة', g.done), sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
+  const done = g.done.length ? '*✅ تم رصد الدرجة*\n' + g.done.map((x, i) => `${toAr(i + 1)}. ${x.name}\n   📝 الواجب: ${tjRepNum(x.hw, TJF_HW_MAX)}\n   🗣️ المشاركة: ${tjRepNum(x.part, 1)}`).join('\n') : '';
+  const text = `> *تقرير الواجب ${TJF_ORD[tjRepWeek() - 1]} 📝*\n\n` + [done, sec('⚠️ بانتظار التسليم أو التعديل', g.wait)].filter(Boolean).join('\n\n');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(() => showToast('✅ تم نسخ التقرير')).catch(() => { prompt('انسخي التقرير:', text); });
   } else {
