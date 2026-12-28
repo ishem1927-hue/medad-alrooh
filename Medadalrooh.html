@@ -5180,7 +5180,8 @@ function alertListFor(week, day) {
       if (kind === 'no_challenge' && isNoChallengeDay(week, day)) kind = null; // اليوم أصلًا ما فيه تحدي
     }
     const stu = byName[name];
-    if (kind && stu) list.push({ studentId: stu.id, studentName: stu.name, kind });
+    const comp = (kind === 'absent' || kind === 'excused') && !!entries[name + '_comp'];
+    if (kind && stu) list.push({ studentId: stu.id, studentName: stu.name, kind, comp });
   });
   maqAllStudents.forEach(stu => {
     const v = eventParticipants[stu.id];
@@ -5268,7 +5269,7 @@ function collectExpandedAlerts() {
     ATTEND_DAYS.forEach((day, d) => {
       if (!['sw', 'thu'].includes(day.type)) return;
       const list = alertListFor(w, d);
-      if (list.length) groups.push({ live: false, label: `الأسبوع ${weekName} — ${day.label}`, list });
+      if (list.length) groups.push({ live: false, w, d, label: `الأسبوع ${weekName} — ${day.label}`, list });
     });
   });
   const weekLabels = WEEK_NAMES.concat(['الحلقة الختامية']);
@@ -5290,8 +5291,26 @@ const ALERT_HEAD_STYLE = 'font-weight:800;color:var(--wine);font-size:0.85rem;ma
 const ALERT_ROW_STYLE = 'display:flex;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;';
 const EMPTY_ALERTS_HTML = '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات ✅</div>';
 
-function alertRowHTML(nameHTML, kind) {
-  return `<div style="${ALERT_ROW_STYLE}"><span style="font-weight:700;color:var(--ink);">${nameHTML}</span><span style="color:var(--wine);">${ALERT_LABELS[kind] || kind}</span></div>`;
+// زر التعويض يظهر للغياب والغياب بعذر في المتابعة الأسبوعية فقط (الحلقة المباشرة ما فيها تعويض)
+function alertCompHTML(a, g) {
+  if (g.live || (a.kind !== 'absent' && a.kind !== 'excused')) return '';
+  const name = String(a.studentName).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const btn = a.comp
+    ? 'background:var(--wine);color:#fff;border:1px solid var(--wine);'
+    : 'background:transparent;color:var(--wine);border:1px solid var(--wine);';
+  return `<button style="${btn}border-radius:8px;padding:0.15rem 0.5rem;font-family:inherit;font-size:0.75rem;font-weight:700;cursor:pointer;" onclick="toggleAlertComp('${name}',${g.w},${g.d})">${EMOJIS.absent_comp} ${a.comp ? 'معوّضة' : 'عوّضت'}</button>`
+    + (a.comp ? '' : `<span style="color:#c0392b;font-size:0.75rem;font-weight:700;">ما عوّضت</span>`);
+}
+function alertRowHTML(nameHTML, a, g) {
+  return `<div style="${ALERT_ROW_STYLE}"><span style="font-weight:700;color:var(--ink);">${nameHTML}</span><span style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;"><span style="color:var(--wine);">${ALERT_LABELS[a.kind] || a.kind}</span>${alertCompHTML(a, g)}</span></div>`;
+}
+function toggleAlertComp(name, w, d) {
+  const box = document.getElementById('expandedAlertsScroll');
+  const top = box ? box.scrollTop : 0;
+  toggleAbsentComp(name, d, w);
+  openExpandedAlertsPanel();
+  const box2 = document.getElementById('expandedAlertsScroll');
+  if (box2) box2.scrollTop = top;
 }
 
 function buildAlertsByDayHTML(groups) {
@@ -5300,7 +5319,7 @@ function buildAlertsByDayHTML(groups) {
     if (!items.length) return EMPTY_ALERTS_HTML;
     return items.map(g => {
       g.list.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
-      return `<div style="${ALERT_HEAD_STYLE}">📅 ${g.label}</div>` + g.list.map(a => alertRowHTML(firstTwoWords(a.studentName), a.kind)).join('');
+      return `<div style="${ALERT_HEAD_STYLE}">📅 ${g.label}</div>` + g.list.map(a => alertRowHTML(firstTwoWords(a.studentName), a, g)).join('');
     }).join('');
   };
   return `<div style="font-weight:900;color:var(--wine);font-size:0.9rem;margin-bottom:0.4rem;">📆 المتابعة الأسبوعية</div>
@@ -5313,12 +5332,12 @@ function buildAlertsByDayHTML(groups) {
 function buildAlertsByStudentHTML(groups) {
   const byStudent = {};
   groups.forEach(g => g.list.forEach(a => {
-    (byStudent[a.studentName] = byStudent[a.studentName] || []).push({ label: g.label, kind: a.kind });
+    (byStudent[a.studentName] = byStudent[a.studentName] || []).push({ a, g });
   }));
   const names = Object.keys(byStudent).sort((a, b) => a.localeCompare(b, 'ar'));
   if (!names.length) return EMPTY_ALERTS_HTML;
   return names.map(name => `<div style="${ALERT_HEAD_STYLE}">${firstTwoWords(name)} <span style="font-weight:500;color:var(--muted);">(${toAr(byStudent[name].length)})</span></div>`
-    + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.label}</span><span style="color:var(--wine);">${ALERT_LABELS[x.kind] || x.kind}</span></div>`).join('')).join('');
+    + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;"><span style="color:var(--wine);">${ALERT_LABELS[x.a.kind] || x.a.kind}</span>${alertCompHTML(x.a, x.g)}</span></div>`).join('')).join('');
 }
 
 let expandedAlertsMode = 'day';
@@ -5334,7 +5353,7 @@ function openExpandedAlertsPanel() {
       <button style="${tabStyle('day')}" onclick="setExpandedAlertsMode('day')">حسب اليوم</button>
       <button style="${tabStyle('student')}" onclick="setExpandedAlertsMode('student')">حسب الطالبة</button>
     </div>
-    <div style="max-height:60vh;overflow-y:auto;text-align:right;">
+    <div id="expandedAlertsScroll" style="max-height:60vh;overflow-y:auto;text-align:right;">
       ${expandedAlertsMode === 'student' ? buildAlertsByStudentHTML(groups) : buildAlertsByDayHTML(groups)}
     </div>`;
   showInfoModal('🛎️ التنبيهات الموسّعة', body);
