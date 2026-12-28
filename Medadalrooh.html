@@ -232,7 +232,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   body.supervisor-mode #talqeen #startNewCycleTopBtn,
   body.supervisor-mode #curSeg { display: none !important; }
   #supLogoutBtn, #switchAccountBtn { display: none; }
-  body:not(.admin-mode) .event-admin-only { display: none !important; }
+  body:not(.admin-mode):not(.supervisor-mode) .event-viewer-only { display: none !important; }
   body.supervisor-mode #supLogoutBtn, body.admin-mode #switchAccountBtn { display: inline-block; }
   .cur-seg { display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 14px; padding: 4px; margin-bottom: 0.9rem; }
   .cur-seg button { flex: 1; padding: 0.55rem 0.3rem; border: none; background: transparent; border-radius: 10px; font-family: 'Cairo'; font-size: 0.82rem; font-weight: 700; color: var(--muted); cursor: pointer; }
@@ -1077,7 +1077,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <button class="icon-btn-sm accent" id="supLogoutBtn" onclick="supervisorExit()" style="flex-shrink:0;padding:0.3rem 0.55rem;font-size:0.72rem;" title="تسجيل الخروج">🚪</button>
     </span>
     <span id="curriculumBarGroup" style="display:none;gap:0.3rem;margin-inline-start:auto;">
-      <button class="icon-btn-sm accent event-admin-only" id="eventTopBtn" onclick="openEventScreen()" style="position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;" title="المسابقة">🏆<span id="eventTopCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;"></span></button>
+      <button class="icon-btn-sm accent event-viewer-only" id="eventTopBtn" onclick="openEventScreen()" style="position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;" title="المسابقة">🏆<span id="eventTopCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;"></span></button>
       <button class="icon-btn-sm accent" id="attendAlertsTopBtn" onclick="openAlertsPanel()" style="display:none;position:relative;padding:0.3rem 0.55rem;font-size:0.72rem;">🔔<span id="attendAlertsCount" style="display:none;position:absolute;top:-4px;left:-4px;background:#c0392b;color:#fff;font-size:0.62rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 3px;"></span></button>
       <button class="icon-btn-sm accent" id="attendAlertsExpandedBtn" onclick="openExpandedAlertsPanel()" style="display:none;padding:0.3rem 0.55rem;font-size:0.72rem;" title="التنبيهات الموسّعة">🛎️</button>
       <button class="icon-btn-sm accent" id="attendSettingsTopBtn" onclick="openContextualSettings()" style="display:none;padding:0.3rem 0.55rem;font-size:0.72rem;">⚙️</button>
@@ -7319,7 +7319,7 @@ function setRating(id, val) {
 //   { out:true, reason, week, day, fixed } = انسحبت تلقائيًا من الفحص (fixed = سبب انسحابها زال)
 // EMOJIS.event_start = { week, day } اختياري: لو موجود الفحص يبدأ من هذا اليوم، وحلقات أسبوع البداية ما تنحسب
 function isEventAdmin() { return document.body.classList.contains('admin-mode'); }
-// الإدارة والمشرفة يشوفون شارة المسابقة (الرمز + الاسم)، والتعديل عليها للإدارة بس
+// الإدارة والمشرفة يشوفون شارة المسابقة وشاشتها ويعدّلون المشاركات؛ الإعدادات والانسحاب التلقائي والتقرير الأسبوعي للإدارة بس
 function isEventViewer() { return isEventAdmin() || document.body.classList.contains('supervisor-mode'); }
 function eventBadgeText() { return ((EMOJIS.event || '🔐') + ' ' + (EMOJIS.event_lbl || '')).trim(); }
 function eventEnabled() { return !!(EMOJIS.event_lbl && EMOJIS.event_lbl.trim()); }
@@ -7530,9 +7530,9 @@ function eventBadgeHTML(id) {
   return '<span class="toggle-kubra on" style="pointer-events:none;">' + escapeHTML(eventBadgeText()) + '</span>';
 }
 
-// زر المسابقة داخل بطاقة الطالبة المفتوحة — للإدارة بس (إضافة الطالبة للمسابقة أو إزالتها)
+// زر المسابقة داخل بطاقة الطالبة المفتوحة — للإدارة والمشرفة (إضافة الطالبة للمسابقة أو إزالتها)
 function eventCardButtonHTML(id) {
-  if (!isEventAdmin()) return '';
+  if (!isEventViewer()) return '';
   return '<div style="text-align:left;margin-bottom:0.6rem;"><button class="toggle-kubra ' + (eventIsOn(id) ? 'on' : '') + '" onclick="event.stopPropagation();toggleEventParticipant(' + id + ')" id="evbtn_' + id + '">' + escapeHTML(eventBadgeText()) + '</button></div>';
 }
 
