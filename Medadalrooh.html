@@ -3236,7 +3236,7 @@ function handleHomeLogoTap() {
 const HOME_STATS_KEY = 'madad_home_stats';
 function showHomeStats(st) {
   if (!st) return;
-  document.getElementById('factStudents').textContent = st.students >= 100 ? '+' + Math.floor(st.students / 100) * 100 : st.students;
+  document.getElementById('factStudents').textContent = st.students > 10 ? '+' + Math.floor((st.students - 1) / 10) * 10 : st.students;
   document.getElementById('factCourses').textContent = st.courses;
   document.getElementById('factPrograms').textContent = st.programs;
 }
