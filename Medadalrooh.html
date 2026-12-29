@@ -225,13 +225,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   body.teacher-mode #curriculumMainWrap .attend-actions-row,
   body.teacher-mode #curSeg { display: none !important; }
   /* وضع المشرفة: الرئيسية والمتابعة الأسبوعية والأرشيف (قراءة فقط)، بدون أزرار الإدارة والإعدادات والحلقة المباشرة */
-  body.supervisor-mode #talqeen .tabbar .tab:not([data-tab="panel-home"]):not([data-tab="panel-curriculum"]):not([data-tab="panel-archive"]),
+  body.supervisor-mode #talqeen .tabbar .tab:not([data-tab="panel-home"]):not([data-tab="panel-curriculum"]):not([data-tab="panel-archive"]):not(#nextCycleTabBtn),
   body.supervisor-mode #talqeen #adminTopBtn,
   body.supervisor-mode #talqeen #studentsToolsBtn,
   body.supervisor-mode #talqeen #studentsRefreshTopBtn,
   body.supervisor-mode #talqeen #attendSettingsTopBtn,
   body.supervisor-mode #talqeen #startNewCycleTopBtn,
   body.supervisor-mode #curSeg { display: none !important; }
+  #nextCycleTabBtn { display: none; }
+  body.supervisor-mode #talqeen #nextCycleTabBtn { display: flex; }
   #supLogoutBtn, #switchAccountBtn { display: none; }
   body:not(.admin-mode):not(.supervisor-mode) .event-viewer-only { display: none !important; }
   body.supervisor-mode #supLogoutBtn, body.admin-mode #switchAccountBtn { display: inline-block; }
@@ -1545,6 +1547,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <div class="tab active" data-tab="panel-home" onclick="handleHomeTabTap(this)"><span class="tab-icon">🏠</span>الرئيسية</div>
     <div class="tab" data-tab="panel-students" onclick="setTalqeenTab(this,'panel-students')"><span class="tab-icon">👩‍🎓</span>الطالبات</div>
     <div class="tab" data-tab="panel-curriculum" onclick="openCurriculumTab(this)"><span class="tab-icon">📋</span>المتابعة</div>
+    <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon">📝</span>الدورة القادمة</div>
     <div class="tab" id="calcTabBtn" data-tab="panel-calculator" onclick="setTalqeenTab(this,'panel-calculator')" style="display:none;"><span class="tab-icon">💰</span>الحاسبة</div>
     <div class="tab" id="reportTabBtn" data-tab="panel-report" onclick="setTalqeenTab(this,'panel-report'); renderReportTab();"><span class="tab-icon">📈</span>التقرير</div>
     <div class="tab" data-tab="panel-schedule" onclick="setTalqeenTab(this,'panel-schedule')"><span class="tab-icon">📅</span>المواعيد</div>
@@ -5863,12 +5866,14 @@ function paintNextCycleList() {
   const list = pool
     .filter(s => (!q || normalizeForMatch2(s.name).includes(q)) && (ncFilter === 'all' || (ncFilter === 'yes') === (s.nextCycle === true)))
     .sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
-  document.getElementById('ncList').innerHTML = list.length ? list.map(s => {
+  const payIcon = s => { const h = hasibStudents.find(x => x.id === s.id); return !h ? '' : h.pay === 'kafala' ? '🪑' : h.pay === 'pending' ? '⏳' : '💸'; };
+  document.getElementById('ncList').innerHTML = list.length ? list.map((s, i) => {
     const on = s.nextCycle === true;
     const tag = s.joinCycle > currentCycleNumber ? '<span style="font-size:0.65rem;background:var(--surface2);color:var(--wine);border-radius:8px;padding:1px 6px;margin-right:6px;">جديدة</span>'
       : s.active === false ? '<span style="font-size:0.65rem;color:var(--muted);margin-right:6px;">(غير نشيطة)</span>' : '';
     return `<div onclick="toggleNextCycle(${s.id})" style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0.2rem;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.85rem;">
-      <span>${escapeHTML(s.name)}${tag}</span>
+      <span style="flex:1;"><span style="display:inline-block;min-width:1.4rem;color:var(--muted);font-size:0.75rem;">${toAr(i + 1)}.</span>${escapeHTML(s.name)}${tag}</span>
+      <span style="font-size:1rem;margin-left:0.6rem;">${payIcon(s)}</span>
       <span style="position:relative;flex:none;width:2.6rem;height:1.5rem;border-radius:1rem;background:${on ? 'var(--wine)' : 'var(--border)'};"><span style="position:absolute;top:0.2rem;${on ? 'left:0.2rem' : 'right:0.2rem'};width:1.1rem;height:1.1rem;border-radius:50%;background:#fff;"></span></span></div>`;
   }).join('') : '<div style="color:var(--muted);font-size:0.82rem;padding:0.6rem 0;text-align:center;">ما فيه أسماء</div>';
 }
