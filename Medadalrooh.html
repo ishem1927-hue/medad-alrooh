@@ -331,6 +331,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   .filter-bar { display: flex; gap: 0.3rem; margin: 0 1.2rem 1rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .filter-bar::-webkit-scrollbar { display: none; }
+  .att-sec { display: flex; align-items: center; justify-content: space-between; margin: 0.9rem 0.2rem 0.5rem; font-size: 0.82rem; font-weight: 700; color: var(--wine); }
+  .att-sec b { background: var(--wine); color: #fff; border-radius: 10px; padding: 0 0.6rem; font-weight: 600; font-size: 0.75rem; }
+  .att-sec.done b { background: var(--muted); }
+  .att-sub { margin: 0.7rem 0.2rem 0.4rem; font-size: 0.72rem; color: var(--muted); }
+  .att-ok { margin: 0.2rem 0.2rem 0.4rem; font-size: 0.8rem; color: var(--green); }
   .stu-search { margin: 0 1.2rem 0.8rem; }
   .stu-search input { width: 100%; box-sizing: border-box; padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); color: var(--ink); font-family: inherit; font-size: 0.85rem; }
   .filter-bar .filter-btn { flex-shrink: 0; padding: 0.35rem 0.55rem; font-size: 0.72rem; }
@@ -5384,12 +5389,14 @@ function setAttendForKey(dayKey, s, v) {
   const cur = getAttendVal(currentWeek, dayKey, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, dayKey, s, newVal);
+  closeCardOnMark(s, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendThu(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, s, newVal);
+  closeCardOnMark(s, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendThuKubra(s, v) {
@@ -5403,6 +5410,7 @@ function setAttendSW(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, s, newVal);
+  closeCardOnMark(s, newVal);
   saveAttendData(); renderCurriculumTab();
 }
 function toggleAbsentComp(s, dayIdx, weekOverride) {
@@ -7985,7 +7993,7 @@ function renderSatView() {
   // طالبات الحلقة والفترة المختارة
   var grp = maqAllStudents.filter(function(s){ return getStudentHalqaId(s.id) === currentLiveHalqa && getStudentPeriod(s.id) === currentLivePeriod; });
   if (!grp.length) { el.innerHTML += '<div class="empty-state"><div>ما فيه طالبات موزّعات على هذي الفترة بعد</div></div>'; return; }
-  grp.forEach(function(s,idx) {
+  var renderLiveCard = function(s,idx) {
     var sd = getStudentData(currentWeek, s.id);
     var kb = getKubra(s.id);
     var th = getTaahud(s.id);
@@ -8097,7 +8105,8 @@ function renderSatView() {
           : '')
         +'</div>';
     el.appendChild(card);
-  });
+  };
+  renderAttendSections(el, grp, function(x){ return !!getAttendVal(currentWeek, liveAttendKey(), x.name); }, function(){ return false; }, renderLiveCard);
 }
 // تثبيت/فك تثبيت فترتي (ثلاث ضغطات سريعة على نفس الفترة) — يحفظ الحلقة معها
 function toggleLivePeriodPin(period) {
@@ -8138,6 +8147,29 @@ function renderGroupTabs(groups, activeKey, onSelect, isPinned, onPin) {
   });
 }
 
+// يقسّم البطاقات: المتبقيات فوق (والمستبعدات بـ٣ غيابات تحتها بترقيم لوحدها)، ثم "تم التحضير" بنفس الترتيب. أي حضور (حتى الغياب والعذر) يعتبر تحضيرًا
+function renderAttendSections(el, list, isMarked, isExcluded, renderCard) {
+  const add = (cls, html) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; el.appendChild(d); };
+  const rem = list.filter(x => !isMarked(x)), done = list.filter(isMarked);
+  const R = { inn: rem.filter(x => !isExcluded(x)), out: rem.filter(isExcluded) };
+  const D = { inn: done.filter(x => !isExcluded(x)), out: done.filter(isExcluded) };
+  add('att-sec', '<span>المتبقيات</span><b>' + toAr(R.inn.length) + ' من ' + toAr(R.inn.length + D.inn.length) + '</b>');
+  if (!R.inn.length) add('att-ok', '✅ انحضّر الكل');
+  R.inn.forEach((x, i) => renderCard(x, i));
+  if (R.out.length) { add('att-sub', 'غير محسوبات في العدد الكلي'); R.out.forEach((x, i) => renderCard(x, i)); }
+  if (done.length) {
+    add('att-sec done', '<span>تم التحضير</span><b>' + toAr(D.inn.length) + '</b>');
+    D.inn.forEach((x, i) => renderCard(x, i));
+    if (D.out.length) { add('att-sub', 'غير محسوبات في العدد الكلي'); D.out.forEach((x, i) => renderCard(x, i)); }
+  }
+}
+// بعد ما تنحضّر الطالبة تنقفل بطاقتها وتنزل لقسم "تم التحضير"
+function closeCardOnMark(name, newVal) {
+  if (!newVal) return;
+  const st = maqAllStudents.find(x => x.name === name);
+  if (st && openMaqCardId === st.id) openMaqCardId = null;
+}
+
 function renderMaqStudents() {
   const el = document.getElementById('maqStudentList');
   el.innerHTML = '';
@@ -8176,9 +8208,7 @@ function renderMaqStudents() {
 
   // عرض طالبات المجموعة المختارة فقط
   const groupStudents = groupMap[currentGroupTab] || [];
-  let globalIdx = 0;
-  groupStudents.forEach((s) => {
-      const idx = globalIdx++;
+  const renderCard = (s, idx) => {
     const sd = getStudentData(currentWeek, s.id);
     const kb = getKubra(s.id);
     const th = getTaahud(s.id);
@@ -8242,7 +8272,8 @@ function renderMaqStudents() {
       </div>
     `;
     el.appendChild(card);
-  }); // نهاية forEach الطالبات
+  }; // نهاية بناء البطاقة
+  renderAttendSections(el, groupStudents, x => !!getAttendVal(currentWeek, currentDay, x.name), x => computeStudentDailyStatus(x.name, currentWeek, currentDay).excluded, renderCard);
 }
 
 function toggleMaqCard(id) {
