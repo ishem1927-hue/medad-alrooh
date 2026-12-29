@@ -331,6 +331,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   .filter-bar { display: flex; gap: 0.3rem; margin: 0 1.2rem 1rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .filter-bar::-webkit-scrollbar { display: none; }
+  .stu-search { margin: 0 1.2rem 0.8rem; }
+  .stu-search input { width: 100%; box-sizing: border-box; padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); color: var(--ink); font-family: inherit; font-size: 0.85rem; }
   .filter-bar .filter-btn { flex-shrink: 0; padding: 0.35rem 0.55rem; font-size: 0.72rem; }
   .filter-btn {
     padding: 0.4rem 0.9rem; border-radius: 20px; border: 1px solid var(--border);
@@ -1118,6 +1120,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <div class="tab-panel" id="panel-students">
 
       <div class="filter-bar" id="studentFilterBar"></div>
+      <div class="stu-search"><input type="search" id="studentSearch" placeholder="🔍 ابحثي باسم الطالبة (نشيطة أو غير نشيطة)" oninput="onStudentSearch(this.value)"></div>
 
       <div class="student-list-wrap">
         <div id="studentList"></div>
@@ -1188,8 +1191,6 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
             <div class="emoji-row"><input id="e_absent" onchange="saveEmojiEdit()"><input id="e_absent_lbl" placeholder="غياب بدون عذر" onchange="saveEmojiEdit()"></div>
             <div class="emoji-row"><input id="e_absent_comp" onchange="saveEmojiEdit()"><input id="e_absent_comp_lbl" placeholder="غياب معوّض" onchange="saveEmojiEdit()"></div>
             <div class="emoji-row"><input id="e_star" onchange="saveEmojiEdit()"><input id="e_star_lbl" placeholder="متميزة" onchange="saveEmojiEdit()"></div>
-            <div class="stitle" style="margin-top:1rem;">🔖 رمز الدورة</div>
-            <div class="emoji-row"><input id="e_cycle_emoji" onchange="saveCycleEmoji()"><select id="e_cycle_sel" onchange="loadCycleEmojiField()" style="font-family:inherit;padding:0.3rem;border-radius:8px;border:1px solid var(--border);"></select></div>
             <div class="stitle" style="margin-top:1rem;">🎉 المسابقة (اختياري)</div>
             <div class="emoji-row"><input id="e_event" onchange="saveEmojiEdit()"><input id="e_event_lbl" placeholder="اسم المسابقة" onchange="saveEmojiEdit()"></div>
             <div class="stitle" style="margin-top:1rem;">📋 رموز التقرير اليومي</div>
@@ -1929,9 +1930,9 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       </div>
     </button>
 
-    <button class="tasks-progress-card" onclick="previewNextCycleRegistrations()" style="margin-top:0.7rem;text-align:right;border:none;width:100%;">
+    <button class="tasks-progress-card" onclick="openNextCycleScreen()" style="margin-top:0.7rem;text-align:right;border:none;width:100%;">
       <div class="tasks-progress-head" style="margin-bottom:0;">
-        <span>👀 المسجّلات بالدورة القادمة</span>
+        <span>📝 الدورة القادمة</span>
       </div>
     </button>
 
@@ -3307,7 +3308,7 @@ function saveHalqaDist() {
   syncPush('madad_halqa_dist');
 }
 
-let activeCardFilter = null; // null | 'hifz' | 'juz' | 'surah' | 'current' | 'name' | 'nextcycle' | 'regtype' | 'path' | 'notes'
+let activeCardFilter = null; // null | 'hifz' | 'juz' | 'surah' | 'current' | 'name' | 'regtype' | 'path' | 'notes'
 
 function toAr(n) {
   return n.toString().replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -3866,18 +3867,22 @@ function addStudent() {
   if (twin) askSameStudent('مداد التجويد', twin.name, same => finishAddStudent(name, same ? twin : null));
   else finishAddStudent(name, null);
 }
-function finishAddStudent(name, twin) {
+// opts.next = طالبة جديدة للدورة القادمة: تنضاف غير نشيطة ومسجّلة بالدورة القادمة وتاخذ رمزها، وتتفعّل مع بدء الدورة الجديدة
+function finishAddStudent(name, twin, opts) {
+  const next = !!(opts && opts.next);
+  const joinC = next ? currentCycleNumber + 1 : currentCycleNumber;
   const newStudent = {
     id: Date.now(),
     name,
-    age: document.getElementById('newAge').value.trim(),
+    age: next ? opts.age : document.getElementById('newAge').value.trim(),
     group: '',
-    active: true,
-    joinCycle: currentCycleNumber,
-    joinCycleEmoji: cycleEmojiOverride(currentCycleNumber) || CYCLE_JOIN_EMOJIS[currentCycleNumber] || EMOJIS.star || '',
+    active: !next,
+    joinCycle: joinC,
+    joinCycleEmoji: cycleEmojiOverride(joinC) || (next ? '' : CYCLE_JOIN_EMOJIS[joinC] || EMOJIS.star || ''),
     stopCycle: null,
     stopReason: ''
   };
+  if (next) newStudent.nextCycle = true;
   if (twin) { newStudent.tjId = twin.id; twin.ptId = newStudent.id; tjSave(); }
   students.push(newStudent);
   hasibStudents.push({ id: newStudent.id, name: newStudent.name, pay: 'pending' }); // تنضاف للحاسبة تلقائيًا بحالة مدفوع
@@ -4017,6 +4022,8 @@ function autoSaveStudentField(id, field, val) {
   renderStudents();
 }
 
+let studentSearchText = '';
+function onStudentSearch(v) { studentSearchText = v; renderStudents(); }
 function setFilter(f, btn) {
   currentFilter = f;
   renderFilterBar();
@@ -4075,6 +4082,9 @@ function renderStudents() {
     list = students.filter(s => s.group === g && s.active !== false);
   }
 
+  // البحث بالاسم يشمل كل الطالبات (نشيطات وغير نشيطات) بغض النظر عن الفلتر
+  const sq = normalizeForMatch2(studentSearchText);
+  if (sq) list = students.filter(s => normalizeForMatch2(s.name).includes(sq));
   list = [...list].sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
 
   const el = document.getElementById('studentList');
@@ -4103,7 +4113,6 @@ function renderStudents() {
       ['surah', 'تحديد السور المكتملة'],
       ['current', 'السورة الحالية'],
       ['name', 'الاسم والعمر'],
-      ['nextcycle', 'الدورة القادمة'],
       ['regtype', 'نوع التسجيل'],
       ['path', 'المسار'],
       ['notes', 'ملاحظات'],
@@ -4198,12 +4207,6 @@ function renderStudents() {
             <button type="button" onclick="setNameDisplayStyle(${s.id}, 'laqab')" style="font-size:0.75rem;padding:0.3rem 0.7rem;border-radius:16px;border:1.5px solid;cursor:pointer;font-family:inherit;${s.nameDisplayStyle==='laqab'?'background:var(--wine);color:#fff;border-color:var(--wine);':'background:transparent;color:var(--ink);border-color:var(--border);'}">اسم + لقب</button>
           </div>
           ${portalProfileBlock(s)}
-        ` : ''}
-
-        ${filt === 'nextcycle' ? `
-          <div style="display:flex;align-items:center;gap:0.5rem;">
-            <button type="button" onclick="setNextCycle(${s.id}, true)" id="enc_yes_${s.id}" style="font-size:0.78rem;padding:0.3rem 0.7rem;border-radius:16px;border:1.5px solid;cursor:pointer;font-family:inherit;${s.nextCycle===true?'background:var(--wine);color:#fff;border-color:var(--wine);':'background:transparent;color:var(--ink);border-color:var(--border);'}">✅ مسجّلة</button>
-          </div>
         ` : ''}
 
         ${filt === 'regtype' ? `
@@ -4764,10 +4767,6 @@ function openAttendSettings(subTab) {
     halqaDistCount = null;
     renderGroupDistTool();
     renderHalqaDistTool();
-    const cycSel = document.getElementById('e_cycle_sel');
-    cycSel.innerHTML = Array.from({ length: currentCycleNumber }, (_, i) => i + 1).map(n => `<option value="${n}">دورة ${toAr(n)}</option>`).join('');
-    cycSel.value = String(currentCycleNumber);
-    loadCycleEmojiField();
     document.getElementById('e_sat').value = EMOJIS.sat_attend;
     document.getElementById('e_sat_lbl').value = EMOJIS.sat_attend_lbl || 'حضور الحلقة المباشرة';
     document.getElementById('e_sat2').value = EMOJIS.sat2_attend;
@@ -4801,25 +4800,6 @@ function openAttendSettings(subTab) {
   }
 }
 
-function loadCycleEmojiField() {
-  const n = parseInt(document.getElementById('e_cycle_sel').value, 10);
-  document.getElementById('e_cycle_emoji').value = getCycleEmoji(n) || '';
-}
-function saveCycleEmoji() {
-  const n = parseInt(document.getElementById('e_cycle_sel').value, 10);
-  const v = document.getElementById('e_cycle_emoji').value.trim();
-  if (!n || !v) return;
-  if (!EMOJIS.cycleEmoji) EMOJIS.cycleEmoji = {};
-  EMOJIS.cycleEmoji[n] = v;
-  saveEmojis();
-  // يتحدث رمز الدورة في ملفات الطالبات اللي انضمت فيها وفي صفحة الطالبة
-  students.forEach(s => { if (s.joinCycle === n) s.joinCycleEmoji = v; });
-  const row = scheduleRows.find(r => r.done && parseInt(toEnDigits(r.num), 10) === n);
-  if (row) { row.joinEmoji = v; saveSchedule(); }
-  saveStudents();
-  try { renderStudents(); } catch (e) {}
-  showToast('تم حفظ رمز الدورة ✅');
-}
 function saveEmojiEdit() {
   const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
   try {
@@ -5703,21 +5683,6 @@ function setStudentTaahudExcused(id, excused) {
   showToast(excused ? 'تم تسجيلها مستأذنة من التعاهد ✅' : 'رجع التعاهد عادي ✅');
 }
 
-function setNextCycle(id, val) {
-  const s = students.find(x => x.id === id);
-  if (!s) return;
-  // toggle: لو نفس القيمة تُلغى
-  s.nextCycle = s.nextCycle === val ? null : val;
-  saveStudents();
-  // تحديث مظهر الزر
-  const yesBtn = document.getElementById('enc_yes_' + id);
-  if (yesBtn) {
-    yesBtn.style.background = s.nextCycle === true ? 'var(--wine)' : 'transparent';
-    yesBtn.style.color = s.nextCycle === true ? '#fff' : 'var(--ink)';
-    yesBtn.style.borderColor = s.nextCycle === true ? 'var(--wine)' : 'var(--border)';
-  }
-}
-
 function resetHalqaSectionsOnly() {
   showConfirmModal(
     '🧹 تصفير توزيع الحلقات المباشرة',
@@ -5854,24 +5819,97 @@ function getWeek4EndPoint(hifzText, fallbackSurah) {
 
 // يحدّث المراجعة الكبرى القديمة بآخر نقطة وصلها مقرر الأسبوع الرابع — بدون أي دمج أو حساب اتجاه،
 // يلمس بس "آخر شق" من الكبرى القديمة (بعد آخر +)، والباقي ينسخ حرفيًا زي ما هو
-// عرض للقراءة فقط (بدون أي تنفيذ أو تأثير) لأسماء المسجّلات بالدورة القادمة لحد الآن
-function previewNextCycleRegistrations() {
-  const toActivate = students.filter(s => s.nextCycle === true).slice().sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  const bodyHtml = toActivate.length
-    ? '<div style="text-align:right;">' + toActivate.map((s,i) => '<div style="font-size:0.85rem;padding:0.25rem 0;border-bottom:1px solid var(--border);">' + toAr(i+1) + '. ' + s.name + '</div>').join('') + '</div>'
-    : '<div style="color:var(--muted);font-size:0.82rem;">ما فيه أي طالبة مسجّلة بعد.</div>';
-  showInfoModal('👀 المسجّلات بالدورة القادمة (' + toAr(toActivate.length) + ')', bodyHtml);
+// ===================== شاشة الدورة القادمة =====================
+// تسجيل الطالبات بالدورة القادمة بمفتاح لكل اسم، وإضافة طالبة جديدة لها، وتحديد رمز الدورة القادمة (مكانه الوحيد)
+let ncFilter = 'all', ncQuery = '';
+function openNextCycleScreen() {
+  ncFilter = 'all'; ncQuery = '';
+  const n = currentCycleNumber + 1;
+  const inp = 'width:100%;box-sizing:border-box;padding:0.45rem 0.6rem;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--ink);font-family:inherit;font-size:0.82rem;';
+  document.getElementById('infoModalTitle').textContent = '📝 الدورة القادمة · مداد التلقين ' + toAr(n);
+  document.getElementById('infoModalBody').innerHTML = `<div style="white-space:normal;text-align:right;">
+    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.6rem;">
+      <span style="font-size:0.8rem;">رمز مداد التلقين ${toAr(n)}:</span>
+      <input id="ncEmoji" value="${escapeHTML(cycleEmojiOverride(n))}" onchange="saveNextCycleEmoji()" style="width:3.6rem;text-align:center;font-size:1.2rem;padding:0.2rem;border:1px solid var(--border);border-radius:8px;background:var(--surface2);">
+    </div>
+    <div id="ncCount" style="font-size:0.8rem;color:var(--wine);margin-bottom:0.5rem;"></div>
+    <input id="ncSearch" type="search" placeholder="🔍 ابحثي بالاسم" oninput="ncQuery=this.value;paintNextCycleList()" style="${inp}">
+    <div id="ncChips" style="display:flex;gap:0.35rem;margin:0.5rem 0;"></div>
+    <div id="ncList" style="max-height:40vh;overflow:auto;"></div>
+    <button type="button" onclick="toggleNcAdd()" style="width:100%;margin-top:0.6rem;padding:0.55rem;border:none;border-radius:12px;background:var(--wine);color:#fff;font-family:inherit;font-weight:600;font-size:0.85rem;cursor:pointer;">➕ طالبة جديدة للدورة القادمة</button>
+    <div id="ncAdd" style="display:none;margin-top:0.5rem;">
+      <input id="ncNewName" placeholder="الاسم" style="${inp}margin-bottom:0.4rem;">
+      <input id="ncNewAge" placeholder="العمر" inputmode="numeric" style="${inp}margin-bottom:0.4rem;">
+      <button type="button" onclick="addNextCycleStudent()" style="width:100%;padding:0.5rem;border:1.5px solid var(--wine);border-radius:12px;background:transparent;color:var(--wine);font-family:inherit;font-weight:600;font-size:0.85rem;cursor:pointer;">إضافة</button>
+    </div></div>`;
+  paintNextCycleList();
+  document.getElementById('infoModal').classList.add('open');
+}
+function paintNextCycleList() {
+  const q = normalizeForMatch2(ncQuery);
+  const pool = students.filter(s => s.name && !s.withdrawn);
+  const regCount = pool.filter(s => s.nextCycle === true).length;
+  document.getElementById('ncCount').textContent = 'المسجّلات: ' + toAr(regCount);
+  document.getElementById('ncChips').innerHTML = [['all', 'الكل'], ['yes', 'مسجلة'], ['no', 'غير مسجلة']].map(([k, l]) =>
+    `<button type="button" onclick="ncFilter='${k}';paintNextCycleList()" style="flex:1;padding:0.35rem 0;border-radius:14px;border:1px solid ${ncFilter === k ? 'var(--wine)' : 'var(--border)'};background:${ncFilter === k ? 'var(--wine)' : 'var(--surface2)'};color:${ncFilter === k ? '#fff' : 'var(--ink)'};font-family:inherit;font-size:0.78rem;cursor:pointer;">${l}</button>`).join('');
+  const list = pool
+    .filter(s => (!q || normalizeForMatch2(s.name).includes(q)) && (ncFilter === 'all' || (ncFilter === 'yes') === (s.nextCycle === true)))
+    .sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
+  document.getElementById('ncList').innerHTML = list.length ? list.map(s => {
+    const on = s.nextCycle === true;
+    const tag = s.joinCycle > currentCycleNumber ? '<span style="font-size:0.65rem;background:var(--surface2);color:var(--wine);border-radius:8px;padding:1px 6px;margin-right:6px;">جديدة</span>'
+      : s.active === false ? '<span style="font-size:0.65rem;color:var(--muted);margin-right:6px;">(غير نشيطة)</span>' : '';
+    return `<div onclick="toggleNextCycle(${s.id})" style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0.2rem;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.85rem;">
+      <span>${escapeHTML(s.name)}${tag}</span>
+      <span style="position:relative;flex:none;width:2.6rem;height:1.5rem;border-radius:1rem;background:${on ? 'var(--wine)' : 'var(--border)'};"><span style="position:absolute;top:0.2rem;${on ? 'left:0.2rem' : 'right:0.2rem'};width:1.1rem;height:1.1rem;border-radius:50%;background:#fff;"></span></span></div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:0.82rem;padding:0.6rem 0;text-align:center;">ما فيه أسماء</div>';
+}
+function toggleNextCycle(id) {
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  s.nextCycle = s.nextCycle === true ? null : true;
+  saveStudents();
+  paintNextCycleList();
+}
+function saveNextCycleEmoji() {
+  const n = currentCycleNumber + 1;
+  const v = document.getElementById('ncEmoji').value.trim();
+  if (!EMOJIS.cycleEmoji) EMOJIS.cycleEmoji = {};
+  if (v) EMOJIS.cycleEmoji[n] = v; else delete EMOJIS.cycleEmoji[n];
+  saveEmojis();
+  students.forEach(s => { if (s.joinCycle === n) s.joinCycleEmoji = v; }); // الجديدات المضافات للدورة القادمة ياخذن الرمز
+  saveStudents();
+  showToast(v ? 'تم حفظ رمز الدورة ✅' : 'انمسح رمز الدورة');
+}
+function toggleNcAdd() {
+  const box = document.getElementById('ncAdd');
+  const open = box.style.display !== 'none';
+  box.style.display = open ? 'none' : 'block';
+  if (!open) document.getElementById('ncNewName').focus();
+}
+function addNextCycleStudent() {
+  const name = document.getElementById('ncNewName').value.trim();
+  if (!name) { document.getElementById('ncNewName').focus(); return; }
+  const age = document.getElementById('ncNewAge').value.trim();
+  const key = normalizeForMatch2(name);
+  const twin = tjStudents.find(x => !x.ptId && normalizeForMatch2(x.name) === key);
+  const done = same => { finishAddStudent(name, same ? twin : null, { next: true, age }); openNextCycleScreen(); };
+  if (twin) { closeInfoModal(); askSameStudent('مداد التجويد', twin.name, done); } else done(false);
 }
 
 function startNewCycle() {
-  // ملخص الدورة القادمة
+  // رمز الدورة القادمة لازم يكون محدد، وإلا المستجدات ياخذن رمز غلط
+  if (!cycleEmojiOverride(currentCycleNumber + 1)) {
+    showToast('اكتبي رمز الدورة القادمة أول');
+    openNextCycleScreen();
+    return;
+  }
+  // ملخص الدورة القادمة: غير المسجّلة تتعطّل
   const toActivate = students.filter(s => s.nextCycle === true);
-  const toDeactivate = students.filter(s => s.nextCycle === false);
-  const undecided = students.filter(s => s.nextCycle == null);
+  const toDeactivate = students.filter(s => s.nextCycle !== true && s.active !== false);
   const summaryHtml =
     (toActivate.length ? '<div style="color:var(--wine);font-size:0.82rem;margin-bottom:0.3rem;">✅ ستُفعَّل (' + toActivate.length + '): ' + toActivate.map(s=>s.name).join('، ') + '</div>' : '') +
-    (toDeactivate.length ? '<div style="color:#c0392b;font-size:0.82rem;margin-bottom:0.3rem;">❌ ستُعطَّل (' + toDeactivate.length + '): ' + toDeactivate.map(s=>s.name).join('، ') + '</div>' : '') +
-    (undecided.length ? '<div style="color:var(--muted);font-size:0.78rem;">⏸ لم يُحدَّد (' + undecided.length + ' طالبة) — ستبقى كما هي</div>' : '');
+    (toDeactivate.length ? '<div style="color:#c0392b;font-size:0.82rem;margin-bottom:0.3rem;">❌ ستُعطَّل (' + toDeactivate.length + '): ' + toDeactivate.map(s=>s.name).join('، ') + '</div>' : '');
   showConfirmModal(
     '🔄 بداية دورة جديدة',
     'سيتم مسح <b>الحضور والتقييم، والمجموعات، والحلقة المباشرة، ومقرر الحفظ، وتقسيم المراجعة الكبرى</b> للدورة الحالية.<br>(أرشيف المقررات ما يتأثر إطلاقًا، وتفاصيل الدورة تنحفظ في أرشيف الدورات وتقدرين تعدلينها).<br><br>' + summaryHtml,
@@ -5899,6 +5937,8 @@ function startNewCycle() {
       const finishedCycle = currentCycleNumber;
       takeCycleSnapshot(finishedCycle);
       currentCycleNumber = finishedCycle + 1;
+      // رمز الدورة الجديدة هو نفسه رمز المتميزة
+      EMOJIS.star = cycleEmojiOverride(currentCycleNumber);
       // تطبيق حالة الدورة القادمة
       students.forEach(s => {
         const wasActive = s.active !== false;
