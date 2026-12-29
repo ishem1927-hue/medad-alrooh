@@ -7207,12 +7207,13 @@ function buildGroupedHtml(title, students, groupKeyFn, groupLabelFn, excludedFn)
     gmap[k].push(s);
   });
   if (!gorder.length) return title ? ('<div style="margin-bottom:0.9rem;"><div style="font-weight:700;color:var(--wine);font-size:0.82rem;margin-bottom:0.4rem;">' + title + '</div><div style="color:var(--green);font-size:0.78rem;">✅ كل الطالبات مكتملة</div></div>') : '<div style="margin-bottom:0.9rem;color:var(--green);font-size:0.78rem;">✅ كل الطالبات مكتملة</div>';
+  // المستبعدة (٣ غيابات) ما تدخل الترقيم، وتنزل تحت نفس المجموعة بترقيم لوحدها
+  const line = (s, i) => '<div style="font-size:0.75rem;color:var(--ink);padding:0.1rem 0;">' + toAr(i + 1) + '. ' + firstTwoWords(s.name) + '</div>';
   const cols = gorder.map(k => {
-    const names = gmap[k].map((s,i) => {
-      const isExcluded = excludedFn && excludedFn(s);
-      const style = isExcluded ? 'font-size:0.75rem;color:var(--muted);padding:0.1rem 0;text-decoration:line-through;' : 'font-size:0.75rem;color:var(--ink);padding:0.1rem 0;';
-      return '<div style="' + style + '">' + toAr(i+1) + '. ' + firstTwoWords(s.name) + '</div>';
-    }).join('');
+    const counted = gmap[k].filter(s => !(excludedFn && excludedFn(s)));
+    const out = gmap[k].filter(s => excludedFn && excludedFn(s));
+    const names = counted.map(line).join('') +
+      (out.length ? '<div style="font-size:0.68rem;color:var(--muted);margin:0.35rem 0 0.1rem;">غير محسوبات في العدد الكلي</div>' + out.map(line).join('') : '');
     return '<div style="flex:1;min-width:130px;"><div style="font-weight:700;color:var(--wine);font-size:0.78rem;margin-bottom:0.25rem;">' + groupLabelFn(k) + '</div>' + names + '</div>';
   }).join('');
   const titleHtml = title ? '<div style="font-weight:700;color:var(--wine);font-size:0.82rem;margin-bottom:0.5rem;">' + title + '</div>' : '';
