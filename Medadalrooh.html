@@ -1547,7 +1547,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <div class="tab active" data-tab="panel-home" onclick="handleHomeTabTap(this)"><span class="tab-icon">🏠</span>الرئيسية</div>
     <div class="tab" data-tab="panel-students" onclick="setTalqeenTab(this,'panel-students')"><span class="tab-icon">👩‍🎓</span>الطالبات</div>
     <div class="tab" data-tab="panel-curriculum" onclick="openCurriculumTab(this)"><span class="tab-icon">📋</span>المتابعة</div>
-    <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon">📝</span>الدورة القادمة</div>
+    <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon">💡</span>الدورة القادمة</div>
     <div class="tab" id="calcTabBtn" data-tab="panel-calculator" onclick="setTalqeenTab(this,'panel-calculator')" style="display:none;"><span class="tab-icon">💰</span>الحاسبة</div>
     <div class="tab" id="reportTabBtn" data-tab="panel-report" onclick="setTalqeenTab(this,'panel-report'); renderReportTab();"><span class="tab-icon">📈</span>التقرير</div>
     <div class="tab" data-tab="panel-schedule" onclick="setTalqeenTab(this,'panel-schedule')"><span class="tab-icon">📅</span>المواعيد</div>
@@ -1940,7 +1940,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
 
     <button class="tasks-progress-card" onclick="openNextCycleScreen()" style="margin-top:0.7rem;text-align:right;border:none;width:100%;">
       <div class="tasks-progress-head" style="margin-bottom:0;">
-        <span>📝 الدورة القادمة</span>
+        <span>💡 الدورة القادمة</span>
       </div>
     </button>
 
@@ -5832,12 +5832,12 @@ function getWeek4EndPoint(hifzText, fallbackSurah) {
 // يلمس بس "آخر شق" من الكبرى القديمة (بعد آخر +)، والباقي ينسخ حرفيًا زي ما هو
 // ===================== شاشة الدورة القادمة =====================
 // تسجيل الطالبات بالدورة القادمة بمفتاح لكل اسم، وإضافة طالبة جديدة لها، وتحديد رمز الدورة القادمة (مكانه الوحيد)
-let ncFilter = 'all', ncQuery = '';
+let ncFilter = 'all', ncQuery = '', ncPayOpen = null;
 function openNextCycleScreen() {
-  ncFilter = 'all'; ncQuery = '';
+  ncFilter = 'all'; ncQuery = ''; ncPayOpen = null;
   const n = currentCycleNumber + 1;
   const inp = 'width:100%;box-sizing:border-box;padding:0.45rem 0.6rem;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--ink);font-family:inherit;font-size:0.82rem;';
-  document.getElementById('infoModalTitle').textContent = '📝 الدورة القادمة · مداد التلقين ' + toAr(n);
+  document.getElementById('infoModalTitle').textContent = '💡 الدورة القادمة · مداد التلقين ' + toAr(n);
   document.getElementById('infoModalBody').innerHTML = `<div style="white-space:normal;text-align:right;">
     <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.6rem;">
       <span style="font-size:0.8rem;">رمز مداد التلقين ${toAr(n)}:</span>
@@ -5866,16 +5866,31 @@ function paintNextCycleList() {
   const list = pool
     .filter(s => (!q || normalizeForMatch2(s.name).includes(q)) && (ncFilter === 'all' || (ncFilter === 'yes') === (s.nextCycle === true)))
     .sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'ar'));
-  const payIcon = s => { const h = hasibStudents.find(x => x.id === s.id); return !h ? '' : h.pay === 'kafala' ? '🪑' : h.pay === 'pending' ? '⏳' : '💸'; };
+  const payOf = s => { const h = hasibStudents.find(x => x.id === s.id); return !h || h.pay === 'pending' ? 'pending' : h.pay === 'kafala' ? 'kafala' : 'paid'; };
+  const PAY_ICON = { pending: '⏳', paid: '💸', kafala: '🪑' };
+  const payBtn = (id, v, label, cur) => `<button type="button" onclick="event.stopPropagation();setNcPay(${id},'${v}')" style="flex:1;padding:0.35rem 0;border-radius:12px;border:1px solid ${cur === v ? 'var(--wine)' : 'var(--border)'};background:${cur === v ? 'var(--wine)' : 'var(--surface2)'};color:${cur === v ? '#fff' : 'var(--ink)'};font-family:inherit;font-size:0.75rem;cursor:pointer;">${label}</button>`;
   document.getElementById('ncList').innerHTML = list.length ? list.map((s, i) => {
     const on = s.nextCycle === true;
     const tag = s.joinCycle > currentCycleNumber ? '<span style="font-size:0.65rem;background:var(--surface2);color:var(--wine);border-radius:8px;padding:1px 6px;margin-right:6px;">جديدة</span>'
       : s.active === false ? '<span style="font-size:0.65rem;color:var(--muted);margin-right:6px;">(غير نشيطة)</span>' : '';
     return `<div onclick="toggleNextCycle(${s.id})" style="display:flex;align-items:center;justify-content:space-between;padding:0.5rem 0.2rem;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.85rem;">
       <span style="flex:1;"><span style="display:inline-block;min-width:1.4rem;color:var(--muted);font-size:0.75rem;">${toAr(i + 1)}.</span>${escapeHTML(s.name)}${tag}</span>
-      <span style="font-size:1rem;margin-left:0.6rem;">${payIcon(s)}</span>
-      <span style="position:relative;flex:none;width:2.6rem;height:1.5rem;border-radius:1rem;background:${on ? 'var(--wine)' : 'var(--border)'};"><span style="position:absolute;top:0.2rem;${on ? 'left:0.2rem' : 'right:0.2rem'};width:1.1rem;height:1.1rem;border-radius:50%;background:#fff;"></span></span></div>`;
+      <span onclick="event.stopPropagation();ncPayOpen=ncPayOpen===${s.id}?null:${s.id};paintNextCycleList()" style="font-size:1rem;margin-left:0.6rem;width:1.9rem;height:1.9rem;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface2);">${PAY_ICON[payOf(s)]}</span>
+      <span style="position:relative;flex:none;width:2.6rem;height:1.5rem;border-radius:1rem;background:${on ? 'var(--wine)' : 'var(--border)'};"><span style="position:absolute;top:0.2rem;${on ? 'left:0.2rem' : 'right:0.2rem'};width:1.1rem;height:1.1rem;border-radius:50%;background:#fff;"></span></span></div>` +
+      (ncPayOpen === s.id ? `<div style="display:flex;gap:0.35rem;padding:0.4rem 0.2rem;border-bottom:1px solid var(--border);">${payBtn(s.id, 'pending', '⏳ لم تدفع', payOf(s))}${payBtn(s.id, 'paid', '💸 دفعت', payOf(s))}${payBtn(s.id, 'kafala', '🪑 مجاني', payOf(s))}</div>` : '');
   }).join('') : '<div style="color:var(--muted);font-size:0.82rem;padding:0.6rem 0;text-align:center;">ما فيه أسماء</div>';
+}
+// تغيير وضع الدفع من شاشة الدورة القادمة (نفس بيانات الحاسبة). "دفعت" بدون طريقة، والطريقة تتحدد من الحاسبة
+function setNcPay(id, val) {
+  const st = students.find(x => x.id === id);
+  if (!st) return;
+  let h = hasibStudents.find(x => x.id === id);
+  if (!h) { h = { id: st.id, name: st.name, pay: 'pending' }; hasibStudents.push(h); }
+  if (val === 'paid') { if (h.pay === 'pending' || h.pay === 'kafala') h.pay = 'paid'; } else h.pay = val;
+  saveHasib();
+  if (typeof renderHasib === 'function') { try { renderHasib(); } catch (e) {} }
+  ncPayOpen = null;
+  paintNextCycleList();
 }
 function toggleNextCycle(id) {
   const s = students.find(x => x.id === id);
@@ -13086,10 +13101,12 @@ const AMOUNTS = {
   mada:    { amount: 102.64, currency: 'ر.س', type: 'saudi' },
   visa:    { amount: 101.19, currency: 'ر.س', type: 'saudi' },
   custom:  { amount: 0,     currency: 'ر.س', type: 'saudi' },
+  paid:    { amount: 0,     currency: '',    type: 'unspecified' }, // دفعت (الطريقة تتحدد لاحقًا) — ما تدخل بالإجمالي
   pending: { amount: 0,     currency: '',    type: 'pending' },
   kafala:  { amount: 0,     currency: '',    type: 'kafala' },
 };
 const PAY_LABELS = {
+  paid: '💸 دفعت',
   omani: '🇴🇲 تحويل عُماني', stc: '📱 STC Pay', mada: '💳 مدى',
   visa: '💳 Visa / Mastercard', custom: '💳 طريقة دفع أخرى', pending: '⏳ لم تدفع بعد',
   kafala: '🪑 مجاني',
@@ -13983,6 +14000,7 @@ function renderHasib() {
             <option value="mada"    ${s.pay==='mada'   ?'selected':''}>💳 مدى</option>
             <option value="visa"    ${s.pay==='visa'   ?'selected':''}>💳 Visa / Mastercard</option>
             ${customOptionHTML.replace('__SEL__', s.pay==='custom'?'selected':'')}
+            <option value="paid"    ${s.pay==='paid'   ?'selected':''}>💸 دفعت (الطريقة غير محددة)</option>
             <option value="pending" ${s.pay==='pending'?'selected':''}>⏳ لم تدفع بعد</option>
           </optgroup>
           <option value="kafala" ${s.pay==='kafala'?'selected':''}>🪑 مجاني</option>
@@ -13991,6 +14009,7 @@ function renderHasib() {
       <div class="student-amount">
         ${isPending
           ? `<div class="amount-num pending">لم تدفع</div>`
+          : s.pay === 'paid' ? `<div class="amount-num pending">حدّدي الطريقة</div>`
           : `<div class="amount-num ${info.type}">${displayAmount.toFixed(2)}</div>
              <div class="amount-currency">${info.currency}</div>`
         }
