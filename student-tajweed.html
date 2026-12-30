@@ -1117,30 +1117,7 @@ setInterval(() => {
 }, 30000);
 // رجع النت: نرسل الإجابات اللي ما انحفظت
 window.addEventListener('online', () => { if (S.wk && !S.preview && bakGet()) scheduleSave(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); checkNewVersion(); });
-
-// تحديث تلقائي: لو نزلت نسخة جديدة من الصفحة تعيد تحميل نفسها (الإجابات محفوظة، ولا تتحدث وهي تسجّل أو تكتب أو تشاهد)
-function codeSig(doc) {
-  const t = Array.from(doc.querySelectorAll('style,script')).map(e => e.textContent).join('\u0001');
-  let h = 0;
-  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
-  return h + ':' + t.length;
-}
-const CODE_SIG = codeSig(document);
-async function checkNewVersion() {
-  if (document.hidden || S.rec || S.up !== null || S.play) return;
-  const a = document.activeElement;
-  if (a && /^(TEXTAREA|INPUT)$/.test(a.tagName)) return;
-  try {
-    const r = await fetch(location.pathname, { cache: 'no-store' });
-    if (!r.ok) return;
-    const sig = codeSig(new DOMParser().parseFromString(await r.text(), 'text/html'));
-    if (sig === CODE_SIG || sessionStorage.getItem('madad_tj_ver') === sig) return;
-    sessionStorage.setItem('madad_tj_ver', sig);
-    location.reload();
-  } catch (e) {}
-}
-setInterval(checkNewVersion, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState(); });
 
 /* الأحداث (تفويض واحد) */
 $('weekBody').addEventListener('click', e => {
@@ -1206,6 +1183,51 @@ $('logoutBtn').addEventListener('click', () => askConfirm('تسجيل الخرو
 const previewCode = (location.hash.match(/^#p=([A-Za-z0-9]+)$/) || [])[1];
 if (previewCode) { history.replaceState(null, '', location.pathname); login(previewCode.toUpperCase(), true); }
 else { try { const sc = localStorage.getItem(SAVED_KEY); if (sc) login(sc); } catch (e) {} }
+</script>
+<script>
+/* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
+const APP_VER = '20261230-1028';
+let _verStarted = false;
+function appIdle() { const a = document.activeElement; return !(a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)); if (S.rec || S.up !== null || S.play) return false; return true; }
+async function appFlush() {  }
+function verShow() {
+  if (document.getElementById('verBanner')) return;
+  const d = document.createElement('div');
+  d.id = 'verBanner'; d.dir = 'rtl';
+  d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#FAEEDA;color:#633806;border-bottom:1px solid #EF9F27;padding:10px 14px;font-family:inherit;font-weight:600;font-size:14px;line-height:1.6;text-align:center;';
+  d.textContent = 'تمت إضافة تعديل، جارٍ تحديث الصفحة ⚠️';
+  document.body.appendChild(d);
+  setTimeout(() => {
+    if (!document.getElementById('verBanner')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'تحديث الآن';
+    b.style.cssText = 'margin-right:10px;padding:3px 12px;border:1px solid #854F0B;border-radius:8px;background:transparent;color:#633806;font-family:inherit;font-weight:600;font-size:13px;';
+    b.onclick = async () => { await appFlush(); location.reload(); };
+    d.appendChild(b);
+  }, 30000);
+}
+function onAppVer(v) {
+  if (!v || v === APP_VER || _verStarted) return;
+  _verStarted = true;
+  verShow();
+  const tick = async () => {
+    if (!appIdle()) { setTimeout(tick, 3000); return; }
+    await appFlush();
+    if (!appIdle()) { setTimeout(tick, 3000); return; }
+    location.reload();
+  };
+  setTimeout(tick, 3000);
+}
+async function checkAppVer() {
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/app_version?id=eq.1&select=ver', { headers: { apikey: SUPABASE_KEY }, cache: 'no-store' });
+    if (!r.ok) return;
+    const a = await r.json();
+    if (a[0]) onAppVer(a[0].ver);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAppVer(); });
+checkAppVer();
 </script>
 </body>
 </html>

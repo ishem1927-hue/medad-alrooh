@@ -327,5 +327,50 @@ run(async () => {
   showLogin();
 }).then(() => { if (!app.querySelector('input, button')) showLogin(); });
 </script>
+<script>
+/* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
+const APP_VER = '20261230-1028';
+let _verStarted = false;
+function appIdle() { const a = document.activeElement; return !(a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)); if (typeof pending !== 'undefined' && pending) return false; return true; }
+async function appFlush() {  }
+function verShow() {
+  if (document.getElementById('verBanner')) return;
+  const d = document.createElement('div');
+  d.id = 'verBanner'; d.dir = 'rtl';
+  d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#FAEEDA;color:#633806;border-bottom:1px solid #EF9F27;padding:10px 14px;font-family:inherit;font-weight:600;font-size:14px;line-height:1.6;text-align:center;';
+  d.textContent = 'تمت إضافة تعديل، جارٍ تحديث الصفحة ⚠️';
+  document.body.appendChild(d);
+  setTimeout(() => {
+    if (!document.getElementById('verBanner')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'تحديث الآن';
+    b.style.cssText = 'margin-right:10px;padding:3px 12px;border:1px solid #854F0B;border-radius:8px;background:transparent;color:#633806;font-family:inherit;font-weight:600;font-size:13px;';
+    b.onclick = async () => { await appFlush(); location.reload(); };
+    d.appendChild(b);
+  }, 30000);
+}
+function onAppVer(v) {
+  if (!v || v === APP_VER || _verStarted) return;
+  _verStarted = true;
+  verShow();
+  const tick = async () => {
+    if (!appIdle()) { setTimeout(tick, 3000); return; }
+    await appFlush();
+    if (!appIdle()) { setTimeout(tick, 3000); return; }
+    location.reload();
+  };
+  setTimeout(tick, 3000);
+}
+async function checkAppVer() {
+  try {
+    const r = await fetch(URL_ + '/rest/v1/app_version?id=eq.1&select=ver', { headers: { apikey: KEY }, cache: 'no-store' });
+    if (!r.ok) return;
+    const a = await r.json();
+    if (a[0]) onAppVer(a[0].ver);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAppVer(); });
+checkAppVer();
+</script>
 </body>
 </html>
