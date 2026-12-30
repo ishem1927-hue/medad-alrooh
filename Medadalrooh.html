@@ -342,7 +342,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .att-sec b { background: var(--wine); color: #fff; border-radius: 10px; padding: 0 0.6rem; font-weight: 600; font-size: 0.75rem; }
   .att-sec.done b { background: var(--muted); }
   .att-sub { margin: 0.7rem 0.2rem 0.4rem; font-size: 0.72rem; color: var(--muted); }
-  .att-ok { margin: 0.2rem 0.2rem 0.4rem; font-size: 0.8rem; color: var(--green); }
   .stu-search { margin: 0 1.2rem 0.8rem; }
   .stu-search input { width: 100%; box-sizing: border-box; padding: 0.55rem 0.8rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); color: var(--ink); font-family: inherit; font-size: 0.85rem; }
   .filter-bar .filter-btn { flex-shrink: 0; padding: 0.35rem 0.55rem; font-size: 0.72rem; }
@@ -8212,7 +8211,6 @@ function renderAttendSections(el, list, isMarked, isExcluded, renderCard) {
   const R = { inn: rem.filter(x => !isExcluded(x)), out: rem.filter(isExcluded) };
   const D = { inn: done.filter(x => !isExcluded(x)), out: done.filter(isExcluded) };
   add('att-sec', '<span>المتبقيات</span><b>' + toAr(R.inn.length) + ' من ' + toAr(R.inn.length + D.inn.length) + '</b>');
-  if (!R.inn.length) add('att-ok', '✅ انحضّر الكل');
   R.inn.forEach((x, i) => renderCard(x, i));
   if (R.out.length) { add('att-sub', 'غير محسوبات في العدد الكلي'); R.out.forEach((x, i) => renderCard(x, i)); }
   if (done.length) {
@@ -15959,7 +15957,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261230-1429';
+const APP_VER = '20261230-1618';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
