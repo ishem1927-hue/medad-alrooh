@@ -1270,6 +1270,8 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
 
         <div id="hasibCourseView">
 
+        <div id="obligAlert" style="display:none;margin-bottom:0.6rem;padding:0.55rem 0.8rem;border-radius:12px;background:#FAEEDA;border:1px solid #EF9F27;color:#633806;font-size:0.82rem;font-weight:700;text-align:center;"></div>
+
         <div class="summary-bar" style="gap:0.4rem;grid-template-columns:repeat(4,1fr);">
           <div class="sum-chip" id="sumChip_all" onclick="setHasibFilter('all')" style="cursor:pointer;padding:0.5rem 0.3rem;">
             <div class="sum-num" id="sumTotal" style="font-size:1.1rem;">0</div>
@@ -5931,6 +5933,7 @@ function toggleNextCycle(id) {
   const s = students.find(x => x.id === id);
   if (!s) return;
   s.nextCycle = s.nextCycle === true ? null : true;
+  if (s.nextCycle !== true) hasibStudents = hasibStudents.filter(h => h.id !== id); // إلغاء التسجيل ينشيل سطرها من الحاسبة
   saveStudents();
   paintNextCycleList();
 }
@@ -13936,9 +13939,13 @@ function syncHasibWithStudents() {
 function clearHasib() {
   showConfirmModal(
     '🗑️ إفراغ الحاسبة',
-    'سيُمسح كل شي بالحاسبة (بما فيها رمز نوع التسجيل الظاهر على بطاقات الطالبات). ما ترجع أي طالبة تلقائيًا — لازم تحددين لها ✅ مسجّلة من جديد.',
+    (obligations.some(o => !o.paid) ? '<div style="color:#854F0B;font-weight:700;margin-bottom:0.5rem;">⚠️ فيه ' + toAr(obligations.filter(o => !o.paid).length) + ' التزام ما انسدد</div>' : '') +
+    'سيُمسح كل شي بالحاسبة (بما فيها رمز نوع التسجيل الظاهر على بطاقات الطالبات). ما ترجع أي طالبة تلقائيًا — لازم تحددين لها ✅ مسجّلة من جديد. والالتزامات ترجع كلها "ما انسددت".',
     () => {
       hasibStudents = [];
+      obligations.forEach(o => { o.paid = false; });
+      saveObligations();
+      renderObligList();
       saveHasib();
       renderHasib();
       renderStudents();
@@ -13947,7 +13954,30 @@ function clearHasib() {
   );
 }
 
+// بداية الدورة اللي الحاسبة تخدمها: الدورة القادمة إذا لها تاريخ بالجدول، وإلا الدورة الحالية
+function hasibCycleStart() {
+  const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  const row = n => scheduleRows.find(r => !r.done && portalCycleNum(r) === n && ok(r.startDate));
+  const r = row(currentCycleNumber + 1) || row(currentCycleNumber);
+  return r ? r.startDate : '';
+}
+// تنبيه الالتزامات: من بداية الأسبوع الثالث (اليوم ١٥) لين تنسدد كلها
+function updateObligAlert() {
+  const el = document.getElementById('obligAlert');
+  if (!el) return;
+  const start = hasibCycleStart();
+  const left = obligations.filter(o => !o.paid).length;
+  let show = false;
+  if (start && left) {
+    const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+    const week3 = new Date(new Date(start + 'T00:00:00Z').getTime() + 14 * 86400e3).toISOString().slice(0, 10);
+    show = today >= week3;
+  }
+  el.style.display = show ? 'block' : 'none';
+  if (show) el.textContent = '⚠️ فيه ' + toAr(left) + ' التزام ما انسدد';
+}
 function renderHasib() {
+  updateObligAlert();
   // تظهر بالحاسبة: النشيطة أو المسجّلة بالدورة القادمة (حتى لو معطّلة حاليًا)
   const shownIds = new Set(students.filter(s => s.active !== false || s.nextCycle === true).map(s => s.id));
   const visibleHasibStudents = hasibStudents.filter(s => shownIds.has(s.id));
@@ -15929,7 +15959,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261230-1032';
+const APP_VER = '20261230-1429';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
