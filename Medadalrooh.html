@@ -15929,7 +15929,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261230-1028';
+const APP_VER = '20261230-1032';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
@@ -15951,6 +15951,7 @@ function verShow() {
 }
 function onAppVer(v) {
   if (!v || v === APP_VER || _verStarted) return;
+  try { if (sessionStorage.getItem('appVerTried') === v) return; sessionStorage.setItem('appVerTried', v); } catch (e) {}
   _verStarted = true;
   verShow();
   const tick = async () => {

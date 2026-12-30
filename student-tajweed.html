@@ -1186,7 +1186,7 @@ else { try { const sc = localStorage.getItem(SAVED_KEY); if (sc) login(sc); } ca
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261230-1028';
+const APP_VER = '20261230-1032';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; return !(a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)); if (S.rec || S.up !== null || S.play) return false; return true; }
 async function appFlush() {  }
@@ -1208,6 +1208,7 @@ function verShow() {
 }
 function onAppVer(v) {
   if (!v || v === APP_VER || _verStarted) return;
+  try { if (sessionStorage.getItem('appVerTried') === v) return; sessionStorage.setItem('appVerTried', v); } catch (e) {}
   _verStarted = true;
   verShow();
   const tick = async () => {
