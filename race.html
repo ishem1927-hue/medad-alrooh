@@ -224,6 +224,20 @@ function podiumPicture(scorers, levels, rank) {
   return cv;
 }
 
+/* المشاركات اللي ما طلعوا في منصة الفائزين */
+function othersPicture(list) {
+  const [cv, c, width] = picture(Math.max(1200, 185 + list.length * 66), 'مشاركات سباق الهجن 🐪');
+  list.forEach((p, i) => {
+    const y = 160 + i * 66;
+    box(c, 30, y, width - 60, 58, 20, '#fff');
+    box(c, width - 96, y + 6, 46, 46, 23, '#f1d9b5');
+    write(c, i + 1, width - 73, y + 30, 26, '#3d1c3f');
+    write(c, p.name, width - 120, y + 30, 38, '#3d1c3f', width / 2 - 150, 'right');
+    write(c, '🐪 ' + p.camel, width / 2 - 30, y + 30, 38, '#833D5A', width / 2 - 100, 'right');
+  });
+  return cv;
+}
+
 /* ───── لوحة المعلمة ───── */
 function login() {
   const who = el('input', { type: 'email', placeholder: 'الإيميل', autocomplete: 'username' });
@@ -282,6 +296,7 @@ function photoMode() {
 const score = n => n === 1 ? 'نقطة' : n === 2 ? 'نقطتان' : n + (n <= 10 ? ' نقاط' : ' نقطة');
 function results() {
   const scorers = data.players.filter(p => p.points > 0).sort((a, b) => b.points - a.points);
+  const others = data.players.filter(p => !p.points).sort((a, b) => byName(a.name, b.name));
   const levels = [...new Set(scorers.map(p => p.points))];
   const rank = p => levels.indexOf(p.points) + 1;
   const info = p => [el('div', {}, el('span', { textContent: 'المطية: ' }), p.camel), el('div', {}, el('span', { textContent: 'المالكة: ' }), p.name)];
@@ -293,6 +308,7 @@ function results() {
     ...scorers.filter(p => rank(p) > 3).map(p => el('div', { className: 'row' },
       el('div', { className: 'rank', textContent: rank(p) }), el('span', {}, info(p)), el('em', { textContent: score(p.points) }))),
     scorers.length ? button('مشاركة الصورة 📤', () => share(podiumPicture(scorers, levels, rank))) : '',
+    others.length ? button('صورة المشاركات 🐪', () => share(othersPicture(others))) : '',
     button('رجوع ↩️', board, 'light'));
   fit('.who div, .row > span div');
   const boxes = [...app.querySelectorAll('.who')], tall = Math.max(0, ...boxes.map(b => b.offsetHeight));
