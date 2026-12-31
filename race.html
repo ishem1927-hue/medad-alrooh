@@ -172,13 +172,13 @@ function trackPicture(list, max) {
   const names = width - 450, h = Math.min(100, (height - 270) / list.length), size = Math.min(36, h * 0.62);
   write(c, '🏁 البداية', names, 195, 30, '#833D5A', 0, 'right');
   write(c, 'الواحة 🌴', 60, 195, 30, '#833D5A', 0, 'left');
-  const levels = [...new Set(list.map(p => p.points))];
+  const levels = [...new Set(list.filter(p => !p.revealed).map(p => p.points))];
   list.forEach((p, i) => {
     const mid = 230 + i * h + h / 2, r = Math.min(24, h * 0.42);
     box(c, width - 60 - 2 * r, mid - r, 2 * r, 2 * r, r, '#fff');
-    write(c, levels[0] ? levels.indexOf(p.points) + 1 : i + 1, width - 60 - r, mid + 1, r, '#3d1c3f');
-    write(c, p.camel + ' · ' + p.points, width - 130, mid, size, '#3d1c3f', 290, 'right');
-    write(c, '🐪', names - 30 - (names - 100) * (p.points / max), mid, Math.min(56, h * 0.75), '#3d1c3f');
+    write(c, p.revealed ? '🔍' : levels[0] ? levels.indexOf(p.points) + 1 : i + 1, width - 60 - r, mid + 1, r, '#3d1c3f');
+    write(c, label(p), width - 130, mid, size, '#3d1c3f', p.revealed ? width - 200 : 290, 'right');
+    if (!p.revealed) write(c, '🐪', names - 30 - (names - 100) * (p.points / max), mid, Math.min(56, h * 0.75), '#3d1c3f');
     c.strokeStyle = '#c9a46f'; c.lineWidth = 2; c.setLineDash([14, 10]);
     c.beginPath(); c.moveTo(60, mid + h / 2); c.lineTo(width - 60, mid + h / 2); c.stroke();
   });
@@ -254,7 +254,8 @@ const act = (p_action, p_id, p_points) => run(async () => { await rpc('race_admi
 
 const bare = name => name.trim().replace(/^ال/, '');
 const byName = (a, b) => bare(a).localeCompare(bare(b), 'ar');
-const standings = () => [...data.players].sort((a, b) => b.points - a.points || byName(a.camel, b.camel));
+const standings = () => [...data.players].sort((a, b) => a.revealed - b.revealed || b.points - a.points || byName(a.camel, b.camel));
+const label = p => p.camel + ' · ' + p.points + (p.revealed ? ' — ' + p.name + ' · تم الكشف' : '');
 function track() {
   const list = standings();
   const max = Math.max(FINISH, ...list.map(p => p.points));
@@ -263,7 +264,7 @@ function track() {
     list.map(p => {
       const camel = el('i', { textContent: '🐪' });
       camel.style.right = 'calc((100% - 1.8rem) * ' + (p.points / max) + ')';
-      return el('div', { className: 'lane' }, el('b', { textContent: p.camel + ' · ' + p.points }), el('div', { className: 'run' }, camel));
+      return el('div', { className: 'lane' }, el('b', { textContent: label(p) }), el('div', { className: 'run' }, p.revealed ? null : camel));
     }));
 }
 function photoMode() {
@@ -308,7 +309,8 @@ function board() {
     el('div', { className: 'three' }, chips),
     el('div', { className: 'players' }, [...d.players].sort((a, b) => byName(a.name, b.name)).map(p => el('div', { className: 'row' },
       el('span', {}, p.name, el('small', { textContent: '🐪 ' + p.camel + ' · ' + p.points })),
-      button('+' + pts, () => act('point', p.id, pts)),
+      p.revealed ? null : button('+' + pts, () => act('point', p.id, pts)),
+      button(p.revealed ? 'كشف ✅' : 'كشف', () => (p.revealed || confirm('كشف ' + p.name + ' وإيقافها عن السباق؟')) && act('reveal', p.id), 'light'),
       button('🗑️', () => confirm('حذف ' + p.name + ' من السباق؟') && act('delete', p.id), 'del')))),
     el('div', { className: 'two' }, button('ما أحد جاوب ⏭️', () => act('skip'), 'light'), undo),
     button('نهاية السباق 🏆', () => run(async () => { await load(); results(); })),
