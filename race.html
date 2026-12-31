@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سباق الهجن | مداد الروح</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#F7EDE1; --surface:#fff; --wine:#833D5A; --ink:#3d1c3f; --muted:#8d7480; --border:#e6d3c2; --red:#b03a52; --sand:#f1d9b5; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Cairo',sans-serif; background:var(--cream); color:var(--ink); -webkit-text-size-adjust:100%; }
+  .wrap { max-width:460px; margin:0 auto; padding:1rem 1rem 2rem; display:flex; flex-direction:column; gap:0.7rem; }
+  .head { background:var(--wine); color:#fff; border-radius:16px; padding:0.9rem; text-align:center; font-weight:800; font-size:1.15rem; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:1rem; text-align:center; }
+  input { width:100%; font:inherit; font-size:16px; padding:0.8rem; border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--ink); text-align:center; }
+  button { font:inherit; font-weight:700; border:1px solid var(--wine); border-radius:12px; padding:0.65rem 0.8rem; background:var(--wine); color:#fff; cursor:pointer; }
+  button.light { background:var(--surface); color:var(--wine); }
+  button.del { background:var(--surface); color:var(--red); border-color:var(--border); padding:0.4rem 0.6rem; }
+  button:disabled { opacity:0.5; }
+  .err { color:var(--red); text-align:center; font-weight:700; min-height:1.5em; font-size:0.9rem; }
+  .note { font-size:0.9rem; color:var(--muted); line-height:1.8; }
+  .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0.5rem; }
+  .three { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0.5rem; }
+  .row { display:flex; align-items:center; gap:0.4rem; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:0.4rem 0.5rem; }
+  .row > span { flex:1; min-width:0; font-weight:700; font-size:0.9rem; overflow-wrap:anywhere; }
+  .row small { display:block; color:var(--muted); font-weight:600; }
+  .track { background:var(--sand); border-radius:16px; padding:0.6rem 0.7rem; }
+  .ends { display:flex; justify-content:space-between; font-weight:800; font-size:0.85rem; color:var(--wine); }
+  .lane { border-bottom:2px dashed #c9a46f; padding-top:0.3rem; }
+  .lane b { font-size:0.85rem; }
+  .run { position:relative; height:1.9rem; }
+  .run i { position:absolute; bottom:0; font-style:normal; font-size:1.5rem; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const URL_ = 'https://btosiqsrpvrjajwhyrph.supabase.co';
+const KEY = 'sb_publishable_-YU0y8Hdj6N_sPKRRtYYoA_PdJ2q7Po';
+const SAVED = 'madad_race_admin', MINE = 'madad_race_camel', FINISH = 34;
+const app = document.getElementById('app');
+let token = '', data = null, pts = 0, busy = false;
+
+function el(tag, props, ...kids) {
+  const n = Object.assign(document.createElement(tag), props || {});
+  kids.flat().forEach(k => k != null && n.append(k));
+  return n;
+}
+const button = (text, onclick, cls) => el('button', { type: 'button', textContent: text, onclick, className: cls || '' });
+const head = t => el('div', { className: 'head', textContent: t });
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; };
+
+async function signIn(grant, body) {
+  const r = await fetch(URL_ + '/auth/v1/token?grant_type=' + grant, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) return false;
+  const j = await r.json();
+  token = j.access_token;
+  store(SAVED, j.refresh_token);
+  return true;
+}
+const restore = async () => !!store(SAVED) && signIn('refresh_token', { refresh_token: store(SAVED) });
+
+async function rpc(fn, body, retried) {
+  const headers = { apikey: KEY, 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const r = await fetch(URL_ + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(body || {}) });
+  if (r.status === 401 && token && !retried && await restore()) return rpc(fn, body, true);
+  if (!r.ok) throw new Error('rpc ' + r.status);
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+async function run(work) {
+  if (busy) return;
+  busy = true;
+  try { await work(); }
+  catch (e) { alert('تعذّر الاتصال، حاولي مرة ثانية'); }
+  finally { busy = false; }
+}
+
+/* ───── تسجيل المتسابقات ───── */
+function done(camel) {
+  app.replaceChildren(head('سباق الهجن 🐪'), el('div', { className: 'card' },
+    el('h2', { textContent: 'تم تسجيل مطيتك «' + camel + '» ✅' }),
+    el('p', { className: 'note', textContent: 'خليها سر 🤫 لا تخبرين أحدًا باسمها إلى نهاية السباق. صوّري الشاشة عشان تتذكرينها.' })));
+}
+function closed() {
+  app.replaceChildren(head('سباق الهجن 🐪'), el('div', { className: 'card' }, el('h2', { textContent: 'أُقفل باب التسجيل' })));
+}
+function form() {
+  const name = el('input', { placeholder: 'اسمك (ما يشوفه غير المعلمة)', maxLength: 60 });
+  const camel = el('input', { placeholder: 'اسم مطيتك', maxLength: 24 });
+  const err = el('div', { className: 'err' });
+  err.setAttribute('aria-live', 'polite');
+  name.oninput = camel.oninput = () => { err.textContent = ''; };
+  const go = () => run(async () => {
+    const c = camel.value.trim();
+    const r = await rpc('race_register', { p_name: name.value, p_camel: c });
+    if (r === 'ok') { store(MINE, c); done(c); }
+    else if (r === 'closed') closed();
+    else err.textContent = r === 'camel_taken' ? 'اسم المطية محجوز، اختاري غيره'
+      : r === 'name_taken' ? 'هذا الاسم مسجّل من قبل، تواصلي مع المعلمة' : 'اكتبي اسمك واسم مطيتك';
+  });
+  name.onkeydown = camel.onkeydown = e => { if (e.key === 'Enter') go(); };
+  app.replaceChildren(head('سباق الهجن 🐪'),
+    el('div', { className: 'card note', textContent: 'سجّلي مطيّتك.. اسمك سر، وما يظهر في السباق إلا اسم المطية.' }),
+    name, camel, button('سجّليني في السباق 🏁', go), err);
+}
+async function openPlayer() {
+  const s = await rpc('race_status');
+  if (store(MINE) && s.open) return done(store(MINE));
+  s.open ? form() : closed();
+}
+
+/* ───── لوحة المعلمة ───── */
+function login() {
+  const who = el('input', { type: 'email', placeholder: 'الإيميل', autocomplete: 'username' });
+  const pass = el('input', { type: 'password', placeholder: 'كلمة المرور', autocomplete: 'current-password' });
+  const err = el('div', { className: 'err' });
+  who.oninput = pass.oninput = () => { err.textContent = ''; };
+  const go = () => run(async () => {
+    if (!await signIn('password', { email: who.value.trim(), password: pass.value })) { err.textContent = 'الإيميل أو كلمة المرور غير صحيحة'; return; }
+    try { await load(); } catch (e) { token = ''; store(SAVED, null); err.textContent = 'هذا الحساب لا يملك صلاحية الدخول'; }
+  });
+  who.onkeydown = pass.onkeydown = e => { if (e.key === 'Enter') go(); };
+  app.replaceChildren(head('لوحة السباق ⚙️'), who, pass, button('دخول', go), err);
+}
+const points = q => (q === 10 || q === 20) ? 5 : [7, 12, 17].includes(q) ? 3 : 1;
+async function load() {
+  const d = await rpc('race_admin');
+  if (!data || data.q !== d.q) pts = points(d.q);
+  data = d;
+  board();
+}
+const act = (p_action, p_id, p_points) => run(async () => { await rpc('race_admin_action', { p_action, p_id: p_id || null, p_points: p_points || 0, p_q: data.q }); await load(); });
+
+function track() {
+  const list = [...data.players].sort((a, b) => b.points - a.points);
+  const max = Math.max(FINISH, ...list.map(p => p.points));
+  return el('div', { className: 'track' },
+    el('div', { className: 'ends' }, el('span', { textContent: '🏁 البداية' }), el('span', { textContent: 'الواحة 🌴' })),
+    list.map(p => {
+      const camel = el('i', { textContent: '🐪' });
+      camel.style.right = 'calc((100% - 1.8rem) * ' + (p.points / max) + ')';
+      return el('div', { className: 'lane' }, el('b', { textContent: p.camel + ' · ' + p.points }), el('div', { className: 'run' }, camel));
+    }));
+}
+function photoMode() {
+  app.replaceChildren(head('سباق الهجن 🐪'), track(), button('رجوع ↩️', board, 'light'));
+  scrollTo(0, 0);
+}
+function board() {
+  const d = data;
+  const chips = [1, 3, 5].map(n => button(n + (n === 1 ? ' نقطة' : ' نقاط'), () => { pts = n; board(); }, n === pts ? '' : 'light'));
+  const undo = button('تراجع ↩️', () => act('undo'), 'light');
+  undo.disabled = !d.undo;
+  app.replaceChildren(
+    head('السؤال ' + d.q + ' · المتسابقات ' + d.players.length),
+    el('div', { className: 'two' },
+      d.open ? button('قفل التسجيل 🔒', () => confirm('تقفلين التسجيل؟') && act('close'), 'light')
+             : button('فتح التسجيل 🔓', () => confirm('تفتحين التسجيل؟') && act('open'), 'light'),
+      button('تحديث 🔄', () => run(load), 'light')),
+    el('div', { className: 'three' }, chips),
+    ...d.players.map(p => el('div', { className: 'row' },
+      el('span', {}, p.name, el('small', { textContent: '🐪 ' + p.camel + ' · ' + p.points })),
+      button('+' + pts, () => act('point', p.id, pts)),
+      button('🗑️', () => confirm('حذف ' + p.name + ' من السباق؟') && act('delete', p.id), 'del'))),
+    el('div', { className: 'two' }, button('ما أحد جاوب ⏭️', () => act('skip'), 'light'), undo),
+    button('وضع التصوير 📸', photoMode),
+    track());
+}
+
+run(async () => {
+  if (location.hash === '#admin') {
+    if (await restore()) { try { return await load(); } catch (e) {} }
+    return login();
+  }
+  await openPlayer();
+});
+addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
