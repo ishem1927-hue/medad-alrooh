@@ -176,7 +176,7 @@ function trackPicture(list, max) {
   list.forEach((p, i) => {
     const mid = 230 + i * h + h / 2, r = Math.min(24, h * 0.42);
     box(c, width - 60 - 2 * r, mid - r, 2 * r, 2 * r, r, '#fff');
-    write(c, levels.indexOf(p.points) + 1, width - 60 - r, mid + 1, r, '#3d1c3f');
+    write(c, levels[0] ? levels.indexOf(p.points) + 1 : i + 1, width - 60 - r, mid + 1, r, '#3d1c3f');
     write(c, p.camel + ' · ' + p.points, width - 130, mid, size, '#3d1c3f', 290, 'right');
     write(c, '🐪', names - 30 - (names - 100) * (p.points / max), mid, Math.min(56, h * 0.75), '#3d1c3f');
     c.strokeStyle = '#c9a46f'; c.lineWidth = 2; c.setLineDash([14, 10]);
@@ -240,8 +240,11 @@ async function load() {
 }
 const act = (p_action, p_id, p_points) => run(async () => { await rpc('race_admin_action', { p_action, p_id: p_id || null, p_points: p_points || 0, p_q: data.q }); await load(); });
 
+const bare = name => name.trim().replace(/^ال/, '');
+const byName = (a, b) => bare(a).localeCompare(bare(b), 'ar');
+const standings = () => [...data.players].sort((a, b) => b.points - a.points || byName(a.camel, b.camel));
 function track() {
-  const list = [...data.players].sort((a, b) => b.points - a.points);
+  const list = standings();
   const max = Math.max(FINISH, ...list.map(p => p.points));
   return el('div', { className: 'track' },
     el('div', { className: 'ends' }, el('span', { textContent: '🏁 البداية' }), el('span', { textContent: 'الواحة 🌴' })),
@@ -254,7 +257,7 @@ function track() {
 function photoMode() {
   app.replaceChildren(head('سباق الهجن 🐪'), track(), button('رجوع ↩️', board, 'light'));
   scrollTo(0, 0);
-  const list = [...data.players].sort((a, b) => b.points - a.points);
+  const list = standings();
   share(trackPicture(list, Math.max(FINISH, ...list.map(p => p.points))));
 }
 const score = n => n === 1 ? 'نقطة' : n === 2 ? 'نقطتان' : n + (n <= 10 ? ' نقاط' : ' نقطة');
@@ -277,7 +280,6 @@ function results() {
   boxes.forEach(b => { b.style.height = tall + 'px'; });
   scrollTo(0, 0);
 }
-const bare = name => name.trim().replace(/^ال/, '');
 function board() {
   const d = data;
   const chips = [1, 3, 5].map(n => button(n + (n === 1 ? ' نقطة' : ' نقاط'), () => { pts = n; board(); }, n === pts ? '' : 'light'));
@@ -292,7 +294,7 @@ function board() {
              : button('فتح التسجيل 🔓', () => confirm('تفتحين التسجيل؟') && act('open'), 'light'),
       button('تحديث 🔄', () => run(load), 'light'))),
     el('div', { className: 'three' }, chips),
-    el('div', { className: 'players' }, [...d.players].sort((a, b) => bare(a.name).localeCompare(bare(b.name), 'ar')).map(p => el('div', { className: 'row' },
+    el('div', { className: 'players' }, [...d.players].sort((a, b) => byName(a.name, b.name)).map(p => el('div', { className: 'row' },
       el('span', {}, p.name, el('small', { textContent: '🐪 ' + p.camel + ' · ' + p.points })),
       button('+' + pts, () => act('point', p.id, pts)),
       button('🗑️', () => confirm('حذف ' + p.name + ' من السباق؟') && act('delete', p.id), 'del')))),
