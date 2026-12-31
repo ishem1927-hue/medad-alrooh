@@ -232,12 +232,24 @@ function login() {
   app.replaceChildren(head('لوحة السباق ⚙️'), who, pass, button('دخول', go), err);
 }
 const points = q => (q === 10 || q === 20) ? 5 : [7, 12, 17].includes(q) ? 3 : 1;
-async function load() {
-  const d = await rpc('race_admin');
+function show(d) {
   if (!data || data.q !== d.q) pts = points(d.q);
   data = d;
   board();
 }
+const load = async () => show(await rpc('race_admin'));
+/* تحديث اللوحة وحدها، فقط وهي معروضة */
+async function refresh() {
+  const onBoard = () => !busy && !document.hidden && app.querySelector('.players');
+  if (!onBoard()) return;
+  const before = data;
+  try {
+    const d = await rpc('race_admin');
+    if (onBoard() && data === before && JSON.stringify(d) !== JSON.stringify(data)) show(d);
+  } catch (e) {}
+}
+setInterval(refresh, 10000);
+document.addEventListener('visibilitychange', refresh);
 const act = (p_action, p_id, p_points) => run(async () => { await rpc('race_admin_action', { p_action, p_id: p_id || null, p_points: p_points || 0, p_q: data.q }); await load(); });
 
 const bare = name => name.trim().replace(/^ال/, '');
