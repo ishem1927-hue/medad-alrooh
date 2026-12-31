@@ -43,7 +43,7 @@
 <script>
 const URL_ = 'https://btosiqsrpvrjajwhyrph.supabase.co';
 const KEY = 'sb_publishable_-YU0y8Hdj6N_sPKRRtYYoA_PdJ2q7Po';
-const SAVED = 'madad_race_admin', MINE = 'madad_race_camel', FINISH = 34;
+const SAVED = 'madad_race_admin', FINISH = 34;
 const app = document.getElementById('app');
 let token = '', data = null, pts = 0, busy = false;
 
@@ -102,7 +102,7 @@ function form() {
   const go = () => run(async () => {
     const c = camel.value.trim();
     const r = await rpc('race_register', { p_name: name.value, p_camel: c });
-    if (r === 'ok') { store(MINE, c); done(c); }
+    if (r === 'ok') done(c);
     else if (r === 'closed') closed();
     else err.textContent = r === 'camel_taken' ? 'اسم المطية محجوز، اختاري غيره'
       : r === 'name_taken' ? 'هذا الاسم مسجّل من قبل، تواصلي مع المعلمة' : 'اكتبي اسمك واسم مطيتك';
@@ -113,9 +113,7 @@ function form() {
   app.replaceChildren(hero, name, camel, button('التسجيل في السباق 🏁', go), err);
 }
 async function openPlayer() {
-  const s = await rpc('race_status');
-  if (store(MINE) && s.open) return done(store(MINE));
-  s.open ? form() : closed();
+  (await rpc('race_status')).open ? form() : closed();
 }
 
 /* ───── لوحة المعلمة ───── */
