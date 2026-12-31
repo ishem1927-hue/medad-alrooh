@@ -132,7 +132,7 @@ function form() {
     const r = await rpc('race_register', { p_name: name.value, p_camel: c });
     if (r === 'ok') done(c);
     else if (r === 'closed') closed();
-    else err.textContent = r === 'camel_taken' ? 'اسم المطية محجوز، اختاري غيره'
+    else err.textContent = r === 'camel_taken' ? 'هذا الاسم مكرر، اختاري غيره'
       : r === 'name_taken' ? 'هذا الاسم مسجّل من قبل، تواصلي مع المعلمة' : 'اكتبي اسمك واسم مطيتك';
   });
   name.onkeydown = camel.onkeydown = e => { if (e.key === 'Enter') go(); };
