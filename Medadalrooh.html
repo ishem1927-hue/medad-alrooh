@@ -230,15 +230,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   body.teacher-mode #curriculumMainWrap .attend-actions-row,
   body.teacher-mode #curSeg { display: none !important; }
   /* وضع المشرفة: الرئيسية والمتابعة الأسبوعية والأرشيف (قراءة فقط)، بدون أزرار الإدارة والإعدادات والحلقة المباشرة */
-  body.supervisor-mode #talqeen .tabbar .tab:not([data-tab="panel-home"]):not([data-tab="panel-curriculum"]):not([data-tab="panel-archive"]):not(#nextCycleTabBtn),
+  body.supervisor-mode #talqeen .tabbar .tab:not([data-tab="panel-home"]):not([data-tab="panel-curriculum"]):not([data-tab="panel-archive"]):not(#nextCycleTabBtn):not(#attendAlertsTabBtn),
+  body.supervisor-mode #talqeen #attendAlertsExpandedBtn,
   body.supervisor-mode #talqeen #adminTopBtn,
   body.supervisor-mode #talqeen #studentsToolsBtn,
   body.supervisor-mode #talqeen #studentsRefreshTopBtn,
   body.supervisor-mode #talqeen #attendSettingsTopBtn,
   body.supervisor-mode #talqeen #startNewCycleTopBtn,
   body.supervisor-mode #curSeg { display: none !important; }
-  #nextCycleTabBtn { display: none; }
-  body.supervisor-mode #talqeen #nextCycleTabBtn { display: flex; }
+  #nextCycleTabBtn, #attendAlertsTabBtn { display: none; }
+  body.supervisor-mode #talqeen #nextCycleTabBtn, body.supervisor-mode #talqeen #attendAlertsTabBtn { display: flex; }
+  .report-alert { display: none; margin: 0 0 0.7rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: #FAEEDA; border: 1px solid #EF9F27; color: #633806; font-size: 0.85rem; font-weight: 700; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  .report-alert button { padding: 0.35rem 0.8rem; border: 1px solid #854F0B; border-radius: 10px; background: transparent; color: #633806; font-family: inherit; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+  body.teacher-mode .report-alert { display: none !important; }
   #supLogoutBtn, #switchAccountBtn { display: none; }
   body:not(.admin-mode):not(.supervisor-mode) .event-viewer-only { display: none !important; }
   body.supervisor-mode #supLogoutBtn, body.admin-mode #switchAccountBtn { display: inline-block; }
@@ -1112,6 +1116,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <!-- تبويب: الرئيسية -->
     <div class="tab-panel active" id="panel-home">
       <div class="home-tab-wrap">
+        <div class="report-alert" id="reportAlertHome"></div>
 
         <div class="home-stat-row">
           <div class="home-stat-chip">
@@ -1147,6 +1152,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
 
 <!-- تبويب: قائمة المتابعة (دمج المقرر + التقرير الأسبوعي) -->
     <div class="tab-panel" id="panel-curriculum">
+      <div class="report-alert" id="reportAlertCur"></div>
 
       <div class="maq-wrap" id="curriculumMainWrap" style="display:none;">
 
@@ -1560,6 +1566,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <div class="tab active" data-tab="panel-home" onclick="handleHomeTabTap(this)"><span class="tab-icon">🏠</span>الرئيسية</div>
     <div class="tab" data-tab="panel-students" onclick="setTalqeenTab(this,'panel-students')"><span class="tab-icon">👩‍🎓</span>الطالبات</div>
     <div class="tab" data-tab="panel-curriculum" onclick="openCurriculumTab(this)"><span class="tab-icon">📋</span>المتابعة</div>
+    <div class="tab" id="attendAlertsTabBtn" onclick="openExpandedAlertsPanel()"><span class="tab-icon">🛎️</span>التنبيهات</div>
     <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon">💡</span>الدورة القادمة</div>
     <div class="tab" id="calcTabBtn" data-tab="panel-calculator" onclick="setTalqeenTab(this,'panel-calculator')" style="display:none;"><span class="tab-icon">💰</span>الحاسبة</div>
     <div class="tab" id="reportTabBtn" data-tab="panel-report" onclick="setTalqeenTab(this,'panel-report'); renderReportTab();"><span class="tab-icon">📈</span>التقرير</div>
@@ -10730,6 +10737,39 @@ function saveSchedule() {
   schedulePortalPublish();
 }
 
+// تنبيه موعد إرسال تقرير الأسبوع: من السبت ٩ الليل إلى الأحد ١٢ الظهر (بتوقيت مسقط)، ويختفي إذا انضغط "تم الإرسال"
+function reportAlertState() {
+  const row = scheduleRows.find(r => !r.done && portalCycleNum(r) === currentCycleNumber);
+  if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(row.endDate || '')) return null;
+  const nowM = Date.now() + 4 * 3600e3;
+  for (let k = 1; k <= 4; k++) {
+    const sat = Date.parse(row.endDate + 'T00:00:00Z') - 7 * (4 - k) * 86400e3;
+    if (nowM >= sat + 21 * 3600e3 && nowM < sat + 36 * 3600e3 && !(row.reportSent && row.reportSent[k - 1])) return { row, k };
+  }
+  return null;
+}
+function updateReportAlert() {
+  const st = reportAlertState();
+  const names = ['الأول', 'الثاني', 'الثالث', 'الرابع'];
+  ['reportAlertHome', 'reportAlertCur'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!st) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'flex';
+    el.innerHTML = '<span>موعد إرسال تقرير الأسبوع ' + names[st.k - 1] + '</span><button type="button" onclick="markReportSent()">تم الإرسال</button>';
+  });
+}
+function markReportSent() {
+  const st = reportAlertState();
+  if (!st) return;
+  if (!st.row.reportSent) st.row.reportSent = [false, false, false, false];
+  st.row.reportSent[st.k - 1] = true;
+  saveSchedule();
+  updateReportAlert();
+}
+setInterval(updateReportAlert, 60000);
+setTimeout(updateReportAlert, 3000);
+
 // تحديث لحظي للجدول/المواعيد
 supabaseClient
   .channel('madad_talqeen_schedule_channel')
@@ -10741,6 +10781,7 @@ supabaseClient
       scheduleRows = newVal;
       localStorage.setItem('madad_talqeen_schedule', JSON.stringify(scheduleRows));
       if (typeof renderSchedule === 'function') { try { renderSchedule(); } catch(e2) {} }
+      updateReportAlert();
     } catch(e) {}
   })
   .subscribe();
@@ -15970,7 +16011,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261231-1140';
+const APP_VER = '20261231-1226';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
