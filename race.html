@@ -48,6 +48,12 @@
   .p3 .step { height:5.2rem; background:linear-gradient(#d99b6c,#a9663a); }
   .rank { flex:none; width:2rem; height:2rem; border-radius:50%; background:var(--sand); display:flex; align-items:center; justify-content:center; font-weight:800; }
   .row > em { font-style:normal; font-weight:800; font-size:0.85rem; color:var(--wine); white-space:nowrap; }
+  .tools, .players { display:flex; flex-direction:column; gap:0.7rem; }
+  @media (min-width:700px) {
+    .wrap.wide { max-width:1100px; }
+    .wide .tools, .wide .players { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0.6rem; }
+    .wide .tools > .two { display:contents; }
+  }
 </style>
 </head>
 <body>
@@ -270,18 +276,19 @@ function board() {
   const chips = [1, 3, 5].map(n => button(n + (n === 1 ? ' نقطة' : ' نقاط'), () => { pts = n; board(); }, n === pts ? '' : 'light'));
   const undo = button('تراجع ↩️', () => act('undo'), 'light');
   undo.disabled = !d.undo;
+  app.classList.add('wide');
   app.replaceChildren(
     head('السؤال ' + d.q + ' · المتسابقات ' + d.players.length),
-    button('صفحة التسجيل 📝', () => { location.hash = ''; }, 'light'),
+    el('div', { className: 'tools' }, button('صفحة التسجيل 📝', () => { location.hash = ''; }, 'light'),
     el('div', { className: 'two' },
       d.open ? button('قفل التسجيل 🔒', () => confirm('تقفلين التسجيل؟') && act('close'), 'light')
              : button('فتح التسجيل 🔓', () => confirm('تفتحين التسجيل؟') && act('open'), 'light'),
-      button('تحديث 🔄', () => run(load), 'light')),
+      button('تحديث 🔄', () => run(load), 'light'))),
     el('div', { className: 'three' }, chips),
-    ...d.players.map(p => el('div', { className: 'row' },
+    el('div', { className: 'players' }, d.players.map(p => el('div', { className: 'row' },
       el('span', {}, p.name, el('small', { textContent: '🐪 ' + p.camel + ' · ' + p.points })),
       button('+' + pts, () => act('point', p.id, pts)),
-      button('🗑️', () => confirm('حذف ' + p.name + ' من السباق؟') && act('delete', p.id), 'del'))),
+      button('🗑️', () => confirm('حذف ' + p.name + ' من السباق؟') && act('delete', p.id), 'del')))),
     el('div', { className: 'two' }, button('ما أحد جاوب ⏭️', () => act('skip'), 'light'), undo),
     button('نهاية السباق 🏆', () => run(async () => { await load(); results(); })),
     button('وضع التصوير 📸', photoMode),
