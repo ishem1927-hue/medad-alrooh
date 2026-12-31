@@ -139,6 +139,73 @@ async function openPlayer() {
   (await rpc('race_status')).open ? form() : closed();
 }
 
+/* ───── صور المشاركة ───── */
+function write(c, text, x, y, size, color, max, align) {
+  do c.font = '800 ' + size + 'px Cairo'; while (max && c.measureText(text).width > max && size-- > 14);
+  c.fillStyle = color; c.textAlign = align || 'center'; c.fillText(text, x, y);
+}
+function box(c, x, y, w, h, r, fill) { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
+function picture(height, title) {
+  const cv = el('canvas', { width: 1080, height }), c = cv.getContext('2d');
+  c.direction = 'rtl'; c.textBaseline = 'middle';
+  c.fillStyle = '#F7EDE1'; c.fillRect(0, 0, 1080, height);
+  box(c, 40, 40, 1000, 140, 40, '#833D5A');
+  write(c, title, 540, 112, 60, '#fff');
+  return [cv, c];
+}
+function share(cv) {
+  const bytes = Uint8Array.from(atob(cv.toDataURL('image/png').split(',')[1]), ch => ch.charCodeAt(0));
+  const file = new File([bytes], 'sibaq-alhejen.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+  else el('a', { href: URL.createObjectURL(file), download: file.name }).click();
+}
+function trackPicture(list, max) {
+  const [cv, c] = picture(330 + list.length * 110, 'سباق الهجن 🐪');
+  box(c, 40, 210, 1000, 80 + list.length * 110, 40, '#f1d9b5');
+  write(c, '🏁 البداية', 1000, 250, 34, '#833D5A', 0, 'right');
+  write(c, 'الواحة 🌴', 80, 250, 34, '#833D5A', 0, 'left');
+  c.strokeStyle = '#c9a46f'; c.lineWidth = 3; c.setLineDash([16, 12]);
+  list.forEach((p, i) => {
+    const y = 290 + i * 110;
+    write(c, p.camel + ' · ' + p.points, 1000, y + 25, 32, '#3d1c3f', 700, 'right');
+    write(c, '🐪', 965 - 850 * (p.points / max), y + 68, 56, '#3d1c3f');
+    c.beginPath(); c.moveTo(70, y + 105); c.lineTo(1010, y + 105); c.stroke();
+  });
+  return cv;
+}
+function podiumPicture(scorers, levels, rank) {
+  const groups = [2, 1, 3].filter(n => levels[n - 1]).map(n => ({ n, who: scorers.filter(p => rank(p) === n) }));
+  const rest = scorers.filter(p => rank(p) > 3);
+  const tall = 40 + 110 * Math.max(0, ...groups.map(g => g.who.length)), base = 240 + tall + 340;
+  const [cv, c] = picture(base + 30 + rest.length * 150 + 20, 'منصة الفائزين 🏆');
+  const look = { 1: [320, '#f0cd5a', '#c99a1e'], 2: [260, '#cfd4da', '#98a0aa'], 3: [210, '#d99b6c', '#a9663a'] };
+  let x = 540 + (groups.length * 340 - 20) / 2 - 320;
+  groups.forEach(g => {
+    const [h, light, dark] = look[g.n], top = base - h;
+    box(c, x, top - tall, 320, tall, [30, 30, 0, 0], '#fff');
+    g.who.forEach((p, i) => {
+      write(c, 'المطية: ' + p.camel, x + 160, top - tall + 50 + i * 110, 34, '#3d1c3f', 300);
+      write(c, 'المالكة: ' + p.name, x + 160, top - tall + 100 + i * 110, 34, '#3d1c3f', 300);
+    });
+    const fill = c.createLinearGradient(0, top, 0, base);
+    fill.addColorStop(0, light); fill.addColorStop(1, dark);
+    box(c, x, top, 320, h, 0, fill);
+    write(c, g.n, x + 160, top + h / 2 - 30, 90, '#fff');
+    write(c, score(levels[g.n - 1]), x + 160, top + h / 2 + 50, 36, '#fff');
+    x -= 340;
+  });
+  rest.forEach((p, i) => {
+    const y = base + 30 + i * 150;
+    box(c, 40, y, 1000, 130, 30, '#fff');
+    box(c, 930, y + 25, 80, 80, 40, '#f1d9b5');
+    write(c, rank(p), 970, y + 66, 36, '#3d1c3f');
+    write(c, 'المطية: ' + p.camel, 900, y + 40, 36, '#3d1c3f', 620, 'right');
+    write(c, 'المالكة: ' + p.name, 900, y + 92, 36, '#3d1c3f', 620, 'right');
+    write(c, score(p.points), 75, y + 66, 34, '#833D5A', 0, 'left');
+  });
+  return cv;
+}
+
 /* ───── لوحة المعلمة ───── */
 function login() {
   const who = el('input', { type: 'email', placeholder: 'الإيميل', autocomplete: 'username' });
@@ -175,6 +242,8 @@ function track() {
 function photoMode() {
   app.replaceChildren(head('سباق الهجن 🐪'), track(), button('رجوع ↩️', board, 'light'));
   scrollTo(0, 0);
+  const list = [...data.players].sort((a, b) => b.points - a.points);
+  share(trackPicture(list, Math.max(FINISH, ...list.map(p => p.points))));
 }
 const score = n => n === 1 ? 'نقطة' : n === 2 ? 'نقطتان' : n + (n <= 10 ? ' نقاط' : ' نقطة');
 function results() {
@@ -189,6 +258,7 @@ function results() {
     scorers.length ? el('div', { className: 'podium' }, places) : el('div', { className: 'card', textContent: 'ما فيه نقاط للحين' }),
     ...scorers.filter(p => rank(p) > 3).map(p => el('div', { className: 'row' },
       el('div', { className: 'rank', textContent: rank(p) }), el('span', {}, info(p)), el('em', { textContent: score(p.points) }))),
+    scorers.length ? button('مشاركة الصورة 📤', () => share(podiumPicture(scorers, levels, rank))) : '',
     button('رجوع ↩️', board, 'light'));
   fit('.who div, .row > span div');
   const boxes = [...app.querySelectorAll('.who')], tall = Math.max(0, ...boxes.map(b => b.offsetHeight));
