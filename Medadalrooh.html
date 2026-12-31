@@ -1550,6 +1550,9 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <div id="archiveNameCol"></div>
       <div id="archiveScrollCol"></div>
     </div>
+    <div class="tab-panel" id="panel-alerts">
+      <div id="alertsPageBody" style="padding:0.6rem 0.9rem;"></div>
+    </div>
     <div class="tab-panel" id="panel-report">
       <div style="padding:0.4rem 0.2rem;">
         <div id="reportCycleTabs" style="display:flex;gap:0.4rem;overflow-x:auto;margin-bottom:0.8rem;"></div>
@@ -1566,7 +1569,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <div class="tab active" data-tab="panel-home" onclick="handleHomeTabTap(this)"><span class="tab-icon">🏠</span>الرئيسية</div>
     <div class="tab" data-tab="panel-students" onclick="setTalqeenTab(this,'panel-students')"><span class="tab-icon">👩‍🎓</span>الطالبات</div>
     <div class="tab" data-tab="panel-curriculum" onclick="openCurriculumTab(this)"><span class="tab-icon">📋</span>المتابعة</div>
-    <div class="tab" id="attendAlertsTabBtn" onclick="openExpandedAlertsPanel()"><span class="tab-icon">🛎️</span>التنبيهات</div>
+    <div class="tab" id="attendAlertsTabBtn" onclick="openAlertsPage(this)"><span class="tab-icon">🛎️</span>التنبيهات</div>
     <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon">💡</span>الدورة القادمة</div>
     <div class="tab" id="calcTabBtn" data-tab="panel-calculator" onclick="setTalqeenTab(this,'panel-calculator')" style="display:none;"><span class="tab-icon">💰</span>الحاسبة</div>
     <div class="tab" id="reportTabBtn" data-tab="panel-report" onclick="setTalqeenTab(this,'panel-report'); renderReportTab();"><span class="tab-icon">📈</span>التقرير</div>
@@ -5342,22 +5345,78 @@ const ALERT_ROW_STYLE = 'display:flex;justify-content:space-between;gap:0.5rem;p
 const EMPTY_ALERTS_HTML = '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات ✅</div>';
 
 // زر التعويض يظهر للغياب والغياب بعذر في المتابعة الأسبوعية فقط (الحلقة المباشرة ما فيها تعويض)
-function alertCompHTML(a, g) {
+function alertCompHTML(a, g, plain) {
   if (g.live || (a.kind !== 'absent' && a.kind !== 'excused')) return '';
   const name = String(a.studentName).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const btn = a.comp
     ? 'background:var(--wine);color:#fff;border:1px solid var(--wine);'
     : 'background:transparent;color:var(--wine);border:1px solid var(--wine);';
   return `<button style="${btn}border-radius:8px;padding:0.15rem 0.5rem;font-family:inherit;font-size:0.75rem;font-weight:700;cursor:pointer;" onclick="toggleAlertComp('${name}',${g.w},${g.d})">${EMOJIS.absent_comp} ${a.comp ? 'معوّضة' : 'عوّضت'}</button>`
-    + (a.comp ? '' : `<span style="color:#c0392b;font-size:0.75rem;font-weight:700;">ما عوّضت</span>`);
+    + (a.comp || plain ? '' : `<span style="color:#c0392b;font-size:0.75rem;font-weight:700;">ما عوّضت</span>`);
 }
 function toggleAlertComp(name, w, d) {
   const box = document.getElementById('expandedAlertsScroll');
   const top = box ? box.scrollTop : 0;
   toggleAbsentComp(name, d, w);
+  const page = document.getElementById('panel-alerts');
+  if (page && page.classList.contains('active')) { renderAlertsPage(); return; }
   openExpandedAlertsPanel(true);
   const box2 = document.getElementById('expandedAlertsScroll');
   if (box2) box2.scrollTop = top;
+}
+
+// صفحة التنبيهات للمشرفة: أزرار الأقسام ثم أسماء الطالبات، والضغط على الاسم يفتح بطاقتها (الأسبوع واليوم والمقرر وزر التعويض)
+let alertOpenNames = new Set();
+let alertsPageNames = [];
+// المقرر يُؤخذ من المقرر المسجّل نفسه: الأحد-الأربعاء من تقسيم الأيام، والخميس من مقرر المراجعة (الحلقة المباشرة ما لها مقرر يومي)
+function alertPlanText(a, g) {
+  if (g.live) return '';
+  const sd = maqData[dk(g.w, a.studentId)];
+  if (!sd) return '';
+  return String(g.d === 5 ? (sd.hifz || '') : ((sd.dayPlan || [])[g.d - 1] || '')).trim();
+}
+function openAlertsPage(el) {
+  alertSecTab = 'abs';
+  alertOpenNames.clear();
+  setTalqeenTab(el, 'panel-alerts');
+  renderAlertsPage();
+}
+function setAlertsPageSec(k) { alertSecTab = k; alertOpenNames.clear(); renderAlertsPage(); }
+function toggleAlertsPageName(i) {
+  const name = alertsPageNames[i];
+  if (alertOpenNames.has(name)) alertOpenNames.delete(name); else alertOpenNames.add(name);
+  renderAlertsPage();
+}
+function renderAlertsPage() {
+  const box = document.getElementById('alertsPageBody');
+  const panel = document.getElementById('panel-alerts');
+  if (!box || !panel || !panel.classList.contains('active')) return;
+  const all = [];
+  collectExpandedAlerts().forEach(g => g.list.forEach(a => all.push({ a, g })));
+  let html = alertTabsHTML(all.map(x => x.a), 'setAlertsPageSec');
+  const items = all.filter(x => alertSectionOf(x.a) === alertSecTab);
+  if (!items.length) { box.innerHTML = html + EMPTY_ALERTS_HTML; return; }
+  const byStudent = {};
+  items.forEach(x => { (byStudent[x.a.studentName] = byStudent[x.a.studentName] || []).push(x); });
+  alertsPageNames = Object.keys(byStudent).sort((a, b) => a.localeCompare(b, 'ar'));
+  alertsPageNames.forEach((name, i) => {
+    const open = alertOpenNames.has(name);
+    const list = byStudent[name];
+    html += `<div style="background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:0.5rem;">
+      <div onclick="toggleAlertsPageName(${i})" style="display:flex;justify-content:space-between;align-items:center;padding:0.7rem 0.9rem;font-weight:700;font-size:0.9rem;color:var(--ink);cursor:pointer;"><span>${firstTwoWords(name)}</span><span style="font-weight:500;font-size:0.8rem;color:var(--muted);">(${toAr(list.length)}) ${open ? '▲' : '▼'}</span></div>`;
+    if (open) {
+      html += '<div style="padding:0 0.9rem 0.4rem;border-top:1px solid var(--border);">' + list.map(x => {
+        const plan = alertPlanText(x.a, x.g);
+        return `<div style="padding:0.55rem 0;border-bottom:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;"><span style="font-weight:700;font-size:0.85rem;color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;">${alertCompHTML(x.a, x.g, true)}</span></div>
+          <div style="font-size:0.78rem;color:var(--wine);margin-top:0.15rem;">${ALERT_LABELS[x.a.kind] || x.a.kind}</div>
+          ${plan ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:0.15rem;">المقرر: ${escapeHTML(plan)}</div>` : ''}
+        </div>`;
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+  });
+  box.innerHTML = html;
 }
 
 function buildAlertsByStudentHTML(groups) {
@@ -6112,6 +6171,7 @@ supabaseClient
         attendData = merged;
         if (typeof renderDailyReportPanel === 'function') { try { renderDailyReportPanel(); } catch(e2) {} }
         if (typeof renderCurriculumTab === 'function') { try { renderCurriculumTab(); } catch(e2) {} }
+        try { renderAlertsPage(); } catch(e2) {}
         if (typeof updateHomeStats === 'function') updateHomeStats();
       }
     } catch(e) {}
@@ -16001,7 +16061,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261231-1510';
+const APP_VER = '20261231-1524';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
