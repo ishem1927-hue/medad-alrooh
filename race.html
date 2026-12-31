@@ -30,6 +30,12 @@
   .lane b { font-size:0.85rem; }
   .run { position:relative; height:1.9rem; }
   .run i { position:absolute; bottom:0; font-style:normal; font-size:1.5rem; }
+  .scene { min-height:100dvh; justify-content:center; }
+  .scene > button { padding:0.85rem; }
+  .hero { border:1px solid var(--border); border-radius:20px; overflow:hidden; text-align:center; }
+  .hero h1 { background:var(--wine); color:#fff; padding:0.35rem; font-size:1.6rem; }
+  .hero img { display:block; width:100%; max-height:50dvh; object-fit:cover; object-position:center 20%; }
+  .err:empty { display:none; }
 </style>
 </head>
 <body>
@@ -88,7 +94,7 @@ function closed() {
   app.replaceChildren(head('سباق الهجن 🐪'), el('div', { className: 'card' }, el('h2', { textContent: 'أُقفل باب التسجيل' })));
 }
 function form() {
-  const name = el('input', { placeholder: 'اسمك (ما يشوفه غير المعلمة)', maxLength: 60 });
+  const name = el('input', { placeholder: 'اسمك', maxLength: 60 });
   const camel = el('input', { placeholder: 'اسم مطيتك', maxLength: 24 });
   const err = el('div', { className: 'err' });
   err.setAttribute('aria-live', 'polite');
@@ -102,9 +108,9 @@ function form() {
       : r === 'name_taken' ? 'هذا الاسم مسجّل من قبل، تواصلي مع المعلمة' : 'اكتبي اسمك واسم مطيتك';
   });
   name.onkeydown = camel.onkeydown = e => { if (e.key === 'Enter') go(); };
-  app.replaceChildren(head('سباق الهجن 🐪'),
-    el('div', { className: 'card note', textContent: 'سجّلي مطيّتك.. اسمك سر، وما يظهر في السباق إلا اسم المطية.' }),
-    name, camel, button('سجّليني في السباق 🏁', go), err);
+  app.classList.add('scene');
+  const hero = el('div', { className: 'hero' }, el('h1', { textContent: 'سباق الهجن' }), el('img', { src: 'race-hero.jpg', alt: '' }));
+  app.replaceChildren(hero, name, camel, button('التسجيل في السباق 🏁', go), err);
 }
 async function openPlayer() {
   const s = await rpc('race_status');
