@@ -6723,7 +6723,19 @@ function portalLineMatches(lineName, studentName) {
 }
 // يربط أسطر التقارير الأسبوعية بالطالبات باسمها الحالي: { رقم الطالبة: [رموز الأسبوع ١..٤ أو null] }
 // المحتمل لأكثر من طالبة يُترك، وسطر المتميزات أو السطر بلا رموز حضور يُتجاهل
+// الدورة الجارية: كم أسبوع انتهى فعلًا حسب تاريخ بدايتها (الأسبوع ينتهي بعد ٧ أيام من بدايته). ما فيه تاريخ → null
+function portalEndedWeeks(row) {
+  if (row.done || !/^\d{4}-\d{2}-\d{2}$/.test(row.startDate || '')) return null;
+  const today = new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+  let n = 0;
+  for (let k = 1; k <= 4; k++) {
+    const end = new Date(new Date(row.startDate + 'T00:00:00Z').getTime() + (7 * k - 1) * 86400e3).toISOString().slice(0, 10);
+    if (today > end) n = k;
+  }
+  return n;
+}
 function portalReportLinesByStudent(row) {
+  const ended = portalEndedWeeks(row);
   const cand = students.filter(s => portalRosterNameFor(row, s));
   const weeks = row.weeklyReports || [];
   if (!cand.length || !weeks.some(w => w && w.trim())) return {};
@@ -6731,12 +6743,13 @@ function portalReportLinesByStudent(row) {
   const out = {};
   weeks.forEach((text, wi) => {
     if (!text || !text.trim()) return;
+    if (ended !== null && wi >= ended) return; // أسبوع ما انتهى بعد: ما يظهر
     const seen = new Set();
     text.split('\n').forEach(line => {
       const { name, symbolsPart } = parseAttendanceLine(line);
       if (!name) return;
       const sym = symbolsPart.trim();
-      if (countGraphemes(starEmoji ? portalNormSym(sym).split(starEmoji).join('') : sym) < 3) return;
+      if (ended === null ? countGraphemes(starEmoji ? portalNormSym(sym).split(starEmoji).join('') : sym) < 3 : !sym) return;
       let m = cand.filter(st => portalLineMatches(name, st.name));
       if (m.length > 1) {
         const ex = m.filter(st => portalNameWords(st.name).length === portalNameWords(name).length);
@@ -15957,7 +15970,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261230-1618';
+const APP_VER = '20261231-1138';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
