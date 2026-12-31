@@ -101,14 +101,19 @@ const fit = selector => app.querySelectorAll(selector).forEach(line => {
 });
 
 /* ───── تسجيل المتسابقات ───── */
+function adminLink() {
+  if (store(SAVED)) app.prepend(button('لوحتي ⚙️', () => { location.hash = 'admin'; }, 'light'));
+}
 function done(camel) {
   app.replaceChildren(head('سباق الهجن 🐪'), el('div', { className: 'card' },
     el('h2', { textContent: 'تم تسجيل مطيتك «' + camel + '»' }),
     el('p', { className: 'note', textContent: 'خليها سر 🤫 لا تعلمي أحد باسمها إلى نهاية السباق. صوّري الشاشة عشان تتذكريها.' })));
+  adminLink();
   fit('.card h2');
 }
 function closed() {
   app.replaceChildren(head('سباق الهجن 🐪'), el('div', { className: 'card' }, el('h2', { textContent: 'أُقفل باب التسجيل' })));
+  adminLink();
 }
 function form() {
   const name = el('input', { placeholder: 'اسمك', maxLength: 60 });
@@ -128,6 +133,7 @@ function form() {
   app.classList.add('scene');
   const hero = el('div', { className: 'hero' }, el('h1', { textContent: 'سباق الهجن' }), el('img', { src: 'race-hero.jpg', alt: '' }));
   app.replaceChildren(hero, name, camel, button('التسجيل في السباق 🏁', go), err);
+  adminLink();
 }
 async function openPlayer() {
   (await rpc('race_status')).open ? form() : closed();
@@ -196,6 +202,7 @@ function board() {
   undo.disabled = !d.undo;
   app.replaceChildren(
     head('السؤال ' + d.q + ' · المتسابقات ' + d.players.length),
+    button('صفحة التسجيل 📝', () => { location.hash = ''; }, 'light'),
     el('div', { className: 'two' },
       d.open ? button('قفل التسجيل 🔒', () => confirm('تقفلين التسجيل؟') && act('close'), 'light')
              : button('فتح التسجيل 🔓', () => confirm('تفتحين التسجيل؟') && act('open'), 'light'),
