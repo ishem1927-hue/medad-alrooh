@@ -5225,7 +5225,17 @@ function alertSectionOf(a) {
   if (a.kind === 'absent' || a.kind === 'excused') return a.comp ? 'comp' : 'abs';
   return a.kind === 'taahud_miss' ? 'taahud' : 'miss';
 }
-const ALERT_SEC_STYLE = 'font-weight:900;color:var(--wine);font-size:0.9rem;margin:1rem 0 0.2rem;padding-bottom:0.25rem;border-bottom:2px solid var(--wine);';
+// القسم المفتوح حاليًا (يبدأ دايمًا بالغيابات) + صف الأزرار فوق مع عدد كل قسم
+let alertSecTab = 'abs';
+function alertTabsHTML(alerts, fn) {
+  const cnt = {};
+  ALERT_SECTIONS.forEach(([k]) => { cnt[k] = 0; });
+  alerts.forEach(a => { cnt[alertSectionOf(a)]++; });
+  return '<div style="display:flex;gap:0.3rem;margin-bottom:0.6rem;">' + ALERT_SECTIONS.map(([k, label]) => {
+    const st = k === alertSecTab ? 'background:var(--wine);color:#fff;' : 'background:transparent;color:var(--wine);';
+    return `<button onclick="${fn}('${k}')" style="${st}flex:1 1 auto;border:1px solid var(--wine);border-radius:8px;padding:0.3rem 0.2rem;font-family:inherit;font-size:0.7rem;font-weight:700;cursor:pointer;">${label} (${toAr(cnt[k])})</button>`;
+  }).join('') + '</div>';
+}
 // العدّاد: التنبيهات اللي ما انحل أمرها (بدون "تم التعويض")
 function getAlertsCount(week, day) {
   return alertListFor(week, day).filter(a => alertSectionOf(a) !== 'comp').length;
@@ -5254,51 +5264,49 @@ function updateAlertsBadge() {
   }
 }
 
-function openAlertsPanel() {
+function setAlertSec(k) { alertSecTab = k; openAlertsPanel(true); }
+function openAlertsPanel(keepTab) {
+  if (!keepTab) alertSecTab = 'abs';
   const byHalqa = curriculumViewMode === 'live'; // الحلقة المباشرة → تجميع حسب الحلقة (المعلمة)
   const alertsDayKey = byHalqa ? liveAttendKey() : currentDay;
   const list = alertListFor(currentWeek, alertsDayKey);
   const dayLabel = byHalqa ? (getHalqaLabel(currentLiveHalqa) + ' — الفترة ' + toAr(currentLivePeriod)) : ((ATTEND_DAYS[currentDay] || {}).label || '');
   const weekLabel = WEEK_NAMES[currentWeek] || '';
-  let body = '';
-  if (!list.length) {
-    body = '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات لهذا اليوم ✅</div>';
+  let body = alertTabsHTML(list, 'setAlertSec');
+  const secItems = list.filter(a => alertSectionOf(a) === alertSecTab);
+  if (!secItems.length) {
+    body += '<div style="color:var(--muted);font-size:0.85rem;padding:0.5rem 0;">لا توجد تنبيهات لهذا اليوم ✅</div>';
   } else {
-    ALERT_SECTIONS.forEach(([sKey, sLabel]) => {
-      const items = list.filter(a => alertSectionOf(a) === sKey);
-      if (!items.length) return;
-      body += `<div style="${ALERT_SEC_STYLE}">${sLabel}</div>`;
-      const groups = {};   // key -> [alert,...]
-      const order = [];
-      items.forEach(a => {
-        const stu = maqAllStudents.find(x => x.id === a.studentId);
-        let gKey, gLabel;
-        if (byHalqa) {
-          const h = stu ? getStudentHalqaId(stu.id) : null;
-          gKey = h || '_none';
-          gLabel = h ? getHalqaLabel(h) : 'بدون حلقة محددة';
-        } else {
-          const g = stu && stu.group && stu.group.trim() ? stu.group.trim() : '_none';
-          gKey = g;
-          gLabel = g !== '_none' ? getGroupLabel(g) : 'بدون مجموعة محددة';
-        }
-        if (!groups[gKey]) { groups[gKey] = { label: gLabel, items: [] }; order.push(gKey); }
-        groups[gKey].items.push(a);
-      });
-      order.sort((a, b) => {
-        const na = parseInt(toEnDigits(a), 10), nb = parseInt(toEnDigits(b), 10);
-        if (!isNaN(na) && !isNaN(nb)) return na - nb;
-        return String(a).localeCompare(String(b), 'ar');
-      });
-      order.forEach(gKey => {
-        const grp = groups[gKey];
-        grp.items.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
-        body += `<div style="font-weight:800;color:var(--wine);font-size:0.85rem;margin:0.7rem 0 0.3rem;">${grp.label}</div>`;
-        body += grp.items.map(a => `<div style="display:flex;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;">
-          <span style="font-weight:700;color:var(--ink);">${firstTwoWords(a.studentName)}</span>
-          <span style="color:var(--wine);">${ALERT_LABELS[a.kind] || a.kind}</span>
-        </div>`).join('');
-      });
+    const groups = {};   // key -> [alert,...]
+    const order = [];
+    secItems.forEach(a => {
+      const stu = maqAllStudents.find(x => x.id === a.studentId);
+      let gKey, gLabel;
+      if (byHalqa) {
+        const h = stu ? getStudentHalqaId(stu.id) : null;
+        gKey = h || '_none';
+        gLabel = h ? getHalqaLabel(h) : 'بدون حلقة محددة';
+      } else {
+        const g = stu && stu.group && stu.group.trim() ? stu.group.trim() : '_none';
+        gKey = g;
+        gLabel = g !== '_none' ? getGroupLabel(g) : 'بدون مجموعة محددة';
+      }
+      if (!groups[gKey]) { groups[gKey] = { label: gLabel, items: [] }; order.push(gKey); }
+      groups[gKey].items.push(a);
+    });
+    order.sort((a, b) => {
+      const na = parseInt(toEnDigits(a), 10), nb = parseInt(toEnDigits(b), 10);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a).localeCompare(String(b), 'ar');
+    });
+    order.forEach(gKey => {
+      const grp = groups[gKey];
+      grp.items.sort((a, b) => a.studentName.localeCompare(b.studentName, 'ar'));
+      body += `<div style="font-weight:800;color:var(--wine);font-size:0.85rem;margin:0.7rem 0 0.3rem;">${grp.label}</div>`;
+      body += grp.items.map(a => `<div style="display:flex;justify-content:space-between;gap:0.5rem;padding:0.45rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;">
+        <span style="font-weight:700;color:var(--ink);">${firstTwoWords(a.studentName)}</span>
+        <span style="color:var(--wine);">${ALERT_LABELS[a.kind] || a.kind}</span>
+      </div>`).join('');
     });
   }
   showInfoModal(`🔔 تنبيهات الأسبوع ${weekLabel} — ${dayLabel}`, `<div style="max-height:55vh;overflow-y:auto;text-align:right;">${body}</div>`);
@@ -5347,7 +5355,7 @@ function toggleAlertComp(name, w, d) {
   const box = document.getElementById('expandedAlertsScroll');
   const top = box ? box.scrollTop : 0;
   toggleAbsentComp(name, d, w);
-  openExpandedAlertsPanel();
+  openExpandedAlertsPanel(true);
   const box2 = document.getElementById('expandedAlertsScroll');
   if (box2) box2.scrollTop = top;
 }
@@ -5355,23 +5363,21 @@ function toggleAlertComp(name, w, d) {
 function buildAlertsByStudentHTML(groups) {
   const all = [];
   groups.forEach(g => g.list.forEach(a => all.push({ a, g })));
-  if (!all.length) return EMPTY_ALERTS_HTML;
-  let html = '';
-  ALERT_SECTIONS.forEach(([sKey, sLabel]) => {
-    const items = all.filter(x => alertSectionOf(x.a) === sKey);
-    if (!items.length) return;
-    const byStudent = {};
-    items.forEach(x => { (byStudent[x.a.studentName] = byStudent[x.a.studentName] || []).push(x); });
-    html += `<div style="${ALERT_SEC_STYLE}">${sLabel}</div>`;
-    Object.keys(byStudent).sort((a, b) => a.localeCompare(b, 'ar')).forEach(name => {
-      html += `<div style="${ALERT_HEAD_STYLE}">${firstTwoWords(name)} <span style="font-weight:500;color:var(--muted);">(${toAr(byStudent[name].length)})</span></div>`
-        + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;"><span style="color:var(--wine);">${ALERT_LABELS[x.a.kind] || x.a.kind}</span>${alertCompHTML(x.a, x.g)}</span></div>`).join('');
-    });
+  let html = alertTabsHTML(all.map(x => x.a), 'setExpandedAlertSec');
+  const items = all.filter(x => alertSectionOf(x.a) === alertSecTab);
+  if (!items.length) return html + EMPTY_ALERTS_HTML;
+  const byStudent = {};
+  items.forEach(x => { (byStudent[x.a.studentName] = byStudent[x.a.studentName] || []).push(x); });
+  Object.keys(byStudent).sort((a, b) => a.localeCompare(b, 'ar')).forEach(name => {
+    html += `<div style="${ALERT_HEAD_STYLE}">${firstTwoWords(name)} <span style="font-weight:500;color:var(--muted);">(${toAr(byStudent[name].length)})</span></div>`
+      + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;"><span style="color:var(--wine);">${ALERT_LABELS[x.a.kind] || x.a.kind}</span>${alertCompHTML(x.a, x.g)}</span></div>`).join('');
   });
   return html;
 }
 
-function openExpandedAlertsPanel() {
+function setExpandedAlertSec(k) { alertSecTab = k; openExpandedAlertsPanel(true); }
+function openExpandedAlertsPanel(keepTab) {
+  if (!keepTab) alertSecTab = 'abs';
   const groups = collectExpandedAlerts();
   const body = `
     <div id="expandedAlertsScroll" style="max-height:65vh;overflow-y:auto;text-align:right;">
@@ -15995,7 +16001,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261231-1239';
+const APP_VER = '20261231-1510';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
