@@ -4000,7 +4000,7 @@ function toggleActive(id) {
     () => {
       const statusBefore = studentStatusLabel(s);
       s.active = !s.active;
-      pushNotify(firstTwoWords(s.name), 'من ' + statusBefore + ' إلى ' + studentStatusLabel(s));
+      pushNotify(firstTwoWords(s.name) + '\n' + 'من ' + statusBefore + ' إلى ' + studentStatusLabel(s));
       if (willActivate) {
         clearStaleWeeklyPlan(s);
         // تنضاف للحاسبة تلقائيًا (لو موجودة أصلًا تبقى بحالتها)
@@ -4028,7 +4028,7 @@ function toggleWithdrawn(id) {
     () => {
       const statusBefore = studentStatusLabel(s);
       s.withdrawn = willWithdraw;
-      pushNotify(firstTwoWords(s.name), 'من ' + statusBefore + ' إلى ' + studentStatusLabel(s));
+      pushNotify(firstTwoWords(s.name) + '\n' + 'من ' + statusBefore + ' إلى ' + studentStatusLabel(s));
       saveStudents();
       renderStudents();
       renderStudentsTable();
@@ -5169,9 +5169,10 @@ const PUSH_ON_KEY = 'madad_push_on';
 const ATTEND_NOTIFY_LABELS = { challenge: 'مع التحدي', done: 'مع التحدي', full: 'بدون تحدي', miss: 'نقص', excused: 'غياب بعذر', absent: 'غياب بدون عذر' };
 const GREG_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 function pushRole() { return IS_SUPERVISOR ? 'supervisor' : 'admin'; }
-function pushNotify(title, body) {
+// العنوان يُترك فاضي عمدًا: النص كله ينزل تحت سطر «from مداد الروح» اللي يرسمه الآيفون
+function pushNotify(text) {
   if (TEACHER_HALQA) return;
-  try { supabaseClient.functions.invoke('push-send', { body: { kind: 'notify', fromRole: pushRole(), title, body } }).catch(() => {}); } catch (e) {}
+  try { supabaseClient.functions.invoke('push-send', { body: { kind: 'notify', fromRole: pushRole(), title: '', body: text } }).catch(() => {}); } catch (e) {}
 }
 function refreshPushBtn() {
   const btn = document.getElementById('pushBtn');
@@ -5235,7 +5236,7 @@ function attendNotify(w, d, s, prev, val) {
     const prevLabel = prev ? map[prev] : null;
     if (val ? !label : !prevLabel) return;
     const head = !val ? 'حذف: كان ' + prevLabel : (prevLabel ? 'تعديل: من ' + prevLabel + ' إلى ' + label : 'تحضير جديد: ' + label);
-    pushNotify(firstTwoWords(name), head + '\n' + attendDayInfo(w, d).line);
+    pushNotify(firstTwoWords(name) + '\n' + head + '\n' + attendDayInfo(w, d).line);
   } catch (e) {}
 }
 function studentStatusLabel(s) { return s.withdrawn ? 'منسحبة' : (s.active === false ? 'غير نشيطة' : 'نشطة'); }
@@ -16031,7 +16032,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-0517';
+const APP_VER = '20270101-0525';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
