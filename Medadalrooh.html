@@ -269,6 +269,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   .tab.active { color: var(--wine); background: var(--wine-soft); }
   .tab-icon { font-size: 1.15rem; }
+  .nc-ic { position: relative; }
+  .nc-ic b { position: absolute; top: -4px; left: -10px; background: var(--wine); color: #fff; border-radius: 10px; font-size: 0.6rem; font-weight: 700; padding: 0 0.32rem; line-height: 1rem; }
 
   /* ===== أرشيف المقررات ===== */
   .archive-select-wrap { padding: 0.9rem 0.9rem 0.6rem; background: var(--surface); border-bottom: 2px solid var(--wine); position: sticky; top: env(safe-area-inset-top); z-index: 2; }
@@ -1577,11 +1579,11 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
     <div class="tab" data-tab="panel-students" onclick="setTalqeenTab(this,'panel-students')"><span class="tab-icon">👩‍🎓</span>الطالبات</div>
     <div class="tab" data-tab="panel-curriculum" onclick="openCurriculumTab(this)"><span class="tab-icon">📋</span>المتابعة</div>
     <div class="tab" id="attendAlertsTabBtn" onclick="openAlertsPage(this)"><span class="tab-icon">🛎️</span>التنبيهات</div>
-    <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon">💡</span>الدورة القادمة</div>
     <div class="tab" id="calcTabBtn" data-tab="panel-calculator" onclick="setTalqeenTab(this,'panel-calculator')" style="display:none;"><span class="tab-icon">💰</span>الحاسبة</div>
     <div class="tab" id="reportTabBtn" data-tab="panel-report" onclick="setTalqeenTab(this,'panel-report'); renderReportTab();"><span class="tab-icon">📈</span>التقرير</div>
     <div class="tab" data-tab="panel-schedule" onclick="setTalqeenTab(this,'panel-schedule')"><span class="tab-icon">📅</span>المواعيد</div>
     <div class="tab" data-tab="panel-archive" onclick="setTalqeenTab(this,'panel-archive'); renderArchiveTab();"><span class="tab-icon">🗄️</span>الأرشيف</div>
+    <div class="tab" id="nextCycleTabBtn" onclick="openNextCycleScreen()"><span class="tab-icon nc-ic">💡<b id="nextCycleTabNum"></b></span>القادمة</div>
   </div>
 </div>
 
@@ -3789,8 +3791,15 @@ function loadCycleNumber() {
     const v = localStorage.getItem('madad_cycle_number');
     currentCycleNumber = v ? parseInt(v, 10) || 1 : 1;
   } catch(e) { currentCycleNumber = 1; }
+  updateNextCycleTabNum();
+}
+// رقم الدورة القادمة على تبويب «القادمة» = الدورة الحالية + ١
+function updateNextCycleTabNum() {
+  const el = document.getElementById('nextCycleTabNum');
+  if (el) el.textContent = toAr(currentCycleNumber + 1);
 }
 function saveCycleNumber() {
+  updateNextCycleTabNum();
   try { localStorage.setItem('madad_cycle_number', JSON.stringify(currentCycleNumber)); } catch(e) {}
   syncPush('madad_cycle_number');
 }
@@ -16022,7 +16031,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-0444';
+const APP_VER = '20270101-0517';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
