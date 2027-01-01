@@ -896,7 +896,7 @@ else { try { const sc = localStorage.getItem('madad_code'); if (sc) login(sc); }
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-1109';
+const APP_VER = '20270101-1142';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; return !(a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)); if (typeof jrTimer !== 'undefined' && jrTimer) return false; return true; }
 async function appFlush() {  }

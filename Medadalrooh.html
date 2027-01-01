@@ -53,8 +53,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     min-height: 100vh;
     padding-top: env(safe-area-inset-top);
   }
-  /* شريط عنابي ثابت تحت الساعة والبطارية (يظهر فقط داخل التطبيق المضاف للشاشة الرئيسية) */
-  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #6B2F4E; z-index: 99998; pointer-events: none; }
+  /* شريط عنابي تحت الساعة والبطارية في البوابة الرئيسية فقط (رأسها عنابي)، يظهر داخل التطبيق المضاف للشاشة الرئيسية */
+  #home::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #6B2F4E; z-index: 99998; pointer-events: none; }
   .screen { display: none; min-height: calc(100vh - env(safe-area-inset-top)); }
   .screen.active { display: block; }
 
@@ -16056,7 +16056,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-1109';
+const APP_VER = '20270101-1142';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
