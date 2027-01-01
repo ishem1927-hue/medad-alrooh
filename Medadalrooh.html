@@ -3196,7 +3196,9 @@ function renderTajweedStudents() {
 // رابط التلقين المباشر (الملف#talqeen): للمشرفة والمعلمات. داخلة: يفتح التلقين على طول، وإلا شاشة الدخول وبعدها يفتح التلقين
 (function openTalqeenFromLink() {
   if (location.hash !== '#talqeen') return;
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  // العنوان يبقى فيه #talqeen وملف التطبيق يتبدّل، عشان الأيقونة المضافة للشاشة الرئيسية تفتح على التلقين
+  const mf = document.querySelector('link[rel="manifest"]');
+  if (mf) mf.setAttribute('href', 'manifest-talqeen.json');
   entryProgram = 'talqeen';
   if (localStorage.getItem(AUTH_STORAGE_KEY)) {
     entryRole = emailFitsRole(savedSessionEmail(), 'admin') ? 'admin' : 'teacher';
@@ -16054,7 +16056,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-1053';
+const APP_VER = '20270101-1102';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
