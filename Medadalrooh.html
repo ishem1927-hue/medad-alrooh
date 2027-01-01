@@ -1107,7 +1107,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
       <button class="icon-btn-sm accent" id="attendAlertsExpandedBtn" onclick="openExpandedAlertsPanel()" style="display:none;padding:0.3rem 0.55rem;font-size:0.72rem;" title="التنبيهات الموسّعة">🛎️</button>
       <button class="icon-btn-sm accent" id="attendSettingsTopBtn" onclick="openContextualSettings()" style="display:none;padding:0.3rem 0.55rem;font-size:0.72rem;">⚙️</button>
     </span>
-    <button class="icon-btn-sm accent" id="studentsToolsBtn" onclick="showScreen('studentsTools'); renderCertTopRows(); const ci=document.getElementById('cycleNumberFixInput'); if(ci) ci.value=toAr(currentCycleNumber);" style="flex-shrink:0;margin-inline-start:auto;display:none;" title="أدوات الطالبات">🗃️</button>
+    <button class="icon-btn-sm accent" id="studentsToolsBtn" onclick="showScreen('studentsTools'); const ci=document.getElementById('cycleNumberFixInput'); if(ci) ci.value=toAr(currentCycleNumber);" style="flex-shrink:0;margin-inline-start:auto;display:none;" title="أدوات الطالبات">🗃️</button>
     <button id="studentsRefreshTopBtn" onclick="manualRefreshStudents(this)" title="تحديث من السحاب" style="display:none;border:none;background:var(--surface2);color:var(--wine);font-family:inherit;font-weight:700;font-size:0.9rem;border-radius:14px;padding:0.4rem 0.7rem;cursor:pointer;">⟳</button>
   </div>
 
@@ -1966,17 +1966,6 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
         <span>💡 الدورة القادمة</span>
       </div>
     </button>
-
-    <div id="certTopPanel" class="team-card" style="margin-top:0.9rem;">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem;margin-bottom:0.6rem;">
-        <div style="font-size:0.72rem;color:var(--muted);">تُضاف الطالبة هنا تلقائيًا أول ما تكمل جزء جديد. اضغطي "✓ صدرت شهادتها" بعد ما تجهزينها فعليًا في كانفا.</div>
-        <div style="display:flex;gap:0.3rem;flex:none;">
-          <button onclick="copyCertQueueNames()" title="نسخ الأسماء فقط" style="border:none;background:var(--surface2);color:var(--wine);font-size:0.9rem;border-radius:10px;padding:0.25rem 0.5rem;cursor:pointer;">📋</button>
-          <button onclick="copyCertQueueCanva()" title="نسخ للصق بكانفا (اسم + جزء)" style="border:none;background:var(--surface2);color:var(--wine);font-size:0.72rem;font-weight:700;border-radius:10px;padding:0.25rem 0.5rem;cursor:pointer;">🎨 كانفا</button>
-        </div>
-      </div>
-      <div id="certTopRows"></div>
-    </div>
 
   </div>
 </div>
@@ -4119,7 +4108,6 @@ function renderStudents() {
   document.querySelectorAll('.manual-scroll-box[data-scroll-key]').forEach(box => {
     __manualScrollPositions[box.dataset.scrollKey] = box.scrollTop;
   });
-  renderCertTopBadge();
   renderFilterBar();
   updateHomeStats();
 
@@ -10295,76 +10283,6 @@ function computeMadadReportStats() {
   return { finishedCourses, currentCycleNum, activeNow, continuingNow, stepGrowths, overallGrowth, commitmentRate, retentionRate, eligibleCount, continuedCount, totalJuz, oneJuzCount, twoJuzCount, totalPages };
 }
 
-function renderCertTopBadge() {
-  const btn = document.getElementById('certTopBtn');
-  if (!btn) return;
-  btn.textContent = '💌';
-}
-
-function renderCertTopRows() {
-  const rowsEl = document.getElementById('certTopRows');
-  if (!rowsEl) return;
-  const certQueue = computeCertQueue();
-  rowsEl.innerHTML = certQueue.length
-    ? certQueue.map(({s, newJuzNums}, idx) => {
-        const juzLabel = newJuzNums.length > 1 ? `الأجزاء ${newJuzNums.map(juzNameAr).join('، ')}` : `الجزء ${juzNameAr(newJuzNums[0])}`;
-        return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:0.85rem;padding:0.3rem 0;border-bottom:1px solid var(--border);">
-          <span>${toAr(idx + 1)}. ${firstTwoWords(s.name)} — ${juzLabel}</span>
-          <button onclick="dismissCertStudent(${s.id}); renderCertTopRows(); renderCertTopBadge();" style="border:none;background:var(--green);color:#fff;border-radius:14px;padding:0.2rem 0.6rem;font-family:inherit;cursor:pointer;">✓ صدرت شهادتها</button>
-        </div>`;
-      }).join('')
-    : '<span style="font-size:0.8rem;color:var(--muted);">ولا وحدة جاهزة لشهادة جديدة حاليًا</span>';
-}
-
-function computeCertQueue() {
-  return students
-    .filter(s => s.active !== false)
-    .map(s => {
-      const current = Array.isArray(s.manualJuz) ? s.manualJuz : [];
-      const acked = Array.isArray(s.certAckJuzList) ? s.certAckJuzList : [];
-      const newJuzNums = current.filter(n => !acked.includes(n)).sort((a,b) => a - b);
-      return { s, newJuzNums };
-    })
-    .filter(x => x.newJuzNums.length > 0);
-}
-function dismissCertStudent(id) {
-  const s = students.find(x => x.id === id);
-  if (!s) return;
-  s.certAckJuzList = Array.isArray(s.manualJuz) ? s.manualJuz.slice() : [];
-  saveStudents();
-  renderReportTab();
-  showToast('تم — نُقلت خارج قائمة الشهادات');
-}
-
-function copyCertQueueNames() {
-  const names = computeCertQueue()
-    .map(({s}) => s.name)
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, 'ar'));
-  if (!names.length) { showToast('ولا وحدة جاهزة لشهادة حاليًا'); return; }
-  const txt = names.map((n, i) => toAr(i + 1) + '. ' + n).join('\n');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast('✅ تم نسخ ' + names.length + ' اسم')).catch(() => showToast('تعذّر النسخ'));
-  } else {
-    prompt('', txt);
-  }
-}
-
-function copyCertQueueCanva() {
-  const rows = computeCertQueue()
-    .map(({s, newJuzNums}) => ({ name: s.name, juzLabel: newJuzNums.map(juzNameAr).join('، ') }))
-    .filter(r => r.name)
-    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  if (!rows.length) { showToast('ولا وحدة جاهزة لشهادة حاليًا'); return; }
-  // صيغة جاهزة للصق مباشرة بجدول Bulk Create بكانفا: كل سطر طالبة، الاسم والجزء مفصولين بـ Tab
-  const txt = rows.map(r => r.name + '\t' + 'الجزء ' + r.juzLabel).join('\n');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast('✅ تم نسخ ' + rows.length + ' — جاهزة للصق بكانفا')).catch(() => showToast('تعذّر النسخ'));
-  } else {
-    prompt('', txt);
-  }
-}
-
 let selectedReportCycleNum = null;
 function selectReportCycle(num) {
   selectedReportCycleNum = num;
@@ -16061,7 +15979,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20261231-1524';
+const APP_VER = '20270101-0255';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
