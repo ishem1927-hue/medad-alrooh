@@ -577,7 +577,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .thu-btn.sel-miss, .sw-btn.sel-miss { border-color: #d9842b; background: rgba(217,132,43,0.15); color: #b3691f; }
   .sw-btn.sel-full { border-color: #e8607a; background: rgba(232,96,122,0.15); color: #e8607a; }
   .sw-btn.sel-challenge { border-color: var(--green); background: rgba(46,125,90,0.15); color: var(--green); }
-  .sw-btn.sel-comp { border-color: var(--green); background: rgba(46,125,90,0.18); color: var(--green); font-weight: 700; }
 
   .legend { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.1rem; }
   .legend-item { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--muted); background: var(--surface); padding: 0.3rem 0.7rem; border-radius: 20px; border: 1px solid var(--border); }
@@ -5532,14 +5531,14 @@ function setAttendForKey(dayKey, s, v) {
   const cur = getAttendVal(currentWeek, dayKey, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, dayKey, s, newVal);
-  closeCardOnMark(s, newVal);
+  closeCardIfDone(s);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendThu(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, s, newVal);
-  closeCardOnMark(s, newVal);
+  closeCardIfDone(s);
   saveAttendData(); renderCurriculumTab();
 }
 function setAttendThuKubra(s, v) {
@@ -5553,7 +5552,7 @@ function setAttendSW(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, s);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, s, newVal);
-  closeCardOnMark(s, newVal);
+  closeCardIfDone(s);
   saveAttendData(); renderCurriculumTab();
 }
 function toggleAbsentComp(s, dayIdx, weekOverride) {
@@ -5591,6 +5590,7 @@ function setAttendThuTaahud(s, v) {
   const cur = getAttendVal(currentWeek, currentDay, key);
   const newVal = cur === v ? null : v;
   setAttendVal(currentWeek, currentDay, key, newVal);
+  closeCardIfDone(s);
   saveAttendData(); renderCurriculumTab();
 }
 
@@ -7589,6 +7589,7 @@ function setRating(id, val) {
   const sd = getStudentData(currentWeek, id);
   const ratingField = getRatingFieldName();
   sd[ratingField] = (sd[ratingField] === val) ? '' : val;
+  closeCardIfDone(s.name);
   saveMaqData();
   renderSatView();
 }
@@ -7996,27 +7997,6 @@ function buildDayEvalHTML(name, hasTaahud) {
       <button class="sw-btn ${val==='absent'?'sel-absent':''}" onclick="setAttendSW('${name}','absent')">${EMOJIS.absent} غياب</button>
     </div>`;
   }
-  // زر "عوّضت" يبان بس لو الطالبة كانت غايبة (بعذر أو بدون عذر) باليوم اللي قبله مباشرة
-  // (يشمل كل الأيام المؤهلة بما فيها الخميس؛ الأحد مستثنى تلقائيًا لأن اليوم اللي قبله ليس من نوع sw)
-  if (currentDay >= 2 && ATTEND_DAYS[currentDay - 1] && ATTEND_DAYS[currentDay - 1].type === 'sw') {
-    const prevVal = getAttendVal(currentWeek, currentDay - 1, name);
-    if (prevVal === 'absent' || prevVal === 'excused') {
-      const compVal = getAttendVal(currentWeek, currentDay - 1, name + '_comp');
-      html += `<div class="sw-options" style="margin-top:0.4rem;display:flex;gap:0.4rem;">
-        <button class="sw-btn ${compVal?'sel-comp':''}" onclick="toggleAbsentComp('${name}',${currentDay - 1})">${EMOJIS.absent_comp} عوّضت</button>
-      </div>`;
-    }
-  }
-  // تعويض غياب الخميس: يطلع يوم الأحد من الأسبوع اللي بعده (ما فيه حلقة ختامية إلا بالأسبوع الأخير)
-  if (currentDay === 1 && currentWeek > 0) {
-    const prevThuVal = getAttendVal(currentWeek - 1, 5, name);
-    if (prevThuVal === 'absent' || prevThuVal === 'excused') {
-      const compVal = getAttendVal(currentWeek - 1, 5, name + '_comp');
-      html += `<div class="sw-options" style="margin-top:0.4rem;display:flex;gap:0.4rem;">
-        <button class="sw-btn ${compVal?'sel-comp':''}" onclick="toggleAbsentComp('${name}',5,${currentWeek - 1})">${EMOJIS.absent_comp} عوّضت خميس الأسبوع الماضي</button>
-      </div>`;
-    }
-  }
   return html;
 }
 
@@ -8239,17 +8219,6 @@ function renderSatView() {
           // ♾️ مراجعة التعاهد: تظهر بس بالحلقة الختامية
           if (isClosing && th.hasTaahud && th.text && th.text.trim()) out += box('♾️ مراجعة التعاهد', th.text);
 
-          // تعويض غياب الخميس (نفس الأسبوع) — يطلع بس بالحلقة الختامية ولو فيه غياب مسجّل خميس هذا الأسبوع
-          if (isClosing) {
-            var thuVal = getAttendVal(currentWeek, 5, s.name);
-            if (thuVal === 'absent' || thuVal === 'excused') {
-              var thuCompVal = getAttendVal(currentWeek, 5, s.name + '_comp');
-              out += '<div class="sw-options" style="margin-top:0.4rem;margin-bottom:0.5rem;display:flex;gap:0.4rem;">'
-                +'<button class="sw-btn '+(thuCompVal?'sel-comp':'')+'" onclick="toggleAbsentComp(\''+s.name+'\',5)">'+EMOJIS.absent_comp+' عوّضت الخميس</button>'
-                +'</div>';
-            }
-          }
-
           // 🌟 تقييم التسميع: من الأسبوع الثاني للختامية، وما تظهر لو الطالبة غايبة/بعذر هذا اليوم
           if (currentWeek > 0 && val !== 'absent' && val !== 'excused') {
             var curRating = sd[getRatingFieldName()] || '';
@@ -8285,7 +8254,7 @@ function renderSatView() {
         +'</div>';
     el.appendChild(card);
   };
-  renderAttendSections(el, grp, function(x){ return !!getAttendVal(currentWeek, liveAttendKey(), x.name); }, function(){ return false; }, renderLiveCard);
+  renderAttendSections(el, grp, liveCardDone, function(){ return false; }, renderLiveCard);
 }
 // تثبيت/فك تثبيت فترتي (ثلاث ضغطات سريعة على نفس الفترة) — يحفظ الحلقة معها
 function toggleLivePeriodPin(period) {
@@ -8341,11 +8310,21 @@ function renderAttendSections(el, list, isMarked, isExcluded, renderCard) {
     if (D.out.length) { add('att-sub', 'غير محسوبات في العدد الكلي'); D.out.forEach((x, i) => renderCard(x, i)); }
   }
 }
-// بعد ما تنحضّر الطالبة تنقفل بطاقتها وتنزل لقسم "تم التحضير"
-function closeCardOnMark(name, newVal) {
-  if (!newVal) return;
+// البطاقة ما تنقفل وتنزل لـ"تم التحضير" إلا لما يكتمل كل اللي ظاهر فيها:
+// المتابعة الأسبوعية = الحضور + التعاهد (الخميس لو ظاهر)، والحلقة المباشرة = الحضور + التقييم (لو ظاهر)
+function weeklyCardDone(st) {
+  if (!getAttendVal(currentWeek, currentDay, st.name)) return false;
+  return !(currentDay === 5 && studentHasTaahudByName(st.name) && !getAttendVal(currentWeek, 5, st.name + '_taahud'));
+}
+function liveCardDone(st) {
+  const val = getAttendVal(currentWeek, liveAttendKey(), st.name);
+  if (!val) return false;
+  return !(currentWeek > 0 && val !== 'absent' && val !== 'excused' && !getStudentData(currentWeek, st.id)[getRatingFieldName()]);
+}
+function closeCardIfDone(name) {
   const st = maqAllStudents.find(x => x.name === name);
-  if (st && openMaqCardId === st.id) openMaqCardId = null;
+  if (!st || openMaqCardId !== st.id) return;
+  if (curriculumViewMode === 'live' ? liveCardDone(st) : weeklyCardDone(st)) openMaqCardId = null;
 }
 
 function renderMaqStudents() {
@@ -8451,7 +8430,7 @@ function renderMaqStudents() {
     `;
     el.appendChild(card);
   }; // نهاية بناء البطاقة
-  renderAttendSections(el, groupStudents, x => !!getAttendVal(currentWeek, currentDay, x.name), x => computeStudentDailyStatus(x.name, currentWeek, currentDay).excluded, renderCard);
+  renderAttendSections(el, groupStudents, weeklyCardDone, x => computeStudentDailyStatus(x.name, currentWeek, currentDay).excluded, renderCard);
 }
 
 function toggleMaqCard(id) {
@@ -16043,7 +16022,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-0433';
+const APP_VER = '20270101-0444';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
