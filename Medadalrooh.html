@@ -3193,6 +3193,22 @@ function renderTajweedStudents() {
   } catch (e) {}
 })();
 
+// رابط التلقين المباشر (الملف#talqeen): للمشرفة والمعلمات. داخلة: يفتح التلقين على طول، وإلا شاشة الدخول وبعدها يفتح التلقين
+(function openTalqeenFromLink() {
+  if (location.hash !== '#talqeen') return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  entryProgram = 'talqeen';
+  if (localStorage.getItem(AUTH_STORAGE_KEY)) {
+    entryRole = emailFitsRole(savedSessionEmail(), 'admin') ? 'admin' : 'teacher';
+    showScreen('talqeen');
+    return;
+  }
+  loginRole = null;
+  document.getElementById('loginTitle').textContent = PROGRAM_NAMES.talqeen;
+  try { sessionStorage.setItem(ENTER_PROGRAM_KEY, 'talqeen'); } catch (e) {}
+  showLoginScreen();
+})();
+
 // الرجوع من بوابة الطالبات يفتح صفحة البرامج مباشرة (الرابط ينتهي بـ #programs=الدور)
 (function openProgramsFromLink() {
   const m = /^#programs=(\w+)$/.exec(location.hash);
@@ -16038,7 +16054,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-0543';
+const APP_VER = '20270101-1053';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }

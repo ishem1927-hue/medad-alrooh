@@ -1187,7 +1187,7 @@ else { try { const sc = localStorage.getItem(SAVED_KEY); if (sc) login(sc); } ca
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-0543';
+const APP_VER = '20270101-1053';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; return !(a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)); if (S.rec || S.up !== null || S.play) return false; return true; }
 async function appFlush() {  }
