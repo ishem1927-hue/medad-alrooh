@@ -7858,8 +7858,10 @@ function getKubra(id) {
   return { hasKubra: !!auto.kubra, kubra: auto.kubra };
 }
 
-function buildCumulativeReview(id, upToWeek) {
+function buildCumulativeReview(id, upToWeek, skipWeeks) {
   if (upToWeek <= 0) return [];
+  const skip = skipWeeks || [];
+  if (skip.indexOf(0) !== -1) return []; // مقرر الأسبوع الأول نفسه ما انسمّع: ما فيه مراجعة تراكمية بعد
   const firstD = maqData[dk(0, id)];
   const firstHifz = firstD && firstD.hifz ? firstD.hifz.trim() : '';
   if (!firstHifz) return [];
@@ -7867,7 +7869,7 @@ function buildCumulativeReview(id, upToWeek) {
   let lastWeekIdx = -1;
   for (let w = upToWeek - 1; w >= 0; w--) {
     const d = maqData[dk(w, id)];
-    if (d && d.hifz && d.hifz.trim() && d.type !== 'eada') { lastHifz = d.hifz.trim(); lastWeekIdx = w; break; }
+    if (skip.indexOf(w) === -1 && d && d.hifz && d.hifz.trim() && d.type !== 'eada') { lastHifz = d.hifz.trim(); lastWeekIdx = w; break; }
   }
   if (!lastHifz) return [];
 
@@ -7881,9 +7883,25 @@ function buildCumulativeReview(id, upToWeek) {
   return [compactRangeText(`${startText} - ${endText}`)];
 }
 
-function getReviewText(id, week) {
+function getReviewText(id, week, skipWeeks) {
   if (week === 0) return [];
-  return buildCumulativeReview(id, week);
+  return buildCumulativeReview(id, week, skipWeeks);
+}
+
+// أسابيع مقررها ما انسمّع بالحلقة المباشرة: الطالبة غايبة (أو بعذر) بالحلقة اللي كانت تسمّعه فيها، وجات الحلقة الحالية (pos: ١-٤ للحلقات، ٤ للختامية)
+// ولسا حضورها للحلقة الماضية غياب. لو حضرت وسمّعت يتغير حضورها وترجع تلقائيًا. الحلقات الجاية قبل موعدها ما تتأثر
+function liveUnrecitedWeeks(name, pos) {
+  const cur = getActiveImportCycle();
+  if (!cur || pos < 2) return [];
+  const halqaDay = new Date(Date.parse(cur.startDate + 'T00:00:00Z') + 7 * pos * 86400e3).toISOString().slice(0, 10);
+  if (new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10) < halqaDay) return [];
+  const key = liveKeyFor(currentLiveHalqa, currentLivePeriod, false);
+  const weeks = [];
+  for (let q = 1; q < pos; q++) {
+    const v = getAttendVal(q, key, name);
+    if (v === 'absent' || v === 'excused') weeks.push(q - 1);
+  }
+  return weeks;
 }
 
 function renderWeekBar() {
@@ -8221,6 +8239,14 @@ function renderSatView() {
               +'</div>';
           }
 
+          // 🎙️ مقررات فايتة: الطالبة غابت عن الحلقة اللي كانت تسمّعها فيها وما حضرت بعدها — تطلع فوق تسميع هذي الحلقة وتنشال من التراكمية
+          var unrecited = liveUnrecitedWeeks(s.name, isClosing ? 4 : currentWeek);
+          unrecited.forEach(function(w2) {
+            var ud = getStudentData(w2, s.id);
+            var uh = ud && ud.hifz ? ud.hifz.trim() : '';
+            if (uh && ud.type !== 'eada') out += box('🎙️ تسميع (الأسبوع '+toAr(w2+1)+')', uh);
+          });
+
           // 🎙️ تسميع: مقرر الأسبوع السابق (الحلقات ٢-٤)، أو مقرر الأسبوع الحالي نفسه (الختامية)
           if (isClosing) {
             var curSd2 = getStudentData(currentWeek, s.id);
@@ -8244,7 +8270,7 @@ function renderSatView() {
 
           // 🔁 المراجعة التراكمية: نص خام مجمّع بدون أي دمج (getReviewText البسيطة الموجودة فعلاً)
           var traakumWeek = isClosing ? currentWeek : currentWeek - 1;
-          var traakumParts = getReviewText(s.id, traakumWeek);
+          var traakumParts = getReviewText(s.id, traakumWeek, unrecited);
           if (traakumParts.length) out += box('🔁 المراجعة التراكمية', traakumParts.join(' + '));
 
           // ⭐ المراجعة الكبرى: تظهر بس بالحلقات ٢-٤ (مو الختامية ومو الأسبوع الأول)
@@ -16056,7 +16082,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-1142';
+const APP_VER = '20270101-1616';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
