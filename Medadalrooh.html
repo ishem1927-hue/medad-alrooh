@@ -3917,6 +3917,7 @@ function finishAddStudent(name, twin, opts) {
   document.getElementById('newName').value = '';
   document.getElementById('newAge').value = '';
 
+  if (next) nextCycleNotify(newStudent, true);
   saveStudents();
   renderStudents();
   document.getElementById('addStudentForm').style.display = 'none';
@@ -6046,10 +6047,15 @@ function setNcPay(id, val) {
   ncPayOpen = null;
   paintNextCycleList();
 }
+// إشعار تسجيل/إلغاء تسجيل طالبة في الدورة القادمة: الاسم (مستجدة إن كانت جديدة) ثم سطر الحالة
+function nextCycleNotify(s, registered) {
+  pushNotify(firstTwoWords(s.name) + (s.joinCycle > currentCycleNumber ? ' (مستجدة)' : '') + '\n' + (registered ? 'تسجيل في الدورة القادمة' : 'إلغاء التسجيل في الدورة القادمة'));
+}
 function toggleNextCycle(id) {
   const s = students.find(x => x.id === id);
   if (!s) return;
   s.nextCycle = s.nextCycle === true ? null : true;
+  nextCycleNotify(s, s.nextCycle === true);
   if (s.nextCycle !== true) hasibStudents = hasibStudents.filter(h => h.id !== id); // إلغاء التسجيل ينشيل سطرها من الحاسبة
   saveStudents();
   paintNextCycleList();
