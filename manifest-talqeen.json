@@ -3,7 +3,7 @@
   "short_name": "مداد الروح",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "Medadalrooh.html#talqeen",
+  "start_url": "talqeen.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f8f3f0",

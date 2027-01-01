@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مداد الروح</title>
+<link rel="manifest" href="manifest-talqeen.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مداد الروح">
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; background: #f8f3f0; color: #6B2F4E; font-family: -apple-system, 'Segoe UI', Tahoma, sans-serif; text-align: center; padding: 1.5rem; box-sizing: border-box; }
+  img { width: 6rem; height: 6rem; border-radius: 1.4rem; }
+  p { margin: 0; font-size: 1.05rem; font-weight: 600; }
+</style>
+</head>
+<body>
+<img src="apple-touch-icon.png" alt="">
+<p id="msg" style="display:none;">أضيفي هذي الصفحة للشاشة الرئيسية</p>
+<script>
+  // من الأيقونة المضافة: يفتح التلقين على طول. من سفاري: يظهر سطر الإضافة فقط
+  if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) {
+    location.replace('Medadalrooh.html#talqeen');
+  } else {
+    document.getElementById('msg').style.display = 'block';
+  }
+</script>
+</body>
+</html>
