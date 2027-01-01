@@ -2,7 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Medadalrooh — مداد الروح</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
@@ -49,8 +51,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     color: var(--ink);
     font-family: 'Cairo', sans-serif;
     min-height: 100vh;
+    padding-top: env(safe-area-inset-top);
   }
-  .screen { display: none; min-height: 100vh; }
+  /* شريط عنابي ثابت تحت الساعة والبطارية (يظهر فقط داخل التطبيق المضاف للشاشة الرئيسية) */
+  body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #6B2F4E; z-index: 99998; pointer-events: none; }
+  .screen { display: none; min-height: calc(100vh - env(safe-area-inset-top)); }
   .screen.active { display: block; }
 
   /* ===== الرئيسية ===== */
@@ -68,7 +73,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   html:has(#home.active), html:has(#entry.active), html:has(#loginScreen[style*="flex"]),
   html:has(#home.active) body, html:has(#entry.active) body, html:has(#loginScreen[style*="flex"]) body { background: #F8F9F6; }
   /* ===== صفحة الخيارات ===== */
-  .entry-body { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; max-width: 420px; margin: 0 auto; padding: 0 1.4rem; text-align: center; }
+  .entry-body { min-height: calc(100vh - env(safe-area-inset-top)); box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; max-width: 420px; margin: 0 auto; padding: 0 1.4rem; text-align: center; }
   .entry-title { color: #6B2F4E; font-size: 1.25rem; margin: 0.2rem 0 1.6rem; }
   .entry-card { display: flex; align-items: center; gap: 0.9rem; background: #fff; border: 1px solid rgba(214, 190, 200, 0.8); border-radius: 20px; padding: 1.3rem 1.1rem; margin-bottom: 0.9rem; text-align: right; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .entry-ic { width: 54px; height: 54px; border-radius: 16px; background: #EEE0E6; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; flex-shrink: 0; }
@@ -266,7 +271,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   .tab-icon { font-size: 1.15rem; }
 
   /* ===== أرشيف المقررات ===== */
-  .archive-select-wrap { padding: 0.9rem 0.9rem 0.6rem; background: var(--surface); border-bottom: 2px solid var(--wine); position: sticky; top: 0; z-index: 2; }
+  .archive-select-wrap { padding: 0.9rem 0.9rem 0.6rem; background: var(--surface); border-bottom: 2px solid var(--wine); position: sticky; top: env(safe-area-inset-top); z-index: 2; }
   .archive-select-label { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.35rem; }
   .archive-select {
     width: 100%; padding: 0.6rem 0.75rem; border-radius: 12px; border: 1.5px solid var(--border);
@@ -670,7 +675,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   .result-overlay {
-    position: fixed; inset: 0; background: rgba(40,25,35,0.5); display: none; align-items: stretch; justify-content: center;
+    position: fixed; inset: 0; background: rgba(40,25,35,0.5); display: none; align-items: stretch; justify-content: center; padding-top: env(safe-area-inset-top);
     z-index: 700; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
   }
   .result-overlay.open { display: flex; }
@@ -1490,7 +1495,7 @@ var AUTH_STORAGE_KEY = 'sb-btosiqsrpvrjajwhyrph-auth-token';
           </div>
         </div>
 
-        <div id="financeStatsPage" style="display:none;position:fixed;inset:0;background:var(--cream);z-index:999;overflow-y:auto;">
+        <div id="financeStatsPage" style="display:none;position:fixed;inset:0;padding-top:env(safe-area-inset-top);background:var(--cream);z-index:999;overflow-y:auto;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;padding:1rem 1.2rem;border-bottom:1px solid var(--border);">
             <div style="font-weight:800;color:var(--wine);">📊 إحصائيات المصاريف</div>
             <button onclick="closeFinanceStats()" style="background:none;border:none;font-size:1.3rem;color:var(--wine);cursor:pointer;">←</button>
@@ -16038,7 +16043,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-0358';
+const APP_VER = '20270101-0413';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
@@ -16046,7 +16051,7 @@ function verShow() {
   if (document.getElementById('verBanner')) return;
   const d = document.createElement('div');
   d.id = 'verBanner'; d.dir = 'rtl';
-  d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#FAEEDA;color:#633806;border-bottom:1px solid #EF9F27;padding:10px 14px;font-family:inherit;font-weight:600;font-size:14px;line-height:1.6;text-align:center;';
+  d.style.cssText = 'position:fixed;top:env(safe-area-inset-top);left:0;right:0;z-index:99999;background:#FAEEDA;color:#633806;border-bottom:1px solid #EF9F27;padding:10px 14px;font-family:inherit;font-weight:600;font-size:14px;line-height:1.6;text-align:center;';
   d.textContent = 'تمت إضافة تعديل، جارٍ تحديث الصفحة ⚠️';
   document.body.appendChild(d);
   setTimeout(() => {
