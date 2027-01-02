@@ -8292,7 +8292,8 @@ function renderSatView() {
           if (isClosing) {
             var curSd2 = getStudentData(currentWeek, s.id);
             var curHifz2 = curSd2 && curSd2.hifz ? curSd2.hifz.trim() : '';
-            if (curHifz2) out += box('🎙️ تسميع (الأسبوع '+toAr(currentWeek+1)+')', curHifz2);
+            // غايبة عن الحلقة الرابعة: ما أخذت مقرر الأسبوع الرابع، فيطلع لها مقرر الأسبوع الثالث بس (فوق)
+            if (curHifz2 && unrecited.indexOf(2) === -1) out += box('🎙️ تسميع (الأسبوع '+toAr(currentWeek+1)+')', curHifz2);
           } else if (currentWeek > 0) {
             var prevSd = getStudentData(currentWeek - 1, s.id);
             var prevHifz = prevSd && prevSd.hifz ? prevSd.hifz.trim() : '';
@@ -8939,6 +8940,7 @@ function openWaPlanImportModal() {
   document.getElementById('waPlanPasteText').value = '';
   document.getElementById('waPlanPasteResults').innerHTML = '';
   window._waPlanPasteConflicts = null;
+  window._waPlanOverlaps = null;
   window._waPlanKubraConflicts = null;
   window._waPlanKubraMismatch = null;
   setWaPlanModeTab('import');
@@ -8959,6 +8961,100 @@ function setWaPlanModeTab(tab) {
     tPaste.style.background = 'transparent'; tPaste.style.color = 'var(--muted)';
     bImport.style.display = 'block'; bPaste.style.display = 'none';
   }
+}
+
+// ===== تداخل الخطة الجديدة مع خطة الأسبوع السابق: تنبيه مع اقتراح تعديل للسابقة، وإنتِ تعتمدين أو ترفضين =====
+function maqLinToSA(lin) { let s = 1; while (AYAH_PRE[s] < lin) s++; return [s, lin - AYAH_PRE[s - 1]]; }
+// مدى آيات (رقم الآية بالمصحف كله) → نص مقرر مثل "طه ١٣-٥٢"
+function maqIvText(iv) {
+  const parts = [];
+  iv.forEach(([a, b]) => {
+    const [s1, a1] = maqLinToSA(a), [s2, b2] = maqLinToSA(b);
+    for (let s = s1; s <= s2; s++) {
+      const from = s === s1 ? a1 : 1, to = s === s2 ? b2 : SURAH_AYAT_COUNT[s - 1], name = SURAH_PAGES[s - 1][0];
+      parts.push(from === 1 && to === SURAH_AYAT_COUNT[s - 1] ? name : name + ' ' + toAr(from) + (to === from ? '' : '-' + toAr(to)));
+    }
+  });
+  return parts.join(' - ');
+}
+// الخطة الجديدة (للأسبوع week) تبدأ بآية قبل نهاية خطة الأسبوع السابق؟ يرجّع اقتراح تقصير السابقة مع توزيع أيامها على حضور الطالبة
+// (حاضرة = كاملة/نقص، غايبة = بعذر/بدون عذر). فراغ داخل نفس السورة يرجّع {gap} للتنبيه فقط. غير كذا: null
+function maqOverlapProposal(stu, week, newHifz) {
+  if (week < 1) return null;
+  const prevSd = maqData[dk(week - 1, stu.id)];
+  if (!prevSd || !prevSd.hifz || !prevSd.hifz.trim() || prevSd.type === 'eada') return null;
+  const pc = hifzCoverage(prevSd.hifz), nc = hifzCoverage(newHifz);
+  if (!pc || !nc) return null;
+  const prevIv = mergeAyahRanges(pc), newStart = mergeAyahRanges(nc)[0][0], prevMax = prevIv[prevIv.length - 1][1];
+  if (newStart > prevMax) {
+    const [s1, a1] = maqLinToSA(prevMax), [s2, a2] = maqLinToSA(newStart);
+    return s1 === s2 && a2 > a1 + 1 ? { gap: true, surah: SURAH_PAGES[s1 - 1][0], prevEnd: a1, newStart: a2 } : null;
+  }
+  if (newStart <= prevIv[0][0]) return null;
+  const keepAyat = [];
+  prevIv.forEach(([a, b]) => { for (let x = a; x <= Math.min(b, newStart - 1); x++) keepAyat.push(x); });
+  const oldDays = (prevSd.dayPlan || ['', '', '', '']).slice(0, 4);
+  const sizes = oldDays.map(t => { const c = t && t.trim() ? hifzCoverage(t) : null; return c ? mergeAyahRanges(c).reduce((n, [a, b]) => n + b - a + 1, 0) : 0; });
+  const present = [0, 1, 2, 3].map(i => { const v = getAttendVal(week - 1, i + 1, stu.name); return v !== 'absent' && v !== 'excused'; });
+  const idxs = [0, 1, 2, 3].filter(i => present[i]);
+  let wts = idxs.map(i => sizes[i]);
+  if (!wts.some(x => x > 0)) wts = idxs.map(() => 1);
+  const tot = wts.reduce((a, b) => a + b, 0);
+  const newDays = ['', '', '', ''];
+  let cum = 0, given = 0;
+  idxs.forEach((di, k) => {
+    cum += wts[k];
+    const upto = k === idxs.length - 1 ? keepAyat.length : Math.round(keepAyat.length * cum / tot);
+    const seg = keepAyat.slice(given, upto);
+    given = upto;
+    if (seg.length) newDays[di] = maqIvText(mergeAyahRanges(seg.map(x => [x, x])));
+  });
+  const [cs, ca] = maqLinToSA(newStart);
+  return { week, prevOldHifz: prevSd.hifz, prevOldDays: oldDays, prevNewHifz: maqIvText(mergeAyahRanges(keepAyat.map(x => [x, x]))), prevNewDays: newDays, present, cutAt: SURAH_PAGES[cs - 1][0] + ' ' + toAr(ca) };
+}
+function maqQueueOverlap(stu, newHifz, newDays, ov) {
+  window._waPlanOverlaps = window._waPlanOverlaps || [];
+  window._waPlanOverlaps.push({ stu, newHifz, newDays, ov });
+  return window._waPlanOverlaps.length - 1;
+}
+function maqOverlapCardHTML(i) {
+  const o = window._waPlanOverlaps[i], ov = o.ov;
+  const labels = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء'];
+  const daysTxt = arr => labels.map((l, k) => `${l}: ${arr[k] || '—'}`).join('\n');
+  const presentTxt = labels.filter((l, k) => ov.present[k]).join('، ') || 'ما فيه يوم حاضرة فيه';
+  return `<div id="waPlanOverlap_${i}" style="border:1px solid var(--border);border-radius:8px;padding:0.5rem;margin-bottom:0.5rem;font-size:0.75rem;">
+    <div style="font-weight:700;margin-bottom:0.3rem;">${escapeHTML(o.stu.name)}</div>
+    <div style="margin-bottom:0.3rem;">خطتها الجديدة تبدأ من ${escapeHTML(ov.cutAt)}، وخطة الأسبوع ${toAr(ov.week)} اللي قبلها تتعدّى هذي الآية. المقترح تقصير السابقة:</div>
+    <div style="background:#fff;border-radius:6px;padding:0.4rem;margin-bottom:0.3rem;white-space:pre-wrap;"><b>السابقة الحالية:</b><br>${escapeHTML(ov.prevOldHifz + '\n' + daysTxt(ov.prevOldDays))}</div>
+    <div style="background:#fff;border-radius:6px;padding:0.4rem;margin-bottom:0.3rem;white-space:pre-wrap;"><b>المقترحة:</b><br>${escapeHTML(ov.prevNewHifz + '\n' + daysTxt(ov.prevNewDays))}</div>
+    <div style="margin-bottom:0.3rem;color:var(--muted);">أيام حضورها في ذاك الأسبوع: ${escapeHTML(presentTxt)} — قارنيها ببطاقتها.</div>
+    <div style="background:#fff;border-radius:6px;padding:0.4rem;margin-bottom:0.4rem;white-space:pre-wrap;"><b>الخطة الجديدة (تنحفظ بعد قرارك):</b><br>${escapeHTML(o.newHifz + '\n' + daysTxt(o.newDays))}</div>
+    <div style="display:flex;gap:0.4rem;">
+      <button class="sw-btn" onclick="resolveWaPlanOverlap(${i}, 'approve')">✅ اعتمدي التعديل</button>
+      <button class="sw-btn" onclick="resolveWaPlanOverlap(${i}, 'reject')">↩️ ارفضي التعديل</button>
+    </div>
+  </div>`;
+}
+// اعتماد: تتقصّر خطة الأسبوع السابق وتنحفظ الجديدة. رفض: تنحفظ الجديدة والسابقة تبقى كما هي
+function resolveWaPlanOverlap(i, choice) {
+  const o = (window._waPlanOverlaps || [])[i];
+  if (!o) return;
+  const box = document.getElementById('waPlanOverlap_' + i);
+  if (choice === 'approve') {
+    const prev = getStudentData(o.ov.week - 1, o.stu.id);
+    prev.hifz = o.ov.prevNewHifz;
+    prev.dayPlan = o.ov.prevNewDays.slice();
+  }
+  const sd = getStudentData(o.ov.week, o.stu.id);
+  sd.hifz = o.newHifz;
+  sd.dayPlan = o.newDays;
+  if (!sd.type) sd.type = 'jadeed';
+  saveMaqData();
+  if (box) box.innerHTML = choice === 'approve'
+    ? `<span style="color:var(--green);font-weight:700;">✅ ${escapeHTML(o.stu.name)} — اتقصّرت خطة الأسبوع ${toAr(o.ov.week)} وانحفظت الجديدة</span>`
+    : `<span style="color:var(--muted);font-weight:700;">↩️ ${escapeHTML(o.stu.name)} — انحفظت الجديدة وخطة الأسبوع ${toAr(o.ov.week)} بقيت كما هي</span>`;
+  showToast(choice === 'approve' ? 'اتقصّرت الخطة السابقة لـ ' + o.stu.name : 'انحفظت الخطة الجديدة لـ ' + o.stu.name);
+  window._waPlanOverlaps[i] = null;
 }
 
 // ===== تبويب "لصق": يطبّق كل الخطط الملصوقة دفعة وحدة على طالبات الحلقة/الفترة المختارة، بدون رفع ملف ولا تحليل ولا مراجعة بطاقة بطاقة =====
@@ -8987,6 +9083,8 @@ function runWaPlanPasteApply() {
   const applied = [];
   const unmatched = [];
   const conflicts = [];
+  const gaps = [];
+  window._waPlanOverlaps = [];
 
   blocks.forEach(block => {
     const stu = findInHalqa(block.rawName);
@@ -8999,6 +9097,9 @@ function runWaPlanPasteApply() {
       conflicts.push({ stu, oldHifz: sd.hifz || '', oldDays: (sd.dayPlan || ['','','','']).slice(), newHifz, newDays });
       return;
     }
+    const ov = maqOverlapProposal(stu, currentWeek, newHifz);
+    if (ov && !ov.gap) { maqQueueOverlap(stu, newHifz, newDays, ov); return; }
+    if (ov) gaps.push({ name: stu.name, ...ov });
     sd.hifz = newHifz;
     sd.dayPlan = newDays;
     if (!sd.type) sd.type = 'jadeed';
@@ -9041,6 +9142,14 @@ function runWaPlanPasteApply() {
   if (unmatched.length) {
     html += `<div style="font-weight:700;color:#c0392b;margin:0.6rem 0 0.3rem;">❓ ما طابقت أي طالبة بهالحلقة/الفترة (${unmatched.length}):</div>`;
     html += `<div style="font-size:0.78rem;">${unmatched.map((n,i)=>`<div>${i+1}. ${escapeHTML(n)}</div>`).join('')}</div>`;
+  }
+  if (window._waPlanOverlaps.length) {
+    html += `<div style="font-weight:700;color:#b3691f;margin:0.6rem 0 0.3rem;">⚠️ خطتها الجديدة تتداخل مع خطة الأسبوع اللي قبله — ما انحفظت لين تقررين (${window._waPlanOverlaps.length}):</div>`;
+    window._waPlanOverlaps.forEach((o, i) => { html += maqOverlapCardHTML(i); });
+  }
+  if (gaps.length) {
+    html += `<div style="font-weight:700;color:#b3691f;margin:0.6rem 0 0.3rem;">ℹ️ فيه فراغ بين خطة الأسبوع اللي قبله وهالخطة — انحفظت بدون تغيير (${gaps.length}):</div>`;
+    html += `<div style="font-size:0.78rem;">${gaps.map((g, i) => `<div>${i + 1}. ${escapeHTML(g.name)}: السابقة تنتهي ${escapeHTML(g.surah)} ${toAr(g.prevEnd)} والجديدة تبدأ ${toAr(g.newStart)}</div>`).join('')}</div>`;
   }
   if (conflicts.length) {
     html += `<div style="font-weight:700;color:#b3691f;margin:0.6rem 0 0.3rem;">⚠️ عندها خطة مسجّلة مسبقًا لنفس الأسبوع — اختاري أيهم يبقى (${conflicts.length}):</div>`;
@@ -9147,7 +9256,10 @@ function resolveWaPlanPasteConflict(i, choice) {
   const c = (window._waPlanPasteConflicts || [])[i];
   if (!c) return;
   const box = document.getElementById('waPlanPasteConflict_' + i);
-  if (choice === 'new') {
+  const ov = choice === 'new' ? maqOverlapProposal(c.stu, currentWeek, c.newHifz) : null;
+  if (ov && !ov.gap) {
+    if (box) box.innerHTML = maqOverlapCardHTML(maqQueueOverlap(c.stu, c.newHifz, c.newDays, ov));
+  } else if (choice === 'new') {
     const sd = getStudentData(currentWeek, c.stu.id);
     sd.hifz = c.newHifz;
     sd.dayPlan = c.newDays;
