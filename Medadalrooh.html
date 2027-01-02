@@ -8501,7 +8501,7 @@ function renderMaqStudents() {
           <textarea class="maq-field-input" id="hifz_${s.id}" rows="1"
             placeholder="مقرر الحفظ"
             style="resize:none;line-height:1.4;"
-            onblur="onDailyFieldBlur(${s.id}, this.value)">${currentDay === 5 ? sd.hifz : (sd.dayPlan[currentDay-1] || '')}</textarea>
+            ${currentDay === 5 && sd.type !== 'kharji' ? 'readonly' : `onblur="onDailyFieldBlur(${s.id}, this.value)"`}>${currentDay === 5 ? sd.hifz : (sd.dayPlan[currentDay-1] || '')}</textarea>
         </div>
 
 
@@ -8581,6 +8581,44 @@ function arabicDigitsToInt(str) {
   for (const ch of str) { if (map[ch] === undefined) return NaN; n = n*10 + map[ch]; }
   return n;
 }
+// مدى آيات يوم واحد [من، إلى]. في خطة اليوم الرقم الواحد يعني آية وحدة ("غافر ٦" = الآية ٦ بس)، بعكس المقرر الكبير. غير مفهوم: null
+function maqDayRange(d) {
+  let lo = Infinity, hi = 0;
+  for (const seg of String(d).split(/\s*\+\s*/).filter(x => x.trim())) {
+    const e = parseHifzSegment(seg);
+    let iv;
+    if (e && e.length === 1 && e[0].nums.length === 1) {
+      const n = e[0].nums[0];
+      if (n < 1 || n > SURAH_AYAT_COUNT[e[0].s - 1]) return null;
+      iv = [[ayahLin(e[0].s, n), ayahLin(e[0].s, n)]];
+    } else {
+      const r = hifzSegmentRanges(seg);
+      if (!r) return null;
+      iv = r.iv;
+    }
+    iv.forEach(([a, b]) => { lo = Math.min(lo, a); hi = Math.max(hi, b); });
+  }
+  return hi ? [lo, hi] : null;
+}
+// المقرر الكبير للأسبوع يتحسب من الأيام: من بداية أول يوم فيه خطة إلى نهاية آخر يوم. لو أي يوم مو مفهوم (مراجعة/نص حر)، أو الأيام مو ماشية ورا بعض بدون فراغ، يرجّع null ونترك المقرر الكبير كما هو
+function maqWeekTextFromDays(days) {
+  let lo = null, prev = null;
+  for (const d of days || []) {
+    if (!d || !d.trim()) continue;
+    const r = maqDayRange(d);
+    if (!r) return null;
+    if (prev && (r[0] < prev[0] || r[1] < prev[1] || r[0] > prev[1] + 1)) return null;
+    if (lo === null) lo = r[0];
+    prev = r;
+  }
+  return lo === null ? null : maqIvText([[lo, prev[1]]]);
+}
+// يحدّث المقرر الكبير من الأيام (المقرر الخارجي 🔀 يبقى بيد المعلمة)
+function maqSyncWeekText(sd) {
+  if (sd.type === 'kharji') return;
+  const t = maqWeekTextFromDays(sd.dayPlan);
+  if (t && t !== sd.hifz) sd.hifz = t;
+}
 function onDailyFieldBlur(id, val) {
   const sd = getStudentData(currentWeek, id);
   const normalized = normalizeQuranText(val);
@@ -8589,6 +8627,7 @@ function onDailyFieldBlur(id, val) {
   } else {
     if (!sd.dayPlan) sd.dayPlan = ['','','',''];
     sd.dayPlan[currentDay - 1] = normalized;
+    maqSyncWeekText(sd);
   }
   const field = document.getElementById(`hifz_${id}`);
   if (field) field.value = normalized;
@@ -9044,11 +9083,13 @@ function resolveWaPlanOverlap(i, choice) {
     const prev = getStudentData(o.ov.week - 1, o.stu.id);
     prev.hifz = o.ov.prevNewHifz;
     prev.dayPlan = o.ov.prevNewDays.slice();
+    maqSyncWeekText(prev);
   }
   const sd = getStudentData(o.ov.week, o.stu.id);
   sd.hifz = o.newHifz;
   sd.dayPlan = o.newDays;
   if (!sd.type) sd.type = 'jadeed';
+  maqSyncWeekText(sd);
   saveMaqData();
   if (box) box.innerHTML = choice === 'approve'
     ? `<span style="color:var(--green);font-weight:700;">✅ ${escapeHTML(o.stu.name)} — اتقصّرت خطة الأسبوع ${toAr(o.ov.week)} وانحفظت الجديدة</span>`
@@ -9103,6 +9144,7 @@ function runWaPlanPasteApply() {
     sd.hifz = newHifz;
     sd.dayPlan = newDays;
     if (!sd.type) sd.type = 'jadeed';
+    maqSyncWeekText(sd);
     applied.push(stu.name);
   });
 
@@ -9264,6 +9306,7 @@ function resolveWaPlanPasteConflict(i, choice) {
     sd.hifz = c.newHifz;
     sd.dayPlan = c.newDays;
     if (!sd.type) sd.type = 'jadeed';
+    maqSyncWeekText(sd);
     saveMaqData();
     if (box) box.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ ${escapeHTML(c.stu.name)} — اتحدّثت بالخطة الجديدة</span>`;
     showToast('اتحدّثت خطة ' + c.stu.name);
@@ -9745,8 +9788,6 @@ function renderWaPlanReviewQueue() {
     const planEditor = item.plan
       ? `<div>
           <div style="white-space:pre-wrap;background:#fff;border-radius:8px;padding:0.5rem;font-size:0.72rem;color:var(--ink);max-height:120px;overflow-y:auto;margin-bottom:0.4rem;">${escapeHTML(item.plan.body || '')}</div>
-          <label style="font-size:0.72rem;color:var(--muted);">📖 المقرر:</label>
-          <input id="waPlanEditHifz_${i}" value="${escapeHTML(item.plan.hifz || '')}" style="width:100%;font-family:'Cairo';font-size:0.75rem;border:1px solid var(--border);border-radius:8px;padding:0.35rem 0.5rem;background:#fff;box-sizing:border-box;margin-bottom:0.3rem;">
           ${dayLabels4.map((d, idx) => `<label style="font-size:0.7rem;color:var(--muted);">${d}:</label>
             <input id="waPlanEditDay_${i}_${idx}" value="${escapeHTML(item.plan.days[idx] || '')}" style="width:100%;font-family:'Cairo';font-size:0.72rem;border:1px solid var(--border);border-radius:8px;padding:0.3rem 0.5rem;background:#fff;box-sizing:border-box;margin-bottom:0.25rem;">`).join('')}
         </div>`
@@ -9887,12 +9928,12 @@ function addWaPlanManualCard(id) {
     missingKubra = hasKubra && !hasKubraData0;
   }
   if (existing) {
-    if (!existing.plan && missingPlan) existing.plan = { hifz: '', days: ['', '', '', ''], body: '' };
+    if (!existing.plan && missingPlan) existing.plan = { days: ['', '', '', ''], body: '' };
     if (missingKubra && !existing.kubraPlan) existing.kubraPlan = { mainText: '', days: ['', '', '', ''], body: '' };
   } else {
     window._waPlanPendingReview.push({
       stu,
-      plan: missingPlan ? { hifz: '', days: ['', '', '', ''], body: '' } : null,
+      plan: missingPlan ? { days: ['', '', '', ''], body: '' } : null,
       kubraPlan: missingKubra ? { mainText: '', days: ['', '', '', ''], body: '' } : null,
       kubraWarning: null,
       week: ctx.week,
@@ -9917,7 +9958,7 @@ function commitWaPlanReviewCard(i) {
   const sdKeySnap = dk(currentWeek, item.stu.id);
   const prevSdSnap = maqData[sdKeySnap] ? JSON.parse(JSON.stringify(maqData[sdKeySnap])) : null;
   const prevKubraSnap = kubraSplits['k' + item.stu.id] ? kubraSplits['k' + item.stu.id].slice() : null;
-  // ملاحظة: استيراد الحلقة المباشرة يلمس بس "تقسيم الأيام" و"المراجعة الكبرى" — ما يسجل حضور، ولا مقرر (hifz)، ولا نجوم (هذي كلها تبقى يدوية بيد المعلمة)
+  // ملاحظة: استيراد الحلقة المباشرة يلمس بس "تقسيم الأيام" (والمقرر الكبير يتحدث منها لحاله) و"المراجعة الكبرى" — ما يسجل حضور ولا نجوم (هذي تبقى يدوية بيد المعلمة)
   if (item.plan) {
     // نقرأ القيم من خانات التعديل (بعد أي تصحيح سويتيه وقت المراجعة) بدل القيم الخام الملصوقة مباشرة
     const editedPlan = Object.assign({}, item.plan, {
@@ -9928,6 +9969,7 @@ function commitWaPlanReviewCard(i) {
     });
     const sd = getStudentData(currentWeek, item.stu.id);
     sd.dayPlan = editedPlan.days.map(normalizePasteValue2);
+    maqSyncWeekText(sd);
     saveMaqData();
   }
   if (item.kubraPlan) {
