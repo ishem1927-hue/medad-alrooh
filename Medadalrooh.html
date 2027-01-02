@@ -2444,12 +2444,17 @@ async function syncPushOnce(key) {
     }
     const ts = new Date().toISOString();
     _lastLocalPushAt[key] = ts;
+    const val = JSON.parse(raw);
+    // سجلات انمسحت محليًا: نرسلها مع الحفظ عشان السحابة تمسحها (ما تنمسح بمجرد غيابها، حمايةً من نسخة قديمة)
+    const del = key === 'maqarrar_data' ? maqDeletedGet() : {};
+    if (Object.keys(del).length) val.__del = del;
     const res = await supabaseClient.from('madad_sync').upsert({
       key: key,
-      value: JSON.parse(raw),
+      value: val,
       updated_at: ts,
     });
     if (res && res.error) console.warn('syncPush upsert error for', key, res.error);
+    else if (Object.keys(del).length) { const left = maqDeletedGet(); Object.keys(del).forEach(k => { if (left[k] === del[k]) delete left[k]; }); maqDeletedSet(left); }
   } catch (e) { console.warn('syncPush failed for', key, e); }
 }
 
@@ -2547,15 +2552,17 @@ async function syncPullAll() {
         if (MERGE_KEYS.includes(row.key)) {
           if (CYCLE_BOUND_KEYS.includes(row.key) && staleCycle) {
             if (row.key === 'madad_data') attendPendingSet({});
+            if (row.key === 'maqarrar_data') { maqDeletedSet({}); maqData = row.value; maqRebase(); }
             localStorage.setItem(row.key, JSON.stringify(row.value));
             return;
           }
           let existing = JSON.parse(localStorage.getItem(row.key) || '{}');
           if (TEACHER_HALQA && row.key === 'maqarrar_data') existing = maqOwnOnly(existing, distNow);
           if (TEACHER_HALQA && row.key === 'madad_data') existing = attendOwnOnly(existing);
-          let merged = Object.assign({}, existing, row.value);
+          let merged = row.key === 'maqarrar_data' ? maqMergeNewest(existing, row.value) : Object.assign({}, existing, row.value);
           if (row.key === 'madad_data') merged = attendPendingApply(merged);
           localStorage.setItem(row.key, JSON.stringify(merged));
+          if (row.key === 'maqarrar_data') { maqData = merged; maqRebase(); }
         } else {
           localStorage.setItem(row.key, JSON.stringify(row.value));
         }
@@ -6211,8 +6218,6 @@ async function manualRefreshCurriculum(btn) {
   try {
     const d = localStorage.getItem('madad_data');
     if (d) attendData = JSON.parse(d);
-    const md = localStorage.getItem(STORE_DATA);
-    if (md) maqData = JSON.parse(md);
     const h = localStorage.getItem(STORE_HISTORY);
     if (h) reviewHistory = JSON.parse(h);
     const em = localStorage.getItem('madad_emojis');
@@ -6323,7 +6328,42 @@ function saveWaDailyApprovalLog() {
   syncPush(STORE_WA_DAILY_LOG);
 }
 
+// ===== ختم وقت التعديل لكل سجل: السحابة تقبل الأحدث فقط، فجهاز بنسخة قديمة ما يكتب فوق تعديل أحدث =====
+const MAQ_DELETED_KEY = 'maqarrar_deleted'; // سجلات انمسحت محليًا وما وصل مسحها للسحابة بعد (محلي فقط)
+let _maqBase = {}; // آخر شكل معروف لكل سجل (بدون الختم): نقارن به لنعرف أي سجل تعدّل فعلًا
+const maqCanon = r => JSON.stringify(r, (k, v) => k === 'ts' ? undefined : v);
+const maqIsBlank = r => Object.entries(r || {}).every(([k, v]) => k === 'ts' || (Array.isArray(v) ? v.every(x => !String(x || '').trim()) : !String(v || '').trim()));
+function maqRebase() { _maqBase = {}; Object.keys(maqData).forEach(k => { _maqBase[k] = maqCanon(maqData[k]); }); }
+function maqDeletedGet() { try { return JSON.parse(localStorage.getItem(MAQ_DELETED_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function maqDeletedSet(o) { try { localStorage.setItem(MAQ_DELETED_KEY, JSON.stringify(o)); } catch (e) {} }
+// يدمج نسخة السحابة فوق المحلية: السجل الأحدث يفوز، وتعديل محلي أحدث ما وصل للسحابة بعد يبقى
+function maqMergeNewest(local, cloud) {
+  const out = Object.assign({}, local);
+  Object.keys(cloud || {}).forEach(k => {
+    if (out[k] && (out[k].ts || 0) > ((cloud[k] && cloud[k].ts) || 0)) return;
+    out[k] = cloud[k];
+  });
+  return out;
+}
+function maqStampChanges() {
+  const now = Date.now();
+  Object.keys(maqData).forEach(k => {
+    const c = maqCanon(maqData[k]);
+    if (_maqBase[k] === c) return;
+    if (_maqBase[k] === undefined && maqIsBlank(maqData[k])) { _maqBase[k] = c; return; } // سجل فاضي انعمل بمجرد فتح الشاشة
+    maqData[k].ts = now;
+    _maqBase[k] = c;
+  });
+  const gone = Object.keys(_maqBase).filter(k => !(k in maqData));
+  if (gone.length) {
+    const del = maqDeletedGet();
+    gone.forEach(k => { del[k] = now; delete _maqBase[k]; });
+    maqDeletedSet(del);
+  }
+}
+
 function saveMaqData() {
+  maqStampChanges();
   try { localStorage.setItem(STORE_DATA, JSON.stringify(maqData)); } catch(e) {}
   try { localStorage.setItem(STORE_HISTORY, JSON.stringify(reviewHistory)); } catch(e) {}
   syncPush(STORE_DATA);
@@ -7280,7 +7320,7 @@ function renderArchiveTab() {
 // توحيد مفاتيح بيانات الأسبوع: الخطة مرتبطة بالطالبة والأسبوع بس (بدون المجموعة)، فتغيير المجموعة ما يأثر عليها
 // أي بيانات محفوظة بالمفتاح القديم (فيه رقم مجموعة) تنتقل للمفتاح الموحّد: نتجاهل الفاضي، وبين المعبّأ نفضّل المفتاح الموحّد ثم مجموعتها الحالية ثم الأكثر تعبئة
 function normalizeMaqKeys() {
-  const filledCount = e => !e ? 0 : Object.values(e).filter(v => Array.isArray(v) ? v.some(x => x && String(x).trim()) : (typeof v === 'string' ? v.trim() : v)).length;
+  const filledCount = e => !e ? 0 : Object.entries(e).filter(([k]) => k !== 'ts').map(([, v]) => v).filter(v => Array.isArray(v) ? v.some(x => x && String(x).trim()) : (typeof v === 'string' ? v.trim() : v)).length;
   const variants = {};
   Object.keys(maqData).forEach(key => {
     const m = key.match(/^g(.+)_w(\d+)_(.+)$/);
@@ -7320,6 +7360,7 @@ async function loadMaqData() {
   try {
     const d = localStorage.getItem(STORE_DATA);
     if (d) maqData = JSON.parse(d);
+    maqRebase();
     const h = localStorage.getItem(STORE_HISTORY);
     if (h) reviewHistory = JSON.parse(h);
     const ev = localStorage.getItem(STORE_EVENT);
@@ -7362,9 +7403,9 @@ async function loadMaqData() {
         if (!newVal) return;
         if (TEACHER_HALQA && k === 'maqarrar_data') newVal = maqOwnOnly(newVal, JSON.parse(localStorage.getItem('madad_halqa_dist') || '{}'));
         const existing = JSON.parse(localStorage.getItem(k) || '{}');
-        const merged = Object.assign({}, existing, newVal);
+        const merged = k === 'maqarrar_data' ? maqMergeNewest(existing, newVal) : Object.assign({}, existing, newVal);
         localStorage.setItem(k, JSON.stringify(merged));
-        if (k === 'maqarrar_data') { maqData = merged; normalizeMaqKeys(); }
+        if (k === 'maqarrar_data') { maqData = merged; maqRebase(); normalizeMaqKeys(); }
         if (k === 'maqarrar_history') reviewHistory = merged;
         if (k === 'madad_event_participants') eventParticipants = merged;
         if (k === 'madad_kubra_splits') kubraSplits = merged;
