@@ -5242,27 +5242,33 @@ function attendDayInfo(w, d) {
   const row = scheduleRows.find(r => !r.done && portalCycleNum(r) === currentCycleNumber);
   const name = (ATTEND_DAYS[d] || {}).label || '';
   const wk = 'الأسبوع ' + (WEEK_NAMES[w] || '');
-  if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(row.endDate || '')) return { line: name + ' · ' + wk };
+  if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(row.endDate || '')) return { line: name + ' · ' + wk, past: false };
   const day = Date.parse(row.endDate + 'T00:00:00Z') - (7 * (3 - w) + 6 - (d - 1)) * 86400e3;
   const dt = new Date(day);
   // الخميس يبقى «اليوم» لين السبت ٦ المغرب بتوقيت مسقط، وباقي الأيام تفوت بنهاية يومها
   const past = d === 5
     ? Date.now() >= day + 2 * 86400e3 + 14 * 3600e3
     : dt.toISOString().slice(0, 10) < new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
-  return { line: name + ' ' + toAr(dt.getUTCDate()) + ' ' + GREG_MONTHS[dt.getUTCMonth()] + (past ? ' (يوم سابق)' : '') + ' · ' + wk };
+  return { line: name + ' ' + toAr(dt.getUTCDate()) + ' ' + GREG_MONTHS[dt.getUTCMonth()] + ' · ' + wk, past: past };
 }
 function attendNotify(w, d, s, prev, val) {
   try {
     if (TEACHER_HALQA || typeof d !== 'number' || d < 1 || d > 5) return;
     let name = s, map = ATTEND_NOTIFY_LABELS;
     if (s.endsWith('_kubra')) return;
-    if (s.endsWith('_comp')) { name = s.slice(0, -5); map = { comp: 'عوّضت' }; }
-    else if (s.endsWith('_taahud')) { name = s.slice(0, -7); map = { done: 'أنجزت التعاهد', miss: ALERT_LABELS.taahud_miss }; }
+    if (s.endsWith('_comp')) { name = s.slice(0, -5); map = { comp: 'تعويض سابق' }; }
+    else if (s.endsWith('_taahud')) { name = s.slice(0, -7); map = { done: 'أنجزت التعاهد', miss: 'عدم إنجاز التعاهد' }; }
     const label = val ? map[val] : null;
     const prevLabel = prev ? map[prev] : null;
     if (val ? !label : !prevLabel) return;
-    const head = !val ? 'حذف: كان ' + prevLabel : (prevLabel ? 'تعديل: من ' + prevLabel + ' إلى ' + label : 'تحضير جديد: ' + label);
-    pushNotify(firstTwoWords(name) + '\n' + head + '\n' + attendDayInfo(w, d).line);
+    const info = attendDayInfo(w, d);
+    // جديد: التعويض «تعويض سابق» + التاريخ، والتحضير «تحضير جديد» + الحالة (والتاريخ فقط لو لأمس أو أقدم). التعديل والحذف يبقى معهم التاريخ
+    let lines;
+    if (!val) lines = ['حذف: كان ' + prevLabel, info.line];
+    else if (prevLabel) lines = ['تعديل: من ' + prevLabel + ' إلى ' + label, info.line];
+    else if (val === 'comp' && s.endsWith('_comp')) lines = [label, info.line];
+    else lines = ['تحضير جديد', label].concat(info.past ? [info.line] : []);
+    pushNotify(firstTwoWords(name) + '\n' + lines.join('\n'));
   } catch (e) {}
 }
 function studentStatusLabel(s) { return s.withdrawn ? 'منسحبة' : (s.active === false ? 'غير نشيطة' : 'نشطة'); }
@@ -16277,7 +16283,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270101-1616';
+const APP_VER = '20270102-0412';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
