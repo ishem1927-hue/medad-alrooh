@@ -5334,8 +5334,23 @@ function alertTabsHTML(alerts, fn) {
 }
 // العدّاد: التنبيهات اللي ما انحل أمرها (بدون "تم التعويض")
 function getAlertsCount(week, day) {
-  return alertListFor(week, day).filter(a => alertSectionOf(a) !== 'comp').length;
+  const full = typeof day === 'number' ? weekFullAbsenceIds(week) : [];
+  return alertListFor(week, day).filter(a => alertSectionOf(a) !== 'comp' && !(full.indexOf(a.studentId) !== -1 && (a.kind === 'absent' || a.kind === 'excused'))).length;
 }
+
+// أيام الأسبوع اللي تنحسب لها تنبيهات الغياب (الأحد-الخميس)
+function weekdayAlertDays() {
+  return ATTEND_DAYS.map((x, i) => i).filter(i => ['sw', 'thu'].indexOf((ATTEND_DAYS[i] || {}).type) !== -1);
+}
+// الطالبات الغايبات (أو بعذر) كل أيام الأسبوع بدون أي تعويض مسجل: يطلعن بسطر واحد «غياب الأسبوع كامل» بدل سطر لكل يوم
+function weekFullAbsenceIds(w) {
+  const days = weekdayAlertDays(), cnt = {};
+  days.forEach(d => alertListFor(w, d).forEach(a => {
+    if ((a.kind === 'absent' || a.kind === 'excused') && !a.comp) cnt[a.studentId] = (cnt[a.studentId] || 0) + 1;
+  }));
+  return Object.keys(cnt).filter(id => cnt[id] === days.length).map(Number);
+}
+function alertKindLabel(a) { return a.label || ALERT_LABELS[a.kind] || a.kind; }
 
 function updateAlertsBadge() {
   const btn = document.getElementById('attendAlertsTopBtn');
@@ -5412,11 +5427,18 @@ function openAlertsPanel(keepTab) {
 function collectExpandedAlerts() {
   const groups = [];
   WEEK_NAMES.forEach((weekName, w) => {
+    const full = weekFullAbsenceIds(w);
+    const fullItems = [];
     ATTEND_DAYS.forEach((day, d) => {
       if (!['sw', 'thu'].includes(day.type)) return;
-      const list = alertListFor(w, d);
+      const list = alertListFor(w, d).filter(a => !((a.kind === 'absent' || a.kind === 'excused') && full.indexOf(a.studentId) !== -1));
       if (list.length) groups.push({ live: false, w, d, label: `الأسبوع ${weekName} — ${day.label}`, list });
     });
+    full.forEach(id => {
+      const stu = maqAllStudents.find(x => x.id === id);
+      if (stu) fullItems.push({ studentId: id, studentName: stu.name, kind: 'absent', comp: false, weekAll: true, label: `غياب الأسبوع ${weekName} كامل` });
+    });
+    if (fullItems.length) groups.push({ live: false, w, d: 0, label: `الأسبوع ${weekName}`, list: fullItems });
   });
   const weekLabels = WEEK_NAMES.concat(['الحلقة الختامية']);
   weekLabels.forEach((weekName, w) => {
@@ -5439,7 +5461,8 @@ const EMPTY_ALERTS_HTML = '<div style="color:var(--muted);font-size:0.85rem;padd
 
 // زر التعويض يظهر للغياب والغياب بعذر في المتابعة الأسبوعية فقط (الحلقة المباشرة ما فيها تعويض)
 function alertCompHTML(a, g, plain) {
-  if (g.live || (a.kind !== 'absent' && a.kind !== 'excused')) return '';
+  if (g.live || a.weekAll || (a.kind !== 'absent' && a.kind !== 'excused')) return '';
+  if (!a.comp && !alertPlanText(a, g) && !alertKubraText(a, g)) return ''; // التعويض للي عندها خطة (مقرر أو مراجعة كبرى) بذاك اليوم بس
   const name = String(a.studentName).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const btn = a.comp
     ? 'background:var(--wine);color:#fff;border:1px solid var(--wine);'
@@ -5463,10 +5486,19 @@ let alertOpenNames = new Set();
 let alertsPageNames = [];
 // المقرر يُؤخذ من المقرر المسجّل نفسه: الأحد-الأربعاء من تقسيم الأيام، والخميس من مقرر المراجعة (الحلقة المباشرة ما لها مقرر يومي)
 function alertPlanText(a, g) {
-  if (g.live) return '';
+  if (g.live || a.weekAll) return '';
   const sd = maqData[dk(g.w, a.studentId)];
   if (!sd) return '';
   return String(g.d === 5 ? (sd.hifz || '') : ((sd.dayPlan || [])[g.d - 1] || '')).trim();
+}
+// جزء المراجعة الكبرى لذاك اليوم (لو الطالبة عندها كبرى): من تقسيم الأيام الأحد-الأربعاء، وإلا كله بالخميس — نفس قاعدة التعويض
+function alertKubraText(a, g) {
+  if (g.live || a.weekAll) return '';
+  const split = getKubraSplit(a.studentId), hasSplit = split.some(x => x && x.trim());
+  if (hasSplit) return g.d >= 1 && g.d <= 4 ? String(split[g.d - 1] || '').trim() : '';
+  if (g.d !== 5) return '';
+  const kb = getKubra(a.studentId);
+  return kb.hasKubra ? String(kb.kubra || '').trim() : '';
 }
 function openAlertsPage(el) {
   alertSecTab = 'abs';
@@ -5500,10 +5532,12 @@ function renderAlertsPage() {
     if (open) {
       html += '<div style="padding:0 0.9rem 0.4rem;border-top:1px solid var(--border);">' + list.map(x => {
         const plan = alertPlanText(x.a, x.g);
+        const kubra = alertKubraText(x.a, x.g);
         return `<div style="padding:0.55rem 0;border-bottom:1px solid var(--border);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;"><span style="font-weight:700;font-size:0.85rem;color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;">${alertCompHTML(x.a, x.g, true)}</span></div>
-          <div style="font-size:0.78rem;color:var(--wine);margin-top:0.15rem;">${ALERT_LABELS[x.a.kind] || x.a.kind}</div>
+          <div style="font-size:0.78rem;color:var(--wine);margin-top:0.15rem;">${alertKindLabel(x.a)}</div>
           ${plan ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:0.15rem;">المقرر: ${escapeHTML(plan)}</div>` : ''}
+          ${kubra ? `<div style="font-size:0.78rem;color:var(--muted);margin-top:0.15rem;">⭐ المقرر: ${escapeHTML(kubra)}</div>` : ''}
         </div>`;
       }).join('') + '</div>';
     }
@@ -5522,7 +5556,7 @@ function buildAlertsByStudentHTML(groups) {
   items.forEach(x => { (byStudent[x.a.studentName] = byStudent[x.a.studentName] || []).push(x); });
   Object.keys(byStudent).sort((a, b) => a.localeCompare(b, 'ar')).forEach(name => {
     html += `<div style="${ALERT_HEAD_STYLE}">${firstTwoWords(name)} <span style="font-weight:500;color:var(--muted);">(${toAr(byStudent[name].length)})</span></div>`
-      + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;"><span style="color:var(--wine);">${ALERT_LABELS[x.a.kind] || x.a.kind}</span>${alertCompHTML(x.a, x.g)}</span></div>`).join('');
+      + byStudent[name].map(x => `<div style="${ALERT_ROW_STYLE}"><span style="color:var(--ink);">${x.g.label}</span><span style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;justify-content:flex-end;"><span style="color:var(--wine);">${alertKindLabel(x.a)}</span>${alertCompHTML(x.a, x.g)}</span></div>`).join('');
   });
   return html;
 }
@@ -16283,7 +16317,7 @@ function resolveWaFuzzyAlt(idx, dayKey) {
 </script>
 <script>
 /* تنبيه وتحديث تلقائي: لما ينزل تعديل جديد يظهر التنبيه وتحدّث الصفحة نفسها لما تفضى المستخدمة */
-const APP_VER = '20270102-0412';
+const APP_VER = '20270102-0501';
 let _verStarted = false;
 function appIdle() { const a = document.activeElement; if (a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false; if (document.querySelector('[id$="Modal"].open')) return false; if (typeof tjfVoiceRec !== 'undefined' && tjfVoiceRec) return false; return true; }
 async function appFlush() { try { await Promise.allSettled(Object.values(_syncPushChains)); } catch (e) {} }
